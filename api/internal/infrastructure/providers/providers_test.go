@@ -4,11 +4,13 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"retromancy/api/internal/infrastructure/providers"
+	"retromancy/api/internal/infrastructure/providers/declarative"
 	"retromancy/api/internal/infrastructure/providers/romsfun"
 	"retromancy/api/internal/infrastructure/providers/romsgames"
 	"retromancy/api/internal/infrastructure/providers/romspure"
@@ -215,4 +217,54 @@ func TestWowRomsProvider_SearchDetailsAndResolveDownload(t *testing.T) {
 		t.Fatal("expected 409 conflict on filename mismatch")
 	}
 	_ = providers.BrowserUserAgent
+}
+
+func TestYAMLProviders_LoadAndBuildSet(t *testing.T) {
+	manifests, err := declarative.LoadDir(filepath.Join("..", "..", "..", "providers"))
+	if err != nil {
+		t.Fatalf("LoadDir(api/providers) failed: %v", err)
+	}
+	if len(manifests) != 5 {
+		t.Fatalf("expected 5 YAML manifests, got %d", len(manifests))
+	}
+
+	set, err := declarative.BuildSet(manifests, nil)
+	if err != nil {
+		t.Fatalf("BuildSet failed: %v", err)
+	}
+	if len(set.Definitions) != 5 {
+		t.Fatalf("expected 5 definitions, got %d", len(set.Definitions))
+	}
+
+	byID := make(map[string]ports.Provider, len(set.Providers))
+	for _, prov := range set.Providers {
+		byID[prov.ID()] = prov
+	}
+
+	for _, id := range []string{"romsfun", "romspure", "romsgames", "vimm", "wowroms"} {
+		if _, ok := byID[id]; !ok {
+			t.Fatalf("expected compiled declarative provider %q", id)
+		}
+		if set.SourceFiles[id] == "" {
+			t.Fatalf("expected SourceFiles entry for %q", id)
+		}
+	}
+	for _, definition := range set.Definitions {
+		if definition.ID == "vimm" {
+			if definition.Captcha == nil || !definition.Captcha.Required || definition.Captcha.Solver != "2captcha" || definition.Captcha.Type != "turnstile" {
+				t.Fatalf("unexpected Vimm CAPTCHA metadata: %+v", definition.Captcha)
+			}
+			break
+		}
+	}
+
+	if _, ok := byID["wowroms"].(ports.CustomDownloadResolver); !ok {
+		t.Fatal("expected wowroms declarative provider to implement CustomDownloadResolver")
+	}
+	if _, ok := byID["romsfun"].(ports.ProgressiveDetailsProvider); !ok {
+		t.Fatal("expected romsfun declarative provider to implement ProgressiveDetailsProvider")
+	}
+	if _, ok := byID["romspure"].(ports.ProgressiveDetailsProvider); !ok {
+		t.Fatal("expected romspure declarative provider to implement ProgressiveDetailsProvider")
+	}
 }

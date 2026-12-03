@@ -1,0 +1,252 @@
+schema_version: 1
+
+provider:
+  id: romsfun
+  label: RomsFun
+  base_url: https://romsfun.com
+  domain: romsfun.com
+  timeout_seconds: 15
+  search_budget_seconds: 18
+  headers:
+    Accept: text/html,application/xhtml+xml
+    Referer: https://romsfun.com/
+    User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36
+  presentation:
+    palette: coral
+    texture: dots
+
+network:
+  allow_any_public_image_host: true
+  allow_any_public_download_host: true
+
+search:
+  request:
+    method: GET
+    path: /browse-all-roms/
+    page_path: /browse-all-roms/page/{{page}}/
+    query:
+      q: "{{query}}"
+      sort: downloads
+  results:
+    selector: div.rf-li
+    url_must_contain: /roms/
+    max_items: 100
+    fields:
+      title:
+        selector: h3.rf-li-title a
+        from: text
+        required: true
+        transforms: [trim, collapse_whitespace]
+      url:
+        selector: h3.rf-li-title a
+        from: attribute
+        attribute: href
+        required: true
+        transforms: [absolute_url]
+      icon:
+        selector: img
+        from: attribute
+        attribute: src
+        transforms: [absolute_url]
+        fallback:
+          selector: img
+          from: attribute
+          attribute: data-src
+          transforms: [absolute_url]
+      console:
+        selector: h3.rf-li-title a
+        from: attribute
+        attribute: href
+        transforms:
+          - regex:
+              pattern: "^(?:https?://[^/]+)?/roms/([^/]+)/"
+              group: 1
+          - lowercase
+          - replace:
+              old: "-"
+              new: " "
+          - map_values:
+              game boy: Game Boy
+              game boy advance: Game Boy Advance
+              game boy color: Game Boy Color
+              nintendo ds: Nintendo DS
+              nintendo 3ds: Nintendo 3DS
+              nintendo 64: Nintendo 64
+              nintendo entertainment system: Nintendo Entertainment System
+              super nintendo: Super Nintendo
+              playstation: PlayStation
+              playstation 2: PlayStation 2
+              playstation portable: PlayStation Portable
+              sega master system: Sega Master System
+              sega genesis: Sega Genesis
+          - title_case
+      size:
+        selector: div.rf-li-stats-m
+        from: text
+        transforms:
+          - regex:
+              pattern: "(?i)\\b(\\d+(?:\\.\\d+)?\\s*(?:K|M|G|T)(?:B)?)\\b"
+              group: 1
+      downloads:
+        selector: div.rf-li-stats-m
+        from: text
+        transforms:
+          - regex:
+              pattern: "(?:^|\\s)(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\s|$)"
+              group: 1
+          - strip_commas
+          - parse_int
+  pagination:
+    next:
+      selector: a.next, a[aria-label="next"]
+      from: attribute
+      attribute: href
+      transforms: [absolute_url]
+
+details:
+  request:
+    method: GET
+    url: "{{game_url}}"
+  vars:
+    downloads_page_url:
+      selector: a[href]
+      text_contains: Download ROM
+      from: attribute
+      attribute: href
+      transforms: [absolute_url]
+  fields:
+    name:
+      selector: h1
+      from: text
+      required: true
+      transforms: [trim, collapse_whitespace]
+    description:
+      selector: div.revert.page-content
+      from: paragraph_text
+      transforms: [trim]
+    release_date:
+      from: labeled_value
+      row_selector: tr
+      label_selector: td:nth-child(1)
+      label_contains: Release Date
+      value_selector: td:nth-child(2)
+      transforms: [trim, collapse_whitespace]
+    publisher:
+      from: labeled_value
+      row_selector: tr
+      label_selector: td:nth-child(1)
+      label_contains: Publisher
+      value_selector: td:nth-child(2)
+      transforms: [trim, collapse_whitespace]
+    regions:
+      from: labeled_value
+      row_selector: tr
+      label_selector: td:nth-child(1)
+      label_contains: Region
+      value_selector: td:nth-child(2) span.rf-fl-n
+      all: true
+      transforms: [trim, collapse_whitespace]
+    icon:
+      selector: img.rf-hero-thumb
+      from: attribute
+      attribute: src
+      transforms: [absolute_url]
+    screenshots:
+      selector: "#romGallery [data-src]"
+      from: attribute
+      attribute: data-src
+      all: true
+      transforms: [absolute_url]
+    stars_rate:
+      from: regex
+      pattern: "(?i)data-rateyo-rating=[\"']([\\d.]+)[\"']"
+      group: 1
+      transforms: [parse_float]
+    reviews_count:
+      from: regex
+      pattern: "(?i)\\(([\\d,]+)\\s+reviews?\\)"
+      group: 1
+      transforms: [strip_commas, parse_int]
+  download_pipeline:
+    max_workers: 4
+    page_steps:
+      - if_present: downloads_page_url
+        request:
+          method: GET
+          url: "{{downloads_page_url}}"
+          headers:
+            Referer: "{{game_url}}"
+        response_type: html
+        update_document: true
+    items:
+      after_text: normal download links
+      selector: tbody tr
+      max_items: 50
+      vars:
+        option_url:
+          selector: td:nth-child(1) a
+          from: attribute
+          attribute: href
+          transforms: [absolute_url]
+      fields:
+        filename:
+          selector: td:nth-child(1) a
+          from: text
+          transforms: [trim, collapse_whitespace]
+          fallback:
+            selector: td:nth-child(1)
+            from: text
+            transforms: [trim, collapse_whitespace]
+        type:
+          selector: td:nth-child(2)
+          from: text
+          transforms: [trim, collapse_whitespace]
+        size:
+          selector: td:nth-child(3)
+          from: text
+          transforms: [trim, collapse_whitespace]
+    per_item_steps:
+      - if_present: option_url
+        request:
+          method: GET
+          url: "{{option_url}}"
+          headers:
+            Referer: "{{downloads_page_url}}"
+        response_type: html
+        extract_vars:
+          ajax_url:
+            selector: "#download-container"
+            from: attribute
+            attribute: data-ajax-url
+            transforms: [absolute_url]
+            fallback:
+              from: constant
+              value: https://romsfun.com/wp-admin/admin-ajax.php
+          fallback_download_url:
+            selector: "#download-link"
+            from: attribute
+            attribute: href
+            transforms: [absolute_url]
+      - if_present: ajax_url
+        request:
+          method: POST
+          url: "{{ajax_url}}"
+          form:
+            action: k_get_download
+          headers:
+            Accept: application/json
+            Origin: "{{base_url}}"
+            Referer: "{{option_url}}"
+            X-Requested-With: XMLHttpRequest
+        response_type: json
+        expect_json_true: success
+        extract_fields:
+          download_url:
+            from: json
+            json_path: data.download_url
+      - if_present: fallback_download_url
+        if_missing: [download_url]
+        extract_fields:
+          download_url:
+            from: var
+            value: fallback_download_url

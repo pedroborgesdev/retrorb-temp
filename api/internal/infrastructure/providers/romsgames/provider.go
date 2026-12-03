@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
+	"maps"
 	"math"
 	"net/url"
 	"regexp"
@@ -18,6 +19,7 @@ import (
 	"retromancy/api/internal/domain"
 	"retromancy/api/internal/infrastructure/htmlutil"
 	"retromancy/api/internal/infrastructure/providers"
+	"retromancy/api/internal/infrastructure/providers/declarative"
 )
 
 const (
@@ -35,8 +37,19 @@ var mediaIDRe = regexp.MustCompile(`(?i)data-media-id=["'](\d+)["']`)
 
 // Provider implements ports.Provider for RomsGames.
 type Provider struct {
-	clientFactory providers.HTTPClientFactory
-	headers       map[string]string
+	id             string
+	label          string
+	domain         string
+	host           string
+	baseOrigin     string
+	baseURL        string
+	searchURL      string
+	queryParam     string
+	staticParams   map[string]string
+	timeoutSeconds int
+	budgetSeconds  int
+	clientFactory  providers.HTTPClientFactory
+	headers        map[string]string
 }
 
 // NewProvider builds a RomsGames scraper using the injected HTTP client factory.
@@ -45,7 +58,17 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 		factory = providers.DefaultClientFactory
 	}
 	return &Provider{
-		clientFactory: factory,
+		id:             ProviderID,
+		label:          ProviderLabel,
+		domain:         ProviderDomain,
+		host:           ProviderHost,
+		baseOrigin:     "https://" + ProviderHost,
+		baseURL:        BaseURL,
+		searchURL:      SearchURL,
+		queryParam:     "q",
+		timeoutSeconds: TimeoutSeconds,
+		budgetSeconds:  BudgetSeconds,
+		clientFactory:  factory,
 		headers: map[string]string{
 			"Accept":     "text/html,application/xhtml+xml",
 			"Referer":    BaseURL,
@@ -54,13 +77,68 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	}
 }
 
-func (p *Provider) ID() string                 { return ProviderID }
-func (p *Provider) Label() string              { return ProviderLabel }
-func (p *Provider) Domain() string             { return ProviderDomain }
-func (p *Provider) SearchBudgetSeconds() int   { return BudgetSeconds }
-func (p *Provider) RequestTimeoutSeconds() int { return TimeoutSeconds }
+// NewFromManifest adapts a validated YAML manifest into the RomsGames JSON-LD/mediaId Go provider.
+func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory providers.HTTPClientFactory) (*Provider, error) {
+	if base == nil {
+		return nil, fmt.Errorf("romsgames adapter requires base declarative provider")
+	}
+	if factory == nil {
+		factory = providers.DefaultClientFactory
+	}
+	baseOrigin := strings.TrimRight(m.Provider.BaseURL, "/")
+	searchPath := strings.TrimSpace(m.Search.Request.Path)
+	if searchPath == "" {
+		searchPath = "/search/"
+	}
+	queryParam := "q"
+	staticParams := make(map[string]string, len(m.Search.Request.Query))
+	for k, v := range m.Search.Request.Query {
+		switch v {
+		case "{{query}}":
+			queryParam = k
+		case "{{page}}":
+		default:
+			staticParams[k] = v
+		}
+	}
+	host := base.Domain()
+	return &Provider{
+		id:             base.ID(),
+		label:          base.Label(),
+		domain:         host,
+		host:           host,
+		baseOrigin:     baseOrigin,
+		baseURL:        baseOrigin + "/",
+		searchURL:      baseOrigin + searchPath,
+		queryParam:     queryParam,
+		staticParams:   staticParams,
+		timeoutSeconds: base.RequestTimeoutSeconds(),
+		budgetSeconds:  base.SearchBudgetSeconds(),
+		clientFactory:  factory,
+		headers:        base.RequestHeaders(),
+	}, nil
+}
+
+func (p *Provider) ID() string                 { return p.id }
+func (p *Provider) Label() string              { return p.label }
+func (p *Provider) Domain() string             { return p.domain }
+func (p *Provider) SearchBudgetSeconds() int   { return p.budgetSeconds }
+func (p *Provider) RequestTimeoutSeconds() int { return p.timeoutSeconds }
 func (p *Provider) RequestHeaders() map[string]string {
 	return providers.BuildHeaders(p.headers)
+}
+
+func (p *Provider) CatalogHost() string         { return p.host }
+func (p *Provider) PreFilterBeforeEnrich() bool { return true }
+
+func (p *Provider) ValidateResultURL(rawURL string) bool {
+	parsed, err := url.Parse(rawURL)
+	return err == nil && strings.Contains(parsed.Path, "-rom-")
+}
+
+func (p *Provider) MatchesConsoleURL(gameURL string, mapping domain.ConsoleProvider) bool {
+	slug, gamePath, ok := providers.ExtractConsoleSlugAndGamePath(gameURL, mapping.Consult.URL)
+	return ok && strings.HasPrefix(gamePath, slug+"-rom-")
 }
 
 func (p *Provider) Search(ctx context.Context, query string, page int) (domain.SearchPage, error) {
@@ -79,20 +157,24 @@ func (p *Provider) Search(ctx context.Context, query string, page int) (domain.S
 		}, nil
 	}
 
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
+	params := make(map[string]string, len(p.staticParams)+1)
+	maps.Copy(params, p.staticParams)
+	params[p.queryParam] = normalized
+
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
 	body, err := providers.DoGet(
 		ctx,
 		client,
-		SearchURL,
-		map[string]string{"q": normalized},
+		p.searchURL,
+		params,
 		p.headers,
-		ProviderLabel,
+		p.label,
 	)
 	if err != nil {
-		return domain.SearchPage{}, fmt.Errorf("não foi possível pesquisar no RomsGames: %w", err)
+		return domain.SearchPage{}, fmt.Errorf("não foi possível pesquisar no %s: %w", p.label, err)
 	}
 
-	_, hasMoreTime := providers.BudgetDeadline(BudgetSeconds)
+	_, hasMoreTime := providers.BudgetDeadline(p.budgetSeconds)
 	results := p.ParseSearchResults(body)
 	results = p.EnrichConsoleResults(ctx, results, hasMoreTime)
 
@@ -118,9 +200,9 @@ func (p *Provider) ParseSearchResults(pageHTML string) []domain.SearchResult {
 		if !ok || href == "" {
 			continue
 		}
-		gameURL := htmlutil.SafeURLJoin(BaseURL, href)
+		gameURL := htmlutil.SafeURLJoin(p.baseURL, href)
 		parsed, err := url.Parse(gameURL)
-		if err != nil || parsed.Scheme != "https" || parsed.Hostname() != ProviderHost {
+		if err != nil || parsed.Scheme != "https" || parsed.Hostname() != p.host {
 			continue
 		}
 
@@ -163,8 +245,8 @@ func (p *Provider) HasNextPage(_ string, _ int) bool {
 }
 
 func (p *Provider) EnrichConsoleResults(ctx context.Context, results []domain.SearchResult, hasMoreTime func() bool) []domain.SearchResult {
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
-	headers := providers.BuildHeaders(p.headers, "Referer", SearchURL)
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
+	headers := providers.BuildHeaders(p.headers, "Referer", p.searchURL)
 	for i := range results {
 		if results[i].URL == nil || *results[i].URL == "" {
 			continue
@@ -172,7 +254,7 @@ func (p *Provider) EnrichConsoleResults(ctx context.Context, results []domain.Se
 		if hasMoreTime != nil && !hasMoreTime() {
 			break
 		}
-		body, err := providers.DoGet(ctx, client, *results[i].URL, nil, headers, ProviderLabel)
+		body, err := providers.DoGet(ctx, client, *results[i].URL, nil, headers, p.label)
 		if err != nil {
 			continue
 		}
@@ -200,14 +282,14 @@ func (p *Provider) DetailsStream(
 	gameURL string,
 	emit func(domain.GameDetails),
 ) (domain.GameDetails, error) {
-	if !validateRomsGamesURL(gameURL) {
-		return domain.GameDetails{}, domain.BadRequest("A URL deve usar HTTPS e pertencer a www.romsgames.net.")
+	if !validateHostURL(gameURL, p.host) {
+		return domain.GameDetails{}, domain.BadRequest(fmt.Sprintf("A URL deve usar HTTPS e pertencer a %s.", p.host))
 	}
 	normalizedURL := strings.TrimRight(gameURL, "/") + "/"
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
-	pageHTML, err := providers.DoGet(ctx, client, normalizedURL, nil, p.headers, ProviderLabel)
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
+	pageHTML, err := providers.DoGet(ctx, client, normalizedURL, nil, p.headers, p.label)
 	if err != nil {
-		return domain.GameDetails{}, fmt.Errorf("não foi possível abrir a página do jogo no RomsGames: %w", err)
+		return domain.GameDetails{}, fmt.Errorf("não foi possível abrir a página do jogo no %s: %w", p.label, err)
 	}
 
 	details, mediaIDs := parseGamePage(pageHTML, normalizedURL)
@@ -220,7 +302,7 @@ func (p *Provider) DetailsStream(
 		postHeaders := providers.BuildHeaders(
 			p.headers,
 			"Accept", "application/json",
-			"Origin", "https://www.romsgames.net",
+			"Origin", p.baseOrigin,
 			"Referer", normalizedURL,
 			"X-Requested-With", "XMLHttpRequest",
 		)
@@ -233,7 +315,7 @@ func (p *Provider) DetailsStream(
 				nil,
 				map[string]string{"mediaId": mediaIDs[i]},
 				postHeaders,
-				ProviderLabel,
+				p.label,
 			)
 			var dl domain.DownloadDetails
 			if err == nil {
@@ -267,9 +349,9 @@ func (p *Provider) DetailsStream(
 	return details, nil
 }
 
-func validateRomsGamesURL(raw string) bool {
+func validateHostURL(raw, expectedHost string) bool {
 	parsed, err := url.Parse(raw)
-	return err == nil && parsed.Scheme == "https" && parsed.Hostname() == ProviderHost
+	return err == nil && parsed.Scheme == "https" && parsed.Hostname() == expectedHost
 }
 
 func parseGamePage(pageHTML, pageURL string) (domain.GameDetails, []string) {

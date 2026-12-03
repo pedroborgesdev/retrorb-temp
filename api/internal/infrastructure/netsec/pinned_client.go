@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"retromancy/api/internal/domain"
@@ -22,8 +23,11 @@ import (
 
 const (
 	// BrowserUserAgent mimics a desktop browser when fetching upstream ROM portals.
-	BrowserUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36"
-	maxRedirects     = 5
+	BrowserUserAgent  = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36"
+	maxRedirects      = 5
+	dnsCacheTTL       = 2 * time.Minute
+	dnsCacheMaxSize   = 256
+	transportPoolSize = 64
 )
 
 var knownDownloadExtensions = map[string]struct{}{
@@ -139,25 +143,52 @@ func ParseRangeStart(value string) (*int64, error) {
 	return &start, nil
 }
 
-// NormalizeDownloadURL validates syntax and percent-encodes spaces/non-ASCII in path and query.
-func NormalizeDownloadURL(value string) (string, error) {
+// NormalizeHostname returns a trimmed, lowercased hostname for exact-match policy checks.
+func NormalizeHostname(host string) string {
+	return strings.ToLower(strings.TrimSpace(host))
+}
+
+// BuildAllowedHostSet normalizes an allowlist of exact hostnames into a lookup set.
+func BuildAllowedHostSet(hosts []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(hosts))
+	for _, h := range hosts {
+		norm := NormalizeHostname(h)
+		if norm != "" {
+			set[norm] = struct{}{}
+		}
+	}
+	return set
+}
+
+// IsAllowedHost reports whether host exactly matches an entry in allowed (case-insensitive).
+func IsAllowedHost(host string, allowed map[string]struct{}) bool {
+	norm := NormalizeHostname(host)
+	if norm == "" {
+		return false
+	}
+	_, ok := allowed[norm]
+	return ok
+}
+
+// ValidateHTTPSURL validates that value is a safe HTTPS URL on port 443 without userinfo, fragment, backslash, or control characters.
+func ValidateHTTPSURL(value string) (*url.URL, error) {
 	if value == "" || value != strings.TrimSpace(value) || len(value) > 4096 ||
 		strings.Contains(value, "\\") || strings.Contains(value, "#") {
-		return "", domain.BadRequest("URL de download inválida.")
+		return nil, domain.BadRequest("URL de download inválida.")
 	}
 	for i := 0; i < len(value); i++ {
 		if value[i] < 32 || value[i] == 127 {
-			return "", domain.BadRequest("URL de download inválida.")
+			return nil, domain.BadRequest("URL de download inválida.")
 		}
 	}
 
 	schemeEnd := strings.Index(value, "://")
 	if schemeEnd <= 0 {
-		return "", domain.BadRequest("URL de download inválida.")
+		return nil, domain.BadRequest("URL de download inválida.")
 	}
 	rawScheme := value[:schemeEnd]
 	if strings.ContainsRune(rawScheme, ' ') {
-		return "", domain.BadRequest("URL de download inválida.")
+		return nil, domain.BadRequest("URL de download inválida.")
 	}
 	rest := value[schemeEnd+3:]
 	netlocEnd := strings.IndexAny(rest, "/?#")
@@ -166,20 +197,32 @@ func NormalizeDownloadURL(value string) (string, error) {
 		rawNetloc = rest[:netlocEnd]
 	}
 	if strings.ContainsRune(rawNetloc, ' ') {
-		return "", domain.BadRequest("URL de download inválida.")
+		return nil, domain.BadRequest("URL de download inválida.")
 	}
 
 	parsed, err := url.Parse(value)
 	if err != nil {
-		return "", domain.BadRequest("URL de download inválida.")
+		return nil, domain.BadRequest("URL de download inválida.")
 	}
-	host := strings.ToLower(parsed.Hostname())
+	host := NormalizeHostname(parsed.Hostname())
 	port := parsed.Port()
 	if strings.ToLower(parsed.Scheme) != "https" ||
 		host == "" ||
 		(port != "" && port != "443") ||
-		parsed.User != nil ||
-		((host == "romsfun.com" || host == "www.romsfun.com") && strings.HasPrefix(parsed.Path, "/download/")) {
+		parsed.User != nil {
+		return nil, domain.BadRequest("URL de download inválida.")
+	}
+	return parsed, nil
+}
+
+// NormalizeDownloadURL validates syntax and percent-encodes spaces/non-ASCII in path and query.
+func NormalizeDownloadURL(value string) (string, error) {
+	parsed, err := ValidateHTTPSURL(value)
+	if err != nil {
+		return "", err
+	}
+	host := NormalizeHostname(parsed.Hostname())
+	if (host == "romsfun.com" || host == "www.romsfun.com") && strings.HasPrefix(parsed.Path, "/download/") {
 		return "", domain.BadRequest("URL de download inválida.")
 	}
 
@@ -336,20 +379,32 @@ func EnsurePublicHTTPSURL(ctx context.Context, resolver ports.IPResolver, target
 // TransportFactory constructs a per-hop HTTP RoundTripper pinned to resolvedIP while keeping TLS SNI as serverName.
 type TransportFactory func(pinnedIP, serverName string) http.RoundTripper
 
+type cachedDNS struct {
+	addrs     []string
+	expiresAt time.Time
+}
+
 // PinnedDownloader opens HTTPS download streams bound to DNS-validated public IPs across every redirect.
 type PinnedDownloader struct {
 	resolver         ports.IPResolver
 	transportFactory TransportFactory
+	usePool          bool
+	mu               sync.RWMutex
+	dnsCache         map[string]cachedDNS
+	transports       map[string]http.RoundTripper
 }
 
-// NewPinnedDownloader builds a PinnedDownloader with default pinned TLS transport.
+// NewPinnedDownloader builds a PinnedDownloader with HTTP/2 connection pooling and short-TTL DNS caching.
 func NewPinnedDownloader(resolver ports.IPResolver) *PinnedDownloader {
 	if resolver == nil {
 		resolver = SystemResolver{}
 	}
 	return &PinnedDownloader{
 		resolver:         resolver,
-		transportFactory: defaultPinnedTransport,
+		transportFactory: newPooledPinnedTransport,
+		usePool:          true,
+		dnsCache:         make(map[string]cachedDNS),
+		transports:       make(map[string]http.RoundTripper),
 	}
 }
 
@@ -358,16 +413,25 @@ func NewPinnedDownloaderWithTransport(resolver ports.IPResolver, factory Transpo
 	if resolver == nil {
 		resolver = SystemResolver{}
 	}
+	usePool := factory == nil
 	if factory == nil {
-		factory = defaultPinnedTransport
+		factory = newPooledPinnedTransport
 	}
 	return &PinnedDownloader{
 		resolver:         resolver,
 		transportFactory: factory,
+		usePool:          usePool,
+		dnsCache:         make(map[string]cachedDNS),
+		transports:       make(map[string]http.RoundTripper),
 	}
 }
 
-func defaultPinnedTransport(pinnedIP, serverName string) http.RoundTripper {
+// NewPinnedTransport builds an *http.Transport that always dials pinnedIP:443 while
+// validating TLS certificates and SNI against serverName.
+func NewPinnedTransport(pinnedIP, serverName string, responseHeaderTimeout time.Duration, disableCompression bool) http.RoundTripper {
+	if responseHeaderTimeout <= 0 {
+		responseHeaderTimeout = 60 * time.Second
+	}
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	return &http.Transport{
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
@@ -377,10 +441,99 @@ func defaultPinnedTransport(pinnedIP, serverName string) http.RoundTripper {
 			ServerName: serverName,
 			MinVersion: tls.VersionTLS12,
 		},
-		ResponseHeaderTimeout: 60 * time.Second,
-		DisableCompression:    true,
+		ResponseHeaderTimeout: responseHeaderTimeout,
+		DisableCompression:    disableCompression,
 		MaxIdleConns:          1,
 	}
+}
+
+func newPooledPinnedTransport(pinnedIP, serverName string) http.RoundTripper {
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	return &http.Transport{
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return dialer.DialContext(ctx, network, net.JoinHostPort(pinnedIP, "443"))
+		},
+		TLSClientConfig: &tls.Config{
+			ServerName: serverName,
+			MinVersion: tls.VersionTLS12,
+		},
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          32,
+		MaxIdleConnsPerHost:   16,
+		MaxConnsPerHost:       16,
+		IdleConnTimeout:       90 * time.Second,
+		ResponseHeaderTimeout: 60 * time.Second,
+		DisableCompression:    true,
+	}
+}
+
+func (d *PinnedDownloader) resolvePublicAddresses(ctx context.Context, hostname string) ([]string, error) {
+	if !d.usePool {
+		return PublicAddresses(ctx, d.resolver, hostname)
+	}
+	key := NormalizeHostname(hostname)
+	now := time.Now()
+	d.mu.RLock()
+	entry, ok := d.dnsCache[key]
+	d.mu.RUnlock()
+	if ok && now.Before(entry.expiresAt) && len(entry.addrs) > 0 {
+		return entry.addrs, nil
+	}
+
+	addrs, err := PublicAddresses(ctx, d.resolver, hostname)
+	if err != nil {
+		return nil, err
+	}
+	copied := append([]string(nil), addrs...)
+	d.mu.Lock()
+	if d.dnsCache == nil {
+		d.dnsCache = make(map[string]cachedDNS)
+	}
+	if len(d.dnsCache) >= dnsCacheMaxSize {
+		for k, v := range d.dnsCache {
+			if !now.Before(v.expiresAt) {
+				delete(d.dnsCache, k)
+			}
+		}
+		if len(d.dnsCache) >= dnsCacheMaxSize {
+			clear(d.dnsCache)
+		}
+	}
+	d.dnsCache[key] = cachedDNS{addrs: copied, expiresAt: now.Add(dnsCacheTTL)}
+	d.mu.Unlock()
+	return copied, nil
+}
+
+func (d *PinnedDownloader) getTransport(pinnedIP, serverName string) http.RoundTripper {
+	if !d.usePool {
+		return d.transportFactory(pinnedIP, serverName)
+	}
+	key := pinnedIP + "\x00" + NormalizeHostname(serverName)
+	d.mu.RLock()
+	tr, ok := d.transports[key]
+	d.mu.RUnlock()
+	if ok {
+		return tr
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if tr, exists := d.transports[key]; exists {
+		return tr
+	}
+	if d.transports == nil {
+		d.transports = make(map[string]http.RoundTripper)
+	}
+	if len(d.transports) >= transportPoolSize {
+		for k, old := range d.transports {
+			closeTransport(old)
+			delete(d.transports, k)
+			break
+		}
+	}
+	tr = d.transportFactory(pinnedIP, serverName)
+	d.transports[key] = tr
+	return tr
 }
 
 type pinnedBody struct {
@@ -422,14 +575,30 @@ func (d *PinnedDownloader) OpenPinned(
 	}
 
 	jar, _ := cookiejar.New(nil)
+	enforceAllowedHosts := len(opts.AllowedHosts) > 0
+	var allowedHostSet map[string]struct{}
+	if enforceAllowedHosts {
+		allowedHostSet = BuildAllowedHostSet(opts.AllowedHosts)
+	}
 
 	for redirectCount := 0; redirectCount <= maxRedirects; redirectCount++ {
-		validatedURL, addrs, err := EnsurePublicHTTPSURL(ctx, d.resolver, currentURL)
+		normalizedURL, err := NormalizeDownloadURL(currentURL)
 		if err != nil {
 			return nil, 0, nil, err
 		}
-		parsed, _ := url.Parse(validatedURL)
+		parsed, err := url.Parse(normalizedURL)
+		if err != nil || parsed.Hostname() == "" {
+			return nil, 0, nil, domain.BadRequest("URL de download inválida.")
+		}
 		hostname := parsed.Hostname()
+		if enforceAllowedHosts && !IsAllowedHost(hostname, allowedHostSet) {
+			return nil, 0, nil, domain.BadRequest("URL de download com destino não permitido.")
+		}
+		addrs, err := d.resolvePublicAddresses(ctx, hostname)
+		if err != nil {
+			return nil, 0, nil, err
+		}
+		validatedURL := normalizedURL
 		pinnedIP := addrs[0]
 
 		var bodyReader io.Reader
@@ -460,7 +629,7 @@ func (d *PinnedDownloader) OpenPinned(
 			req.AddCookie(cookie)
 		}
 
-		transport := d.transportFactory(pinnedIP, hostname)
+		transport := d.getTransport(pinnedIP, hostname)
 		client := &http.Client{
 			Transport: transport,
 			CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
@@ -470,7 +639,9 @@ func (d *PinnedDownloader) OpenPinned(
 
 		resp, err := client.Do(req)
 		if err != nil {
-			closeTransport(transport)
+			if !d.usePool {
+				closeTransport(transport)
+			}
 			return nil, 0, nil, domain.BadGateway("Não foi possível iniciar o download remoto.", err)
 		}
 		if cookies := resp.Cookies(); len(cookies) > 0 {
@@ -480,7 +651,9 @@ func (d *PinnedDownloader) OpenPinned(
 		if isRedirectStatus(resp.StatusCode) {
 			location := resp.Header.Get("Location")
 			_ = resp.Body.Close()
-			closeTransport(transport)
+			if !d.usePool {
+				closeTransport(transport)
+			}
 			if location == "" || redirectCount >= maxRedirects {
 				return nil, 0, nil, domain.BadGateway("O servidor de download excedeu o limite de redirecionamentos.", nil)
 			}
@@ -500,25 +673,35 @@ func (d *PinnedDownloader) OpenPinned(
 
 		if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable {
 			_ = resp.Body.Close()
-			closeTransport(transport)
+			if !d.usePool {
+				closeTransport(transport)
+			}
 			return nil, 0, nil, domain.NewAppError(http.StatusRequestedRangeNotSatisfiable, "O trecho solicitado não é mais válido no servidor remoto.", nil)
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			_ = resp.Body.Close()
-			closeTransport(transport)
+			if !d.usePool {
+				closeTransport(transport)
+			}
 			return nil, 0, nil, domain.BadGateway(fmt.Sprintf("O servidor remoto recusou o download (HTTP %d).", resp.StatusCode), nil)
 		}
 
 		contentType := strings.ToLower(strings.TrimSpace(strings.SplitN(resp.Header.Get("Content-Type"), ";", 2)[0]))
 		if contentType == "text/html" || contentType == "application/xhtml+xml" {
 			_ = resp.Body.Close()
-			closeTransport(transport)
+			if !d.usePool {
+				closeTransport(transport)
+			}
 			return nil, 0, nil, domain.BadGateway("O download remoto retornou uma página HTML em vez do arquivo.", nil)
 		}
 
+		var cleanup func()
+		if !d.usePool {
+			cleanup = func() { closeTransport(transport) }
+		}
 		wrapped := &pinnedBody{
 			ReadCloser: resp.Body,
-			cleanup:    func() { closeTransport(transport) },
+			cleanup:    cleanup,
 		}
 		return wrapped, resp.StatusCode, resp.Header.Clone(), nil
 	}

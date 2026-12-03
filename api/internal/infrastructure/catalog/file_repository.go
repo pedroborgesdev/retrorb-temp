@@ -5,35 +5,161 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
+	"sort"
 	"strings"
+	"sync"
 
 	"retromancy/api/internal/domain"
+	"retromancy/api/internal/ports"
 )
 
-var allowedProviders = map[string]string{
+var defaultAllowedProviders = map[string]string{
 	"romsfun":   "romsfun.com",
 	"romspure":  "romspure.cc",
 	"romsgames": "www.romsgames.net",
 	"wowroms":   "wowroms.com",
+	"vimm":      "vimm.net",
+}
+
+var validSearchParamRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,32}$`)
+
+// ProviderCatalogHost returns the expected catalog URL hostname for a registered provider.
+func ProviderCatalogHost(prov ports.Provider) string {
+	if ruled, ok := prov.(ports.ConsoleSearchRuleProvider); ok && ruled.CatalogHost() != "" {
+		return ruled.CatalogHost()
+	}
+	return prov.Domain()
 }
 
 // FileRepository loads, strictly validates, and queries consoles-definitive.json.
 type FileRepository struct {
-	path string
+	mu               sync.RWMutex
+	path             string
+	allowedHosts     map[string]string
+	providerMappings map[string][]domain.ConsoleProvider
 }
 
-// NewFileRepository creates a repository backed by the given JSON file path.
+// NewFileRepository creates a repository backed by the given JSON file path using default provider hosts.
 func NewFileRepository(path string) *FileRepository {
-	return &FileRepository{path: path}
+	return NewFileRepositoryForRegistry(path, nil)
 }
 
-// Load reads and validates the definitive console catalog from disk.
+// NewFileRepositoryForRegistry creates a repository dynamically accepting any provider registered in registry.
+func NewFileRepositoryForRegistry(path string, registry ports.ProviderRegistry) *FileRepository {
+	hosts := make(map[string]string, len(defaultAllowedProviders)+4)
+	for k, v := range defaultAllowedProviders {
+		hosts[k] = v
+	}
+	if registry != nil {
+		for _, prov := range registry.All() {
+			hosts[prov.ID()] = ProviderCatalogHost(prov)
+		}
+	}
+	return &FileRepository{path: path, allowedHosts: hosts}
+}
+
+// WithProviderMappings returns an immutable copy of the repository that overlays
+// declarative provider console mappings onto the base catalog on every Load().
+func (r *FileRepository) WithProviderMappings(mappings map[string][]domain.ConsoleProvider) *FileRepository {
+	hostsCopy := make(map[string]string, len(r.allowedHosts))
+	for k, v := range r.allowedHosts {
+		hostsCopy[k] = v
+	}
+
+	merged := make(map[string][]domain.ConsoleProvider, len(r.providerMappings)+len(mappings))
+	for canonical, list := range r.providerMappings {
+		cloned := make([]domain.ConsoleProvider, len(list))
+		for i, p := range list {
+			cloned[i] = cloneConsoleProvider(p)
+		}
+		merged[canonical] = cloned
+	}
+	for canonical, list := range mappings {
+		dst := merged[canonical]
+		for _, p := range list {
+			dst = append(dst, cloneConsoleProvider(p))
+		}
+		merged[canonical] = dst
+	}
+
+	return &FileRepository{
+		path:             r.path,
+		allowedHosts:     hostsCopy,
+		providerMappings: merged,
+	}
+}
+
+// UpdateRuntime atomically replaces allowed provider hosts and declarative console overlays in-place.
+func (r *FileRepository) UpdateRuntime(registry ports.ProviderRegistry, mappings map[string][]domain.ConsoleProvider) {
+	hosts := make(map[string]string, len(defaultAllowedProviders)+4)
+	for k, v := range defaultAllowedProviders {
+		hosts[k] = v
+	}
+	if registry != nil {
+		for _, prov := range registry.All() {
+			hosts[prov.ID()] = ProviderCatalogHost(prov)
+		}
+	}
+	clonedMappings := make(map[string][]domain.ConsoleProvider, len(mappings))
+	for canonical, list := range mappings {
+		cloned := make([]domain.ConsoleProvider, len(list))
+		for i, p := range list {
+			cloned[i] = cloneConsoleProvider(p)
+		}
+		clonedMappings[canonical] = cloned
+	}
+
+	r.mu.Lock()
+	r.allowedHosts = hosts
+	r.providerMappings = clonedMappings
+	r.mu.Unlock()
+}
+
+// Load reads and validates the definitive console catalog from disk, applying any configured
+// provider mapping overlays before final validation.
 func (r *FileRepository) Load() (domain.ConsoleCatalog, error) {
-	raw, err := os.ReadFile(r.path)
+	r.mu.RLock()
+	path := r.path
+	hosts := make(map[string]string, len(r.allowedHosts))
+	for k, v := range r.allowedHosts {
+		hosts[k] = v
+	}
+	mappings := make(map[string][]domain.ConsoleProvider, len(r.providerMappings))
+	for canonical, list := range r.providerMappings {
+		cloned := make([]domain.ConsoleProvider, len(list))
+		for i, p := range list {
+			cloned[i] = cloneConsoleProvider(p)
+		}
+		mappings[canonical] = cloned
+	}
+	r.mu.RUnlock()
+
+	if len(hosts) == 0 {
+		hosts = defaultAllowedProviders
+	}
+
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return domain.ConsoleCatalog{}, domain.ServiceUnavailable("Não foi possível carregar o catálogo de consoles.", err)
 	}
-	return ParseAndValidateCatalog(raw)
+	cat, err := parseCatalogJSON(raw)
+	if err != nil {
+		return domain.ConsoleCatalog{}, err
+	}
+	if len(mappings) > 0 {
+		if err := applyProviderMappings(&cat, mappings); err != nil {
+			return domain.ConsoleCatalog{}, err
+		}
+	}
+	return validateCatalogWithHosts(cat, hosts)
+}
+
+func (r *FileRepository) hostsMap() map[string]string {
+	if len(r.allowedHosts) > 0 {
+		return r.allowedHosts
+	}
+	return defaultAllowedProviders
 }
 
 // ResolveConsole locates a unique console entry matching canonical or correlative names.
@@ -61,8 +187,21 @@ func (r *FileRepository) ResolveConsole(name string) (domain.ConsoleEntry, error
 	return matches[0], nil
 }
 
-// ParseAndValidateCatalog validates JSON structure strictly against the catalog schema.
+// ParseAndValidateCatalog validates JSON structure strictly against default allowed hosts.
 func ParseAndValidateCatalog(raw []byte) (domain.ConsoleCatalog, error) {
+	return ParseAndValidateCatalogWithHosts(raw, defaultAllowedProviders)
+}
+
+// ParseAndValidateCatalogWithHosts validates JSON structure strictly against allowedHosts.
+func ParseAndValidateCatalogWithHosts(raw []byte, allowedHosts map[string]string) (domain.ConsoleCatalog, error) {
+	catalog, err := parseCatalogJSON(raw)
+	if err != nil {
+		return domain.ConsoleCatalog{}, err
+	}
+	return validateCatalogWithHosts(catalog, allowedHosts)
+}
+
+func parseCatalogJSON(raw []byte) (domain.ConsoleCatalog, error) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &top); err != nil || len(top) != 1 {
 		return domain.ConsoleCatalog{}, domain.ServiceUnavailable("O catálogo de consoles possui estrutura inválida.", err)
@@ -75,6 +214,13 @@ func ParseAndValidateCatalog(raw []byte) (domain.ConsoleCatalog, error) {
 	if err := json.Unmarshal(raw, &catalog); err != nil || catalog.Consoles == nil {
 		return domain.ConsoleCatalog{}, domain.ServiceUnavailable("O catálogo de consoles possui estrutura inválida.", err)
 	}
+	return catalog, nil
+}
+
+func validateCatalogWithHosts(catalog domain.ConsoleCatalog, allowedHosts map[string]string) (domain.ConsoleCatalog, error) {
+	if len(allowedHosts) == 0 {
+		allowedHosts = defaultAllowedProviders
+	}
 
 	for _, entry := range catalog.Consoles {
 		if strings.TrimSpace(entry.Name) == "" || len(entry.CorrelativeNames) == 0 || entry.Providers == nil {
@@ -86,7 +232,14 @@ func ParseAndValidateCatalog(raw []byte) (domain.ConsoleCatalog, error) {
 			}
 		}
 		for _, prov := range entry.Providers {
-			if err := validateProvider(prov); err != nil {
+			expectedHost, ok := allowedHosts[prov.Name]
+			if !ok {
+				return domain.ConsoleCatalog{}, domain.ServiceUnavailable("Provedor desconhecido no catálogo.", nil)
+			}
+			if strings.TrimSpace(prov.ConsoleName) == "" {
+				return domain.ConsoleCatalog{}, domain.ServiceUnavailable("Um provedor do catálogo possui valores inválidos.", nil)
+			}
+			if _, err := PrepareProviderRequestWithHost(prov, expectedHost, 1, ""); err != nil {
 				return domain.ConsoleCatalog{}, err
 			}
 		}
@@ -94,15 +247,69 @@ func ParseAndValidateCatalog(raw []byte) (domain.ConsoleCatalog, error) {
 	return catalog, nil
 }
 
-func validateProvider(prov domain.ConsoleProvider) error {
-	if _, ok := allowedProviders[prov.Name]; !ok {
-		return domain.ServiceUnavailable("Provedor desconhecido no catálogo.", nil)
+func applyProviderMappings(catalog *domain.ConsoleCatalog, mappings map[string][]domain.ConsoleProvider) error {
+	canonicalIndex := make(map[string][]int, len(catalog.Consoles))
+	for i, entry := range catalog.Consoles {
+		key := NormalizeName(entry.Name)
+		canonicalIndex[key] = append(canonicalIndex[key], i)
 	}
-	if strings.TrimSpace(prov.ConsoleName) == "" {
-		return domain.ServiceUnavailable("Um provedor do catálogo possui valores inválidos.", nil)
+
+	keys := make([]string, 0, len(mappings))
+	for canonical := range mappings {
+		keys = append(keys, canonical)
 	}
-	_, err := PrepareProviderRequest(prov, 1, "")
-	return err
+	sort.Strings(keys)
+
+	for _, canonical := range keys {
+		if strings.TrimSpace(canonical) == "" {
+			return domain.ServiceUnavailable("Console canônico vazio no overlay de provedores.", nil)
+		}
+		matches := canonicalIndex[NormalizeName(canonical)]
+		if len(matches) == 0 {
+			return domain.ServiceUnavailable(fmt.Sprintf("Console canônico não encontrado no catálogo: %q.", canonical), nil)
+		}
+		if len(matches) > 1 {
+			return domain.ServiceUnavailable(fmt.Sprintf("Console canônico ambíguo no catálogo: %q.", canonical), nil)
+		}
+		idx := matches[0]
+		entry := &catalog.Consoles[idx]
+
+		seen := make(map[string]struct{}, len(entry.Providers)+len(mappings[canonical]))
+		for _, existing := range entry.Providers {
+			seen[existing.Name] = struct{}{}
+		}
+		for _, prov := range mappings[canonical] {
+			if _, exists := seen[prov.Name]; exists {
+				return domain.ServiceUnavailable(
+					fmt.Sprintf("Mapeamento duplicado ou colisão do provedor %q no console %q.", prov.Name, canonical),
+					nil,
+				)
+			}
+			seen[prov.Name] = struct{}{}
+			entry.Providers = append(entry.Providers, cloneConsoleProvider(prov))
+		}
+	}
+	return nil
+}
+
+func cloneConsoleProvider(p domain.ConsoleProvider) domain.ConsoleProvider {
+	cloned := p
+	if p.Consult.Params != nil {
+		params := make(map[string]string, len(p.Consult.Params))
+		for k, v := range p.Consult.Params {
+			params[k] = v
+		}
+		cloned.Consult.Params = params
+	}
+	if p.Consult.Search != nil {
+		s := *p.Consult.Search
+		if p.Consult.Search.Paginated != nil {
+			v := *p.Consult.Search.Paginated
+			s.Paginated = &v
+		}
+		cloned.Consult.Search = &s
+	}
+	return cloned
 }
 
 // PreparedRequest describes an expanded URL and query parameters for a catalog provider fetch.
@@ -114,13 +321,21 @@ type PreparedRequest struct {
 	PaginationMode    string
 }
 
-// PrepareProviderRequest computes the concrete request URL and params for a page and optional query.
+// PrepareProviderRequest computes the concrete request URL and params using default allowed provider hosts.
 func PrepareProviderRequest(prov domain.ConsoleProvider, page int, query string) (PreparedRequest, error) {
+	expectedHost, ok := defaultAllowedProviders[prov.Name]
+	if !ok {
+		return PreparedRequest{}, domain.ServiceUnavailable("Provedor desconhecido no catálogo.", nil)
+	}
+	return PrepareProviderRequestWithHost(prov, expectedHost, page, query)
+}
+
+// PrepareProviderRequestWithHost computes the concrete request URL and params validated against expectedHost.
+func PrepareProviderRequestWithHost(prov domain.ConsoleProvider, expectedHost string, page int, query string) (PreparedRequest, error) {
 	if page < 1 {
 		return PreparedRequest{}, domain.BadRequest("A página deve ser um inteiro positivo.")
 	}
-	expectedHost, ok := allowedProviders[prov.Name]
-	if !ok {
+	if expectedHost == "" {
 		return PreparedRequest{}, domain.ServiceUnavailable("Provedor desconhecido no catálogo.", nil)
 	}
 	if prov.Consult.Method != "GET" {
@@ -163,7 +378,7 @@ func PrepareProviderRequest(prov domain.ConsoleProvider, page int, query string)
 
 	var unpaginatedSearch bool
 	if prov.Consult.Search != nil {
-		if prov.Consult.Search.Param != "q" && prov.Consult.Search.Param != "search" {
+		if !validSearchParamRe.MatchString(prov.Consult.Search.Param) {
 			return PreparedRequest{}, domain.ServiceUnavailable("A configuração de busca do provedor é inválida.", nil)
 		}
 		if prov.Consult.Search.URL != "" && !isValidCatalogURL(prov.Consult.Search.URL, expectedHost) {
@@ -213,7 +428,7 @@ func NormalizeName(value string) string {
 	return strings.ToLower(strings.Join(strings.Fields(value), " "))
 }
 
-// MatchesAnyName reports whether normalizedName matches the console's canonical name or any alias.
+// MatchesAnyName reports whether normalizedTarget matches the console's canonical name or any alias.
 func MatchesAnyName(entry domain.ConsoleEntry, normalizedTarget string) bool {
 	if NormalizeName(entry.Name) == normalizedTarget {
 		return true

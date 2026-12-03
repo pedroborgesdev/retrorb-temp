@@ -96,4 +96,15 @@ describe('source filter serialization', () => {
     expect(serializeSourceFilter(['wowroms', 'romsfun'], enabled)).toBe('romsfun,wowroms');
     expect(serializeSourceFilter([], [])).toBeNull();
   });
+
+  it('preserva e serializa fontes dinâmicas usando a ordem descoberta', () => {
+    const dynamicOrder = ['romsfun', 'example_roms', 'custom_vault'] as const;
+    expect(parseSourceFilter('custom_vault,romsfun', dynamicOrder, dynamicOrder)).toEqual([
+      'romsfun',
+      'custom_vault',
+    ]);
+    expect(serializeSourceFilter(['custom_vault', 'romsfun'], dynamicOrder, dynamicOrder)).toBe(
+      'romsfun,custom_vault',
+    );
+  });
 });

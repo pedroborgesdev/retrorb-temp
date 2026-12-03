@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
+	"maps"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"retromancy/api/internal/domain"
 	"retromancy/api/internal/infrastructure/htmlutil"
 	"retromancy/api/internal/infrastructure/providers"
+	"retromancy/api/internal/infrastructure/providers/declarative"
 	"retromancy/api/internal/ports"
 )
 
@@ -52,8 +54,18 @@ type downloadOption struct {
 
 // Provider implements ports.Provider for RomsPure.
 type Provider struct {
-	clientFactory providers.HTTPClientFactory
-	headers       map[string]string
+	id             string
+	label          string
+	domain         string
+	baseURL        string
+	searchURL      string
+	ajaxURL        string
+	queryParam     string
+	staticParams   map[string]string
+	timeoutSeconds int
+	budgetSeconds  int
+	clientFactory  providers.HTTPClientFactory
+	headers        map[string]string
 }
 
 // NewProvider builds a RomsPure scraper using the injected HTTP client factory.
@@ -62,7 +74,17 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 		factory = providers.DefaultClientFactory
 	}
 	return &Provider{
-		clientFactory: factory,
+		id:             ProviderID,
+		label:          ProviderLabel,
+		domain:         ProviderDomain,
+		baseURL:        "https://" + ProviderDomain,
+		searchURL:      SearchURL,
+		ajaxURL:        AjaxURL,
+		queryParam:     "q",
+		staticParams:   map[string]string{"sort": "popular"},
+		timeoutSeconds: TimeoutSeconds,
+		budgetSeconds:  BudgetSeconds,
+		clientFactory:  factory,
 		headers: map[string]string{
 			"Accept":     "text/html,application/xhtml+xml",
 			"Referer":    "https://romspure.cc/",
@@ -71,11 +93,51 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	}
 }
 
-func (p *Provider) ID() string                 { return ProviderID }
-func (p *Provider) Label() string              { return ProviderLabel }
-func (p *Provider) Domain() string             { return ProviderDomain }
-func (p *Provider) SearchBudgetSeconds() int   { return BudgetSeconds }
-func (p *Provider) RequestTimeoutSeconds() int { return TimeoutSeconds }
+// NewFromManifest adapts a validated YAML manifest into the RomsPure AJAX/enrichment Go provider.
+func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory providers.HTTPClientFactory) (*Provider, error) {
+	if base == nil {
+		return nil, fmt.Errorf("romspure adapter requires base declarative provider")
+	}
+	if factory == nil {
+		factory = providers.DefaultClientFactory
+	}
+	baseOrigin := strings.TrimRight(m.Provider.BaseURL, "/")
+	searchPath := strings.TrimSpace(m.Search.Request.Path)
+	if searchPath == "" {
+		searchPath = "/browse-roms/"
+	}
+	queryParam := "q"
+	staticParams := make(map[string]string, len(m.Search.Request.Query))
+	for k, v := range m.Search.Request.Query {
+		switch v {
+		case "{{query}}":
+			queryParam = k
+		case "{{page}}":
+		default:
+			staticParams[k] = v
+		}
+	}
+	return &Provider{
+		id:             base.ID(),
+		label:          base.Label(),
+		domain:         base.Domain(),
+		baseURL:        baseOrigin,
+		searchURL:      baseOrigin + searchPath,
+		ajaxURL:        baseOrigin + "/wp-admin/admin-ajax.php",
+		queryParam:     queryParam,
+		staticParams:   staticParams,
+		timeoutSeconds: base.RequestTimeoutSeconds(),
+		budgetSeconds:  base.SearchBudgetSeconds(),
+		clientFactory:  factory,
+		headers:        base.RequestHeaders(),
+	}, nil
+}
+
+func (p *Provider) ID() string                 { return p.id }
+func (p *Provider) Label() string              { return p.label }
+func (p *Provider) Domain() string             { return p.domain }
+func (p *Provider) SearchBudgetSeconds() int   { return p.budgetSeconds }
+func (p *Provider) RequestTimeoutSeconds() int { return p.timeoutSeconds }
 func (p *Provider) RequestHeaders() map[string]string {
 	return providers.BuildHeaders(p.headers)
 }
@@ -89,20 +151,24 @@ func (p *Provider) Search(ctx context.Context, query string, page int) (domain.S
 		return domain.SearchPage{}, err
 	}
 
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
+	params := make(map[string]string, len(p.staticParams)+1)
+	maps.Copy(params, p.staticParams)
+	params[p.queryParam] = normalized
+
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
 	body, err := providers.DoGet(
 		ctx,
 		client,
-		searchURL(page),
-		map[string]string{"q": normalized, "sort": "popular"},
+		searchURLForBase(p.searchURL, page),
+		params,
 		p.headers,
-		ProviderLabel,
+		p.label,
 	)
 	if err != nil {
-		return domain.SearchPage{}, fmt.Errorf("não foi possível pesquisar no RomsPure: %w", err)
+		return domain.SearchPage{}, fmt.Errorf("não foi possível pesquisar no %s: %w", p.label, err)
 	}
 
-	_, hasMoreTime := providers.BudgetDeadline(BudgetSeconds)
+	_, hasMoreTime := providers.BudgetDeadline(p.budgetSeconds)
 	results := p.ParseSearchResults(body)
 	results = p.EnrichConsoleResults(ctx, results, hasMoreTime)
 
@@ -129,8 +195,8 @@ func (p *Provider) ParseSearchResults(pageHTML string) []domain.SearchResult {
 			if !ok || !strings.Contains(href, "/roms/") {
 				continue
 			}
-			joined := htmlutil.SafeURLJoin(SearchURL, href)
-			if parsed, err := url.Parse(joined); err == nil && parsed.Scheme == "https" && parsed.Hostname() == ProviderDomain {
+			joined := htmlutil.SafeURLJoin(p.searchURL, href)
+			if parsed, err := url.Parse(joined); err == nil && parsed.Scheme == "https" && parsed.Hostname() == p.domain {
 				resultURL = joined
 				break
 			}
@@ -173,7 +239,11 @@ func (p *Provider) HasNextPage(pageHTML string, currentPage int) bool {
 	if err != nil {
 		return false
 	}
-	expectedPath := fmt.Sprintf("/browse-roms/page/%d/", currentPage+1)
+	baseParsed, err := url.Parse(p.searchURL)
+	if err != nil {
+		return false
+	}
+	expectedPath := fmt.Sprintf("%s/page/%d/", strings.TrimRight(baseParsed.Path, "/"), currentPage+1)
 	for _, anchor := range htmlutil.FindAll(doc, func(n *html.Node) bool { return n.Data == "a" }) {
 		ariaLabel, _ := htmlutil.Attr(anchor, "aria-label")
 		if !strings.EqualFold(ariaLabel, "next") && !htmlutil.HasClass(anchor, "next") {
@@ -183,8 +253,8 @@ func (p *Provider) HasNextPage(pageHTML string, currentPage int) bool {
 		if !ok || href == "" {
 			continue
 		}
-		joined := htmlutil.SafeURLJoin(SearchURL, href)
-		if parsed, err := url.Parse(joined); err == nil && parsed.Scheme == "https" && parsed.Hostname() == ProviderDomain && parsed.Path == expectedPath {
+		joined := htmlutil.SafeURLJoin(p.searchURL, href)
+		if parsed, err := url.Parse(joined); err == nil && parsed.Scheme == "https" && parsed.Hostname() == p.domain && parsed.Path == expectedPath {
 			return true
 		}
 	}
@@ -192,8 +262,8 @@ func (p *Provider) HasNextPage(pageHTML string, currentPage int) bool {
 }
 
 func (p *Provider) EnrichConsoleResults(ctx context.Context, results []domain.SearchResult, hasMoreTime func() bool) []domain.SearchResult {
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
-	headers := providers.BuildHeaders(p.headers, "Referer", SearchURL)
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
+	headers := providers.BuildHeaders(p.headers, "Referer", p.searchURL)
 	for i := range results {
 		if results[i].URL == nil || *results[i].URL == "" {
 			continue
@@ -201,7 +271,7 @@ func (p *Provider) EnrichConsoleResults(ctx context.Context, results []domain.Se
 		if hasMoreTime != nil && !hasMoreTime() {
 			break
 		}
-		body, err := providers.DoGet(ctx, client, *results[i].URL, nil, headers, ProviderLabel)
+		body, err := providers.DoGet(ctx, client, *results[i].URL, nil, headers, p.label)
 		if err != nil {
 			continue
 		}
@@ -219,13 +289,13 @@ func (p *Provider) DetailsStream(
 	gameURL string,
 	emit func(domain.GameDetails),
 ) (domain.GameDetails, error) {
-	if !validateRomsPureURL(gameURL) {
-		return domain.GameDetails{}, domain.BadRequest("A URL deve usar HTTPS e pertencer a romspure.cc.")
+	if !validateHostURL(gameURL, p.domain) {
+		return domain.GameDetails{}, domain.BadRequest(fmt.Sprintf("A URL deve usar HTTPS e pertencer a %s.", p.domain))
 	}
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
-	pageHTML, err := providers.DoGet(ctx, client, gameURL, nil, p.headers, ProviderLabel)
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
+	pageHTML, err := providers.DoGet(ctx, client, gameURL, nil, p.headers, p.label)
 	if err != nil {
-		return domain.GameDetails{}, fmt.Errorf("não foi possível abrir a página do jogo no RomsPure: %w", err)
+		return domain.GameDetails{}, fmt.Errorf("não foi possível abrir a página do jogo no %s: %w", p.label, err)
 	}
 
 	details, downloadsPageURL := parseGamePage(pageHTML, gameURL)
@@ -233,7 +303,7 @@ func (p *Provider) DetailsStream(
 		emit(providers.CloneGameDetails(details))
 	}
 	if downloadsPageURL != "" {
-		details.Downloads = collectDownloads(ctx, client, p.headers, downloadsPageURL, gameURL, func(dls []domain.DownloadDetails) {
+		details.Downloads = p.collectDownloads(ctx, client, downloadsPageURL, gameURL, func(dls []domain.DownloadDetails) {
 			if emit == nil {
 				return
 			}
@@ -245,16 +315,16 @@ func (p *Provider) DetailsStream(
 	return details, nil
 }
 
-func searchURL(page int) string {
+func searchURLForBase(searchURL string, page int) string {
 	if page <= 1 {
-		return SearchURL
+		return searchURL
 	}
-	return htmlutil.SafeURLJoin(SearchURL, fmt.Sprintf("page/%d/", page))
+	return htmlutil.SafeURLJoin(searchURL, fmt.Sprintf("page/%d/", page))
 }
 
-func validateRomsPureURL(raw string) bool {
+func validateHostURL(raw, expectedHost string) bool {
 	parsed, err := url.Parse(raw)
-	return err == nil && parsed.Scheme == "https" && parsed.Hostname() == ProviderDomain
+	return err == nil && parsed.Scheme == "https" && parsed.Hostname() == expectedHost
 }
 
 func textByClassMarker(root *html.Node, marker string) *string {
@@ -593,7 +663,7 @@ func parseGamePage(pageHTML, pageURL string) (domain.GameDetails, string) {
 	return details, extractDownloadPageURL(doc, pageURL)
 }
 
-func parseDownloadOptions(pageHTML, pageURL string) []downloadOption {
+func parseDownloadOptions(pageHTML, pageURL, expectedHost string) []downloadOption {
 	parsedPage, err := url.Parse(pageURL)
 	if err != nil {
 		return nil
@@ -622,7 +692,7 @@ func parseDownloadOptions(pageHTML, pageURL string) []downloadOption {
 		}
 		optionURL := strings.TrimRight(htmlutil.SafeURLJoin(basePrefix, href), "/")
 		parsedOpt, err := url.Parse(optionURL)
-		if err != nil || parsedOpt.Hostname() != ProviderDomain {
+		if err != nil || parsedOpt.Hostname() != expectedHost {
 			continue
 		}
 		idxMatch := optionIndexRe.FindStringSubmatch(parsedOpt.Path)
@@ -644,20 +714,20 @@ func parseDownloadOptions(pageHTML, pageURL string) []downloadOption {
 	return options
 }
 
-func fetchNonce(ctx context.Context, client ports.HTTPDoer, baseHeaders map[string]string, referer string) string {
+func (p *Provider) fetchNonce(ctx context.Context, client ports.HTTPDoer, referer string) string {
 	body, err := providers.DoPostForm(
 		ctx,
 		client,
-		AjaxURL,
+		p.ajaxURL,
 		nil,
 		map[string]string{"action": "romspure_get_nonce"},
-		providers.BuildHeaders(baseHeaders,
+		providers.BuildHeaders(p.headers,
 			"Accept", "application/json",
-			"Origin", "https://romspure.cc",
+			"Origin", p.baseURL,
 			"Referer", referer,
 			"X-Requested-With", "XMLHttpRequest",
 		),
-		ProviderLabel,
+		p.label,
 	)
 	if err != nil {
 		return ""
@@ -674,11 +744,11 @@ func fetchNonce(ctx context.Context, client ports.HTTPDoer, baseHeaders map[stri
 	return payload.Data.Nonce
 }
 
-func fetchDirectURL(ctx context.Context, client ports.HTTPDoer, baseHeaders map[string]string, opt downloadOption, nonce string) string {
+func (p *Provider) fetchDirectURL(ctx context.Context, client ports.HTTPDoer, opt downloadOption, nonce string) string {
 	body, err := providers.DoPostForm(
 		ctx,
 		client,
-		AjaxURL,
+		p.ajaxURL,
 		nil,
 		map[string]string{
 			"action":  "app_get_download_link",
@@ -686,13 +756,13 @@ func fetchDirectURL(ctx context.Context, client ports.HTTPDoer, baseHeaders map[
 			"index":   opt.Index,
 			"nonce":   nonce,
 		},
-		providers.BuildHeaders(baseHeaders,
+		providers.BuildHeaders(p.headers,
 			"Accept", "application/json",
-			"Origin", "https://romspure.cc",
+			"Origin", p.baseURL,
 			"Referer", opt.PageURL,
 			"X-Requested-With", "XMLHttpRequest",
 		),
-		ProviderLabel,
+		p.label,
 	)
 	if err != nil {
 		return ""
@@ -709,14 +779,13 @@ func fetchDirectURL(ctx context.Context, client ports.HTTPDoer, baseHeaders map[
 	return payload.Data.URL
 }
 
-func collectDownloads(
+func (p *Provider) collectDownloads(
 	ctx context.Context,
 	client ports.HTTPDoer,
-	baseHeaders map[string]string,
 	downloadsPageURL, gameURL string,
 	onUpdate func([]domain.DownloadDetails),
 ) []domain.DownloadDetails {
-	if !validateRomsPureURL(downloadsPageURL) {
+	if !validateHostURL(downloadsPageURL, p.domain) {
 		return nil
 	}
 	body, err := providers.DoGet(
@@ -724,13 +793,13 @@ func collectDownloads(
 		client,
 		downloadsPageURL,
 		nil,
-		providers.BuildHeaders(baseHeaders, "Referer", gameURL),
-		ProviderLabel,
+		providers.BuildHeaders(p.headers, "Referer", gameURL),
+		p.label,
 	)
 	if err != nil {
 		return nil
 	}
-	options := parseDownloadOptions(body, downloadsPageURL)
+	options := parseDownloadOptions(body, downloadsPageURL, p.domain)
 	if len(options) == 0 {
 		return nil
 	}
@@ -749,14 +818,14 @@ func collectDownloads(
 		onUpdate(snap)
 	}
 
-	nonce := fetchNonce(ctx, client, baseHeaders, options[0].PageURL)
+	nonce := p.fetchNonce(ctx, client, options[0].PageURL)
 	if nonce == "" {
 		return downloads
 	}
 
 	var mu sync.Mutex
 	providers.ResolveConcurrently(ctx, len(options), 4, func(i int) {
-		directURL := providers.StrIfNotEmpty(fetchDirectURL(ctx, client, baseHeaders, options[i], nonce))
+		directURL := providers.StrIfNotEmpty(p.fetchDirectURL(ctx, client, options[i], nonce))
 		if directURL == nil {
 			return
 		}

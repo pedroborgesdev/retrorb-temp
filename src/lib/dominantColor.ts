@@ -269,7 +269,7 @@ async function fetchAndExtractCoverAccent(normalizedUrl: string): Promise<RgbCol
   const timeoutId = globalThis.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
-    const response = await fetch(apiUrl('/image', { url: normalizedUrl }), {
+    const response = await fetch(apiUrl('/image', { url: normalizedUrl, w: '64' }), {
       signal: controller.signal,
       headers: { Accept: 'image/*' },
     });
@@ -325,4 +325,36 @@ export function prefetchCoverAccent(imageUrl: string | null | undefined): void {
 export function clearCoverAccentCacheForTests(): void {
   coverColorCache.clear();
   inFlightRequests.clear();
+}
+
+export async function extractCoverAccentFromDataUrl(
+  imageUrl: string,
+  dataUrl: string,
+): Promise<RgbColor | null> {
+  const normalized = safeUrl(imageUrl);
+  if (!normalized || !dataUrl) return null;
+
+  if (coverColorCache.has(normalized)) {
+    return coverColorCache.get(normalized) ?? null;
+  }
+
+  const match = /^data:([^;,]+);base64,(.+)$/i.exec(dataUrl);
+  if (!match) return null;
+
+  try {
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: match[1] });
+    const pixels = await decodeImagePixels(blob);
+    if (!pixels) return null;
+
+    const dominant = extractDominantColorFromPixels(pixels, SAMPLE_SIZE, SAMPLE_SIZE);
+    coverColorCache.set(normalized, dominant);
+    return dominant;
+  } catch {
+    return null;
+  }
 }

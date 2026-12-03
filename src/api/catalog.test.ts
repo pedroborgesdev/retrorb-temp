@@ -2,15 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { catalogApi, isRomCode, type GameStreamStage } from './catalog';
 
 describe('isRomCode', () => {
-  it('detecta códigos RO1 válidos mesmo com espaços ao redor', () => {
+  it('detecta códigos RO1 e RO2 válidos mesmo com espaços ao redor', () => {
     expect(isRomCode('RO1-AbCdEfGhIj1234')).toBe(true);
     expect(isRomCode('  RO1-aB_9-xyz123  ')).toBe(true);
+    expect(isRomCode('RO2-AbCdEfGhIj123456')).toBe(true);
   });
 
   it('rejeita buscas comuns e formatos inválidos', () => {
     expect(isRomCode('pokemon fire red')).toBe(false);
     expect(isRomCode('RO1-short')).toBe(false);
-    expect(isRomCode('RO2-AbCdEfGhIj1234')).toBe(false);
+    expect(isRomCode('RO3-AbCdEfGhIj1234')).toBe(false);
     expect(isRomCode('RO1-abc$123456')).toBe(false);
   });
 });
@@ -124,5 +125,128 @@ describe('catalogApi.gameStream', () => {
 
     expect(stages).toEqual(['done']);
     expect(result.game.name).toBe('Chrono Trigger');
+  });
+
+  it('agrupa resultados por similaridade via POST /api/search/group', async () => {
+    const groupResp = {
+      metadata_policy: 'first_provider',
+      metadata_note: 'Usando temporariamente os dados complementares do primeiro provedor da lista até a integração com o LaunchBox.',
+      groups: [
+        {
+          id: 'g1',
+          title: 'Pokémon Sapphire Version',
+          canonical_query: 'pokemon sapphire version',
+          platform: 'Game Boy Advance',
+          icon: null,
+          size: '16 MB',
+          downloads: 1200,
+          metadata_source: {
+            provider: 'romsfun',
+            label: 'RomsFun',
+            policy: 'first_provider',
+            note: 'Usando temporariamente os dados complementares do primeiro provedor da lista até a integração com o LaunchBox.',
+          },
+          variants: [
+            {
+              original_title: 'Pokémon Sapphire Version (USA)',
+              provider: 'romsfun',
+              provider_label: 'RomsFun',
+              url: 'https://romsfun.com/roms/gba/sapphire.html',
+              icon: null,
+              console: 'Game Boy Advance',
+              size: '16 MB',
+              downloads: 1200,
+              region: 'USA',
+              tags: ['USA'],
+            },
+            {
+              original_title: 'Pokemon Saphire',
+              provider: 'romspure',
+              provider_label: 'RomsPure',
+              url: 'https://romspure.cc/roms/gba/saphire/',
+              icon: null,
+              console: 'Game Boy Advance',
+              size: '16 MB',
+              downloads: 800,
+              region: null,
+              tags: [],
+            },
+          ],
+          evidence: {
+            blocking_key: 'platform:game boy advance',
+            decision_method: 'structural_and_reciprocal',
+            adaptive_threshold: null,
+            pairs: [],
+          },
+        },
+      ],
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify(groupResp), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    const parsed = await catalogApi.groupResults({
+      console: 'Game Boy Advance',
+      items: [
+        {
+          provider: 'romsfun',
+          provider_label: 'RomsFun',
+          result: {
+            title: 'Pokémon Sapphire Version (USA)',
+            url: 'https://romsfun.com/roms/gba/sapphire.html',
+            icon: null,
+            console: 'Game Boy Advance',
+            size: '16 MB',
+            downloads: 1200,
+          },
+        },
+      ],
+    });
+
+    expect(parsed.metadata_policy).toBe('first_provider');
+    expect(parsed.groups).toHaveLength(1);
+    expect(parsed.groups[0].variants).toHaveLength(2);
+    expect(parsed.groups[0].canonical_query).toBe('pokemon sapphire version');
+  });
+
+  it('envia title, platform e launchbox_id na consulta /api/game e valida resposta enriquecida pelo LaunchBox', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          source: 'romsfun',
+          label: 'RomsFun',
+          game: {
+            ...baseGame,
+            developer: 'Square',
+            genres: ['Role-Playing'],
+            esrb: 'E10+',
+            max_players: 1,
+            cooperative: false,
+            launchbox_id: 4242,
+            metadata_source: 'launchbox',
+            downloads: [],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const resp = await catalogApi.game('romsfun', 'https://romsfun.com/roms/snes/chrono.html', undefined, {
+      title: 'Chrono Trigger',
+      platform: 'Super Nintendo Entertainment System',
+      launchboxId: 4242,
+    });
+
+    const calledURL = String(fetchSpy.mock.calls[0]?.[0] ?? '');
+    expect(calledURL).toContain('title=Chrono+Trigger');
+    expect(calledURL).toContain('platform=Super+Nintendo+Entertainment+System');
+    expect(calledURL).toContain('launchbox_id=4242');
+    expect(resp.game.launchbox_id).toBe(4242);
+    expect(resp.game.metadata_source).toBe('launchbox');
+    expect(resp.game.genres).toEqual(['Role-Playing']);
   });
 });

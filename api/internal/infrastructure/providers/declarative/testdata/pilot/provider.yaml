@@ -1,0 +1,138 @@
+schema_version: 1
+
+provider:
+  id: pilot_roms
+  label: Pilot ROMs
+  base_url: https://pilot.example.test
+  domain: pilot.example.test
+  timeout_seconds: 15
+  search_budget_seconds: 25
+  headers:
+    Accept: text/html,application/xhtml+xml
+    Accept-Language: en-US,en;q=0.9
+  presentation:
+    palette: green
+    texture: grid
+
+network:
+  allowed_image_hosts: [images.pilot.example.test]
+  allowed_download_hosts: [downloads.pilot.example.test]
+
+search:
+  request:
+    method: GET
+    path: /search
+    query:
+      q: "{{query}}"
+      page: "{{page}}"
+  results:
+    selector: .game-card
+    max_items: 50
+    fields:
+      title:
+        selector: .game-title
+        from: text
+        required: true
+        transforms: [trim, collapse_whitespace]
+      url:
+        selector: a.game-link
+        from: attribute
+        attribute: href
+        required: true
+        transforms: [absolute_url]
+      icon:
+        selector: img.cover
+        from: attribute
+        attribute: src
+        transforms: [absolute_url]
+      console:
+        selector: .platform
+        from: text
+        transforms: [trim, collapse_whitespace]
+      size:
+        selector: .file-size
+        from: text
+        transforms: [trim, collapse_whitespace]
+  pagination:
+    next:
+      selector: a.next-page
+      from: attribute
+      attribute: href
+
+console_search:
+  request:
+    method: GET
+    path: /roms/{{console}}
+    query:
+      q: "{{query}}"
+      page: "{{page}}"
+  consoles:
+    - canonical_name: Game Boy Advance
+      value: gba
+    - canonical_name: Nintendo DS
+      value: nds
+
+details:
+  request:
+    method: GET
+    url: "{{game_url}}"
+  fields:
+    name:
+      selector: h1.title
+      from: text
+      required: true
+      transforms: [trim, collapse_whitespace]
+    description:
+      selector: .description
+      from: text
+      transforms: [trim, collapse_whitespace]
+    publisher:
+      selector: "[data-field='publisher']"
+      from: text
+      transforms: [trim]
+    icon:
+      selector: .cover img
+      from: attribute
+      attribute: src
+      transforms: [absolute_url]
+    screenshots:
+      selector: .screenshots img
+      from: attribute
+      attribute: src
+      all: true
+      transforms: [absolute_url]
+    reviews_count:
+      selector: .reviews-count
+      from: text
+      transforms:
+        - regex:
+            pattern: "([0-9]+)"
+            group: 1
+        - parse_int
+    stars_rate:
+      selector: .rating
+      from: attribute
+      attribute: data-rating
+      transforms: [parse_float]
+  downloads:
+    selector: .download-row
+    max_items: 20
+    fields:
+      filename:
+        selector: .filename
+        from: text
+        transforms: [trim]
+      type:
+        selector: .format
+        from: text
+        transforms: [trim]
+      size:
+        selector: .size
+        from: text
+        transforms: [trim]
+      download_url:
+        selector: a.download
+        from: attribute
+        attribute: href
+        required: true
+        transforms: [absolute_url]

@@ -188,15 +188,16 @@ test('details, screenshots, favorites, library and in-place web download', async
   expect((await description.boundingBox())!.height).toBeGreaterThan(collapsedHeight);
   await page.getByRole('button', { name: 'Mostrar menos' }).click();
   await expect(page.getByRole('button', { name: 'Ver descrição completa' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('button', { name: 'Indisponível', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Adicionar à biblioteca', exact: true }).click();
   await page.getByRole('button', { name: 'Adicionar aos favoritos', exact: true }).click();
   const main = page.locator('main');
-  const scrollBeforeFiles = await main.evaluate((element) => element.scrollTop);
-  await page.getByRole('link', { name: 'Ver arquivos', exact: true }).click();
-  await expect(page.locator('#game-files')).toBeInViewport();
-  expect(await main.evaluate((element) => element.scrollTop)).toBeGreaterThan(scrollBeforeFiles);
+  await page.getByRole('button', { name: 'Ver arquivos', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Arquivos disponíveis');
+  await expect(page.getByRole('tab', { name: /RomsFun/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#game-files')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Indisponível', exact: true })).toBeDisabled();
   await expect(page).toHaveURL(/#\/game\?source=romsfun/);
+  await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
   await main.evaluate((element) => element.scrollTo(0, 0));
   const screenshotTrigger = page.getByRole('button', { name: 'Ampliar imagem 1' });
   await screenshotTrigger.click();
@@ -216,6 +217,7 @@ test('details, screenshots, favorites, library and in-place web download', async
     observer.observe(document.body, { childList: true });
   }));
   const browserDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Ver arquivos', exact: true }).click();
   await page.getByRole('button', { name: 'Baixar', exact: true }).click();
   const downloaded = await browserDownload;
   const href = new URL(await hrefPromise);
@@ -227,6 +229,7 @@ test('details, screenshots, favorites, library and in-place web download', async
   expect(href.searchParams.get('url')).toContain('romsfun.com');
   await expect(page).toHaveURL(gameUrl);
   await expect(page.getByRole('status')).toContainText('Download iniciado no navegador');
+  await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
   await page.getByRole('link', { name: 'Downloads', exact: true }).first().click();
   await expect(page.getByText('Downloads web ficam no navegador')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Nenhum download por aqui' })).toBeVisible();

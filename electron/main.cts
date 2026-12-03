@@ -10,23 +10,36 @@ let downloads: DownloadManager | null = null;
 let finishingDownloads = false;
 const icons = path.join(__dirname, development ? '../public/icons' : '../dist/icons');
 
-function trusted(url: string) { return url.split('#')[0] === entry; }
+function trusted(url: string) { return url.split('#')[0].split('?')[0] === entry; }
 function trustedSender(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) {
   return Boolean(window && event.sender === window.webContents && trusted(event.senderFrame?.url ?? ''));
 }
+const VALID_SOURCE_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
+function validPathSegment(value: unknown, maxLen: number): boolean {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLen || trimmed === '.' || trimmed === '..') return false;
+  return !/[<>:"/\\|?*\x00-\x1f\x7f]/.test(trimmed);
+}
 function validDownloadRequest(value: unknown): value is {
-  source: 'romsfun' | 'romspure' | 'romsgames' | 'wowroms'; gameUrl: string; fileIndex: number;
+  source: string; gameUrl: string; fileIndex: number;
   title: string; icon: string | null; filename: string; size: string | null;
+  consoleName?: string | null; romCode?: string | null;
+  captchaApiKey?: string;
 } {
   if (!value || typeof value !== 'object') return false;
   const item = value as Record<string, unknown>;
-  return ['romsfun', 'romspure', 'romsgames', 'wowroms'].includes(String(item.source))
+  return typeof item.source === 'string' && VALID_SOURCE_ID.test(item.source)
     && typeof item.gameUrl === 'string' && item.gameUrl.length <= 2048 && item.gameUrl.startsWith('https://')
     && Number.isInteger(item.fileIndex) && Number(item.fileIndex) >= 0 && Number(item.fileIndex) <= 1000
     && typeof item.title === 'string' && item.title.length <= 500
     && (item.icon === null || typeof item.icon === 'string')
     && typeof item.filename === 'string' && item.filename.length <= 500
-    && (item.size === null || typeof item.size === 'string');
+    && (item.size === null || typeof item.size === 'string')
+    && (item.consoleName === undefined || item.consoleName === null || validPathSegment(item.consoleName, 180))
+    && (item.romCode === undefined || item.romCode === null || validPathSegment(item.romCode, 240))
+    && (item.captchaApiKey === undefined || (typeof item.captchaApiKey === 'string' && item.captchaApiKey.length <= 4096));
 }
 function downloadEndpoint(request: { source: string; gameUrl: string; fileIndex: number; filename: string }) {
   const port = process.env.API_PORT || '5000';
@@ -53,7 +66,7 @@ function createWindow() {
 app.whenReady().then(() => {
   if (process.platform === 'darwin') app.dock?.setIcon(path.join(icons, 'retrorb-512.png'));
   downloads = new DownloadManager({
-    root: path.join(app.getAppPath(), 'roms'),
+    root: path.join(app.getAppPath(), 'ROMS'),
     endpoint: downloadEndpoint,
     fetcher: (url: string, init: { signal: AbortSignal; headers?: Record<string, string> }) => net.fetch(url, init),
   });
@@ -75,7 +88,9 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('download:start', async (event, value: unknown) => {
     if (!trustedSender(event) || !downloads || !validDownloadRequest(value)) throw new Error('Pedido de download inválido.');
-    return downloads.start(value);
+    const { captchaApiKey, ...request } = value;
+    const headers = captchaApiKey ? { 'X-Captcha-API-Key': captchaApiKey } : {};
+    return downloads.start(request, headers);
   });
   ipcMain.handle('download:cancel', async (event, value: unknown) => {
     if (!trustedSender(event) || !downloads || typeof value !== 'string' || value.length > 100) throw new Error('Download inválido.');

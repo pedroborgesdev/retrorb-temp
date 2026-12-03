@@ -1,15 +1,19 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, UNSAFE_LocationContext, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, Compass, Gamepad2, Heart, Home, PanelLeftClose, PanelLeftOpen, Maximize2, Minus, Search, Settings2, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, Compass, Gamepad2, Heart, Home, Layers3, PanelLeftClose, PanelLeftOpen, Maximize2, Minus, Search, Settings2, X } from 'lucide-react';
 import { desktopApi } from '../api/desktop';
 import { catalogApi, isRomCode } from '../api/catalog';
+import { libraryApi } from '../api/library';
 import { useLibrary } from '../store/useLibrary';
 import { iconButton } from './ui';
 import { AppLogo } from './AppLogo';
 import { themeVariables } from '../lib/colors';
 import { cancelSmoothScroll, smoothScrollToTop } from '../lib/scroll';
 import { ConsoleNavigation } from './ConsoleNavigation';
-import { useDownloads } from '../store/useDownloads';
+import { takePendingInstallMetadata, useDownloads } from '../store/useDownloads';
+import { INSTALLED_GAMES_QUERY_KEY, manifestToGame, mergeLibraryItems, useInstalledGames } from '../hooks/useInstalledGames';
+import { useProviders } from '../hooks/useProviders';
 
 function TitleBar() {
   return <div className="relative flex h-9 shrink-0 select-none items-center justify-between border-b border-line bg-sidebar text-muted">
@@ -30,15 +34,16 @@ function TitleBar() {
   </div>;
 }
 
-function Sidebar() {
+function Sidebar({ libraryCount }: { libraryCount: number }) {
   const [expanded, setExpanded] = useState(true);
-  const libraryCount = useLibrary((s) => s.entries.filter((e) => e.inLibrary).length);
+  const { providers } = useProviders();
   const favoritesCount = useLibrary((s) => s.entries.filter((e) => e.favorite).length);
   const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading').length);
   const discoverLinks = [
     { to: '/', label: 'Início', icon: Home, count: 0 },
     { to: '/explore', label: 'Explorar', icon: Compass, count: 0 },
     { to: '/consoles', label: 'Consoles', icon: Gamepad2, count: 0 },
+    { to: '/sources', label: 'Fontes', icon: Layers3, count: providers.length },
   ];
   const collectionLinks = [
     { to: '/library', label: 'Biblioteca', icon: BookOpen, count: libraryCount },
@@ -76,7 +81,7 @@ function Sidebar() {
   return <aside aria-label="Menu principal" className={`hidden md:flex w-[68px] shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar transition-[width] duration-300 ease-out ${expanded ? 'min-[1280px]:w-[212px]' : ''}`}>
     <Link to="/" aria-label="RetroOrb — Início" className="group flex h-16 shrink-0 items-center justify-center px-3 transition-transform duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent">
       <AppLogo variant="retrorb" className={`size-9 transition-transform duration-200 group-hover:rotate-[-4deg] group-hover:scale-105 ${expanded ? 'min-[1280px]:hidden' : ''}`} decorative />
-      {expanded && <AppLogo variant="retrorb-extended" className="hidden h-10 w-full transition-transform duration-200 group-hover:scale-[1.03] min-[1280px]:block" decorative />}
+      {expanded && <AppLogo variant="retrorb-extended" className="hidden h-12 w-full transition-transform duration-200 group-hover:scale-[1.03] min-[1280px]:block" decorative />}
     </Link>
     <nav aria-label="Navegação principal" className="flex-1 space-y-4 px-2.5 pt-1">
       <div className="space-y-1">
@@ -103,8 +108,7 @@ function Sidebar() {
   </aside>;
 }
 
-function MobileBottomNav() {
-  const libraryCount = useLibrary((s) => s.entries.filter((e) => e.inLibrary).length);
+function MobileBottomNav({ libraryCount }: { libraryCount: number }) {
   const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading').length);
   const items = [
     { to: '/', label: 'Início', icon: Home },
@@ -163,15 +167,14 @@ function Header() {
   const urlQuery = params.get('q') || '';
   const [value, setValue] = useState(urlQuery);
   const field = useRef<HTMLInputElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const codeAbort = useRef<AbortController | undefined>(undefined);
   const selected = params.get('source');
   const addRecent = useLibrary((s) => s.addRecent);
   const notify = useLibrary((s) => s.setNotice);
   const favoritesCount = useLibrary((s) => s.entries.filter((e) => e.favorite).length);
   const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading').length);
-  useEffect(() => { setValue(urlQuery); clearTimeout(timer.current); }, [urlQuery, location.pathname, location.search]);
-  useEffect(() => () => { clearTimeout(timer.current); codeAbort.current?.abort(); }, []);
+  useEffect(() => { setValue(urlQuery); }, [urlQuery, location.pathname, location.search]);
+  useEffect(() => () => { codeAbort.current?.abort(); }, []);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); field.current?.focus(); field.current?.select(); }
@@ -181,7 +184,6 @@ function Header() {
     window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler);
   }, [navigate]);
   async function submit(query: string, replace: boolean) {
-    clearTimeout(timer.current);
     const q = query.trim();
     if (isRomCode(q)) {
       codeAbort.current?.abort();
@@ -202,15 +204,24 @@ function Header() {
   }
   return <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line bg-canvas px-2.5 md:h-14 md:gap-3 md:px-5 lg:px-7">
     <div className="flex shrink-0 items-center gap-1"><button title="Voltar (Alt+←)" aria-label="Voltar" className={`${iconButton} size-8 sm:size-8 md:size-9`} onClick={() => navigate(-1)}><ArrowLeft size={16} /></button><span className="hidden items-center md:inline-flex"><button title="Avançar" aria-label="Avançar" className={`${iconButton} md:size-9`} onClick={() => navigate(1)}><ArrowRight size={16} /></button></span></div>
-    <form role="search" className="relative mx-auto min-w-0 flex-1 md:max-w-[520px]" onSubmit={(event) => { event.preventDefault(); void submit(value, false); }}>
+    <form role="search" className="relative mx-auto min-w-0 flex-1 md:max-w-[520px]" onSubmit={(event) => { event.preventDefault(); void submit(value, location.pathname === '/explore'); }}>
       <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted md:left-3" />
-      <input ref={field} aria-label="Pesquisar jogos" maxLength={200} value={value} onChange={(event) => {
-        const next = event.target.value; setValue(next); clearTimeout(timer.current);
-        timer.current = setTimeout(() => void submit(next, location.pathname === '/explore'), 450);
-      }} placeholder="Encontre um clássico ou cole um código RO1-..." className="h-8 w-full rounded-xl border border-line bg-inset/90 pl-8 pr-7 text-xs text-ink shadow-inner transition-colors duration-150 placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent md:h-9 md:pl-9 md:pr-14 md:text-[13px]" />
-      {value ? <button type="button" aria-label="Limpar pesquisa" onClick={() => { setValue(''); void submit('', true); }} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted transition-colors hover:bg-hover hover:text-ink"><X size={13} /></button> : <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[9px] text-muted md:block">Ctrl K</kbd>}
+      <input ref={field} aria-label="Pesquisar jogos" maxLength={200} value={value} onChange={(event) => setValue(event.target.value)} placeholder="Encontre um clássico ou cole um código RO1-..." className={`h-8 w-full rounded-xl border border-line bg-inset/90 pl-8 text-xs text-ink shadow-inner transition-colors duration-150 placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent md:h-9 md:pl-9 md:text-[13px] ${value ? 'pr-16 md:pr-20' : 'pr-7 md:pr-14'}`} />
+      {value ? (
+        <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+          <button type="button" aria-label="Limpar pesquisa" onClick={() => { setValue(''); void submit('', true); }} className="rounded-md p-1 text-muted transition-colors hover:bg-hover hover:text-ink"><X size={13} /></button>
+          <button type="submit" aria-label="Buscar" title="Buscar (Enter)" className="inline-flex items-center justify-center rounded-lg bg-accent px-2 py-1 text-[11px] font-semibold text-on-accent shadow-xs transition-all duration-150 hover:brightness-110 active:scale-95">
+            <Search size={12} aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[9px] text-muted md:block">Ctrl K</kbd>
+      )}
     </form>
     <div className="flex shrink-0 items-center gap-0.5 md:hidden">
+      <NavLink to="/sources" aria-label="Fontes" title="Fontes" className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
+        <Layers3 size={16} />
+      </NavLink>
       <NavLink to="/favorites" aria-label="Favoritos" title="Favoritos" className={({ isActive }) => `${iconButton} relative size-8 sm:size-8 ${isActive ? 'bg-brand-coral/15 text-brand-coral' : ''}`}>
         <Heart size={16} />
         {favoritesCount > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand-coral" />}
@@ -278,11 +289,21 @@ function AnimatedOutlet({ mainRef }: { mainRef: RefObject<HTMLElement | null> })
 }
 
 export function AppShell() {
+  useProviders();
+  const queryClient = useQueryClient();
+  const { data: installedData } = useInstalledGames();
+  const entries = useLibrary((s) => s.entries);
+  const saveToLibrary = useLibrary((s) => s.save);
   const preferences = useLibrary((s) => s.preferences);
   const notice = useLibrary((s) => s.notice);
   const setNotice = useLibrary((s) => s.setNotice);
   const main = useRef<HTMLElement>(null);
+  const tasks = useDownloads((s) => s.tasks);
   const initializeDownloads = useDownloads((s) => s.initialize);
+  const syncServerTasks = useDownloads((s) => s.syncServerTasks);
+  const registeredTasksRef = useRef<Set<string>>(new Set());
+  const libraryCount = mergeLibraryItems(entries, installedData?.games ?? [], false).length;
+
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 5000); return () => clearTimeout(timer); }, [notice, setNotice]);
   useEffect(() => { const handler = () => setNotice('O armazenamento local está indisponível. As alterações durarão apenas nesta sessão.'); window.addEventListener('storage-unavailable', handler); return () => window.removeEventListener('storage-unavailable', handler); }, [setNotice]);
   useEffect(() => {
@@ -291,9 +312,99 @@ export function AppShell() {
     void initializeDownloads().then((stop) => { if (disposed) stop(); else unsubscribe = stop; });
     return () => { disposed = true; unsubscribe?.(); };
   }, [initializeDownloads]);
+
+  useEffect(() => {
+    if (!desktopApi.available) return;
+    const completedDesktop = tasks.filter(
+      (task) => task.platform === 'desktop' && task.status === 'completed' && !registeredTasksRef.current.has(task.id),
+    );
+    if (!completedDesktop.length) return;
+
+    completedDesktop.forEach((task) => {
+      registeredTasksRef.current.add(task.id);
+      const pendingMeta = takePendingInstallMetadata(task.id);
+      const payload = pendingMeta
+        ? {
+            ...pendingMeta,
+            file_path: task.destination ?? pendingMeta.file_path,
+            size_bytes: task.receivedBytes || pendingMeta.size_bytes,
+          }
+        : {
+            code: task.romCode ?? undefined,
+            console: task.consoleName ?? null,
+            source: task.source,
+            game_url: task.gameUrl,
+            file_index: task.fileIndex,
+            title: task.title,
+            icon: task.icon,
+            filename: task.filename,
+            file_path: task.destination ?? undefined,
+            size_bytes: task.receivedBytes,
+            size_label: task.size,
+          };
+
+      void libraryApi
+        .registerInstalled(payload)
+        .then((manifest) => {
+          saveToLibrary(
+            {
+              source: manifest.source,
+              url: manifest.game_url ?? task.gameUrl,
+              title: manifest.title,
+              icon: manifest.images.icon?.url ?? task.icon,
+              console: manifest.console,
+              size: task.size,
+              downloads: pendingMeta?.downloads ?? null,
+              installedCode: manifest.code,
+              installDir: manifest.install_dir,
+            },
+            manifestToGame(manifest),
+          );
+          void queryClient.invalidateQueries({ queryKey: INSTALLED_GAMES_QUERY_KEY });
+          setNotice(`${manifest.title} salvo na biblioteca.`);
+        })
+        .catch(() => {
+          registeredTasksRef.current.delete(task.id);
+        });
+    });
+  }, [tasks, queryClient, saveToLibrary, setNotice]);
+
+  useEffect(() => {
+    if (desktopApi.available) return;
+    const hasActiveServerTasks = tasks.some(
+      (task) => task.platform === 'web' && (task.status === 'queued' || task.status === 'downloading'),
+    );
+    if (!hasActiveServerTasks) return;
+
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await libraryApi.listDownloads();
+        if (cancelled) return;
+        syncServerTasks(res.downloads);
+        const newlyDone = res.downloads.filter(
+          (t) => t.status === 'completed' && !registeredTasksRef.current.has(t.id),
+        );
+        if (newlyDone.length > 0) {
+          newlyDone.forEach((t) => registeredTasksRef.current.add(t.id));
+          void queryClient.invalidateQueries({ queryKey: INSTALLED_GAMES_QUERY_KEY });
+          setNotice(`${newlyDone[newlyDone.length - 1].title} baixado e adicionado à biblioteca.`);
+        }
+      } catch {
+        // Ignore transient poll errors while streaming.
+      }
+    };
+
+    const timer = window.setInterval(() => void poll(), 600);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [tasks, syncServerTasks, queryClient, setNotice]);
+
   return <div style={{ ...themeVariables(preferences.theme, preferences.accent), colorScheme: preferences.theme }} className="flex h-dvh min-h-0 flex-col overflow-hidden bg-canvas font-sans text-sm text-ink antialiased selection:bg-accent/30 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-accent [&_[data-console-focused]]:outline-2 [&_[data-console-focused]]:outline-offset-2 [&_[data-console-focused]]:outline-accent">
     <a href="#main-content" onClick={(event) => { event.preventDefault(); main.current?.focus(); }} className="sr-only z-50 rounded-md bg-accent p-3 text-on-accent focus:not-sr-only focus:absolute">Ir para o conteúdo</a>
-    {desktopApi.available && <TitleBar />}<div className="flex min-h-0 flex-1"><Sidebar /><div className="flex min-w-0 flex-1 flex-col"><Header /><main id="main-content" tabIndex={-1} ref={main} className={`min-h-0 flex-1 overflow-y-auto focus:outline-none [scrollbar-color:var(--retro-line)_transparent] ${preferences.density === 'compact' ? 'p-2.5 sm:p-4 lg:p-5' : 'px-3 py-3 sm:p-5 lg:p-6 min-[1600px]:p-8'}`}><div className="mx-auto max-w-[1600px]"><AnimatedOutlet mainRef={main} /></div></main><MobileBottomNav /></div></div>
+    {desktopApi.available && <TitleBar />}<div className="flex min-h-0 flex-1"><Sidebar libraryCount={libraryCount} /><div className="flex min-w-0 flex-1 flex-col"><Header /><main id="main-content" tabIndex={-1} ref={main} className={`relative isolate min-h-0 flex-1 overflow-y-auto focus:outline-none [scrollbar-color:var(--retro-line)_transparent] ${preferences.density === 'compact' ? 'p-2.5 sm:p-4 lg:p-5' : 'px-3 py-3 sm:p-5 lg:p-6 min-[1600px]:p-8'}`}><div id="main-backdrop" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-0 overflow-hidden" /><div className="relative z-10 mx-auto max-w-[1600px]"><AnimatedOutlet mainRef={main} /></div></main><MobileBottomNav libraryCount={libraryCount} /></div></div>
     <ConsoleNavigation />
     {notice && <div role="status" className="retro-toast fixed bottom-[64px] left-3 right-3 z-50 flex items-center gap-3 overflow-hidden rounded-xl border border-line bg-surface p-3.5 text-xs shadow-lg md:bottom-4 md:left-auto md:right-4 md:max-w-md md:p-4"><span aria-hidden="true" className="retro-spectrum pointer-events-none absolute inset-x-0 top-0 h-[2px]" style={{ backgroundImage: 'linear-gradient(90deg, var(--retro-orange) 0%, var(--retro-coral) 45%, var(--retro-gold) 75%, var(--retro-orange) 100%)' }} /><span className="retro-pop flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"><Check size={14} strokeWidth={2.5} /></span><p className="min-w-0 flex-1 break-words">{notice}</p><button aria-label="Fechar aviso" className={iconButton} onClick={() => setNotice(null)}><X size={14} /></button></div>}
   </div>;

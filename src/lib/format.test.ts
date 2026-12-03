@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterAndSort, formatNumber, safeDownloadUrl, safeUrl, sizeBytes } from './format';
+import { filterAndSort, formatNumber, isDownloadAvailable, safeDownloadUrl, safeUrl, sizeBytes } from './format';
 import { gameResponseSchema, searchResponseSchema, type CatalogItem } from '../types/contracts';
 
 const item = (title: string, size: string | null, downloads: number | null): CatalogItem => ({ title, size, downloads, console: 'GBA', source: 'romsfun', url: null, icon: null });
@@ -10,6 +10,10 @@ describe('untrusted links', () => {
   it('rejects fragment placeholder download URLs while keeping valid ones', () => {
     expect(safeDownloadUrl('https://romsfun.com/download/god-of-war-ii-12928/1#')).toBeNull();
     expect(safeDownloadUrl('https://files.example.com/a.zip?token=a%2Bb')).toBe('https://files.example.com/a.zip?token=a%2Bb');
+  });
+  it('requires a safe download URL for availability', () => {
+    expect(isDownloadAvailable({ download_url: 'https://files.example.com/a.zip' })).toBe(true);
+    expect(isDownloadAvailable({ download_url: null })).toBe(false);
   });
 });
 describe('sorting loaded records', () => {

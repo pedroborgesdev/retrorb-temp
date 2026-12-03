@@ -75,7 +75,7 @@ func buildTestRouter(
 	if reg == nil {
 		reg = providers.NewRegistry(stubProvider{id: "romsfun", label: "RomsFun", domain: "romsfun.com"})
 	}
-	repo := catalog.NewFileRepository(catalogPath)
+	repo := catalog.NewFileRepositoryForRegistry(catalogPath, reg)
 	cfg := config.Config{
 		APIPort:            "5000",
 		CORSOrigins:        []string{"http://127.0.0.1:5173", "http://localhost:5173"},
@@ -523,5 +523,211 @@ func TestGameEndpoint_ProbeRejects403AndKeeps200(t *testing.T) {
 	}
 	if resp.Game.Downloads[1].DownloadURL != nil || resp.Game.Downloads[1].Code != nil {
 		t.Fatalf("expected 403 download to become unavailable, got %+v", resp.Game.Downloads[1])
+	}
+}
+
+func TestProvidersEndpoint_OrderFieldsContentTypeAndNoInternalConfig(t *testing.T) {
+	reg := providers.NewRegistry(
+		stubProvider{id: "romsfun", label: "RomsFun", domain: "romsfun.com"},
+		stubProvider{id: "example_roms", label: "Example ROMs", domain: "example.com"},
+	)
+	defReg, err := providers.NewDefinitionRegistry(
+		reg,
+		domain.ProviderDefinition{
+			ID:      "romsfun",
+			Label:   "RomsFun",
+			Domain:  "romsfun.com",
+			Palette: "coral",
+			Texture: "dots",
+		},
+		domain.ProviderDefinition{
+			ID:      "example_roms",
+			Label:   "Example ROMs",
+			Domain:  "example.com",
+			Palette: "blue",
+			Texture: "grid",
+		},
+	)
+	if err != nil {
+		t.Fatalf("NewDefinitionRegistry failed: %v", err)
+	}
+
+	catPath := realCatalogPath(t)
+	repo := catalog.NewFileRepositoryForRegistry(catPath, reg)
+	cfg := config.Config{
+		APIPort:            "5000",
+		CORSOrigins:        []string{"http://127.0.0.1:5173"},
+		TrustedHosts:       []string{"localhost", "127.0.0.1", "::1"},
+		ConsoleCatalogPath: catPath,
+	}
+	downloadSvc := application.NewDownloadService(reg, nil)
+	gameSvc := application.NewGameService(reg, nil)
+	router := httptransport.NewRouter(httptransport.RouterDeps{
+		Config:    cfg,
+		Health:    handler.NewHealthHandler(),
+		Consoles:  handler.NewConsoleHandler(application.NewConsoleService(repo), nil),
+		Providers: handler.NewProviderHandler(application.NewProviderService(defReg)),
+		Search:    handler.NewSearchHandler(application.NewSearchService(reg, repo, nil), nil),
+		Game:      handler.NewGameHandler(gameSvc, nil),
+		AI:        handler.NewAIHandler(application.NewAIService(nil, ""), nil),
+		Download:  handler.NewDownloadHandler(downloadSvc, nil),
+		Roms:      handler.NewRomHandler(application.NewRomCodeService(reg, gameSvc, downloadSvc), nil),
+		Image:     handler.NewImageHandler(application.NewImageService(nil), nil),
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/providers", nil)
+	req.Host = "127.0.0.1:5000"
+	req.Header.Set("Origin", "http://127.0.0.1:5173")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "application/json") {
+		t.Fatalf("expected application/json Content-Type, got %q", ct)
+	}
+	if rec.Header().Get("Access-Control-Allow-Origin") != "http://127.0.0.1:5173" {
+		t.Fatalf("missing CORS header on /api/providers: %v", rec.Header())
+	}
+
+	var raw map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatalf("invalid JSON response: %v", err)
+	}
+	if len(raw) != 1 {
+		t.Fatalf("expected only top-level 'providers' key, got keys: %v", raw)
+	}
+	items, ok := raw["providers"].([]any)
+	if !ok || len(items) != 2 {
+		t.Fatalf("expected 2 providers, got %#v", raw["providers"])
+	}
+
+	// Verify exact allowed keys only (no headers, selectors, internal paths, or secrets)
+	allowedKeys := map[string]bool{
+		"id": true, "label": true, "domain": true, "palette": true, "texture": true,
+	}
+	for i, item := range items {
+		obj, ok := item.(map[string]any)
+		if !ok {
+			t.Fatalf("provider[%d] is not a JSON object", i)
+		}
+		if len(obj) != len(allowedKeys) {
+			t.Fatalf("provider[%d] unexpected field count: %+v", i, obj)
+		}
+		for k := range obj {
+			if !allowedKeys[k] {
+				t.Fatalf("provider[%d] leaked unexpected key %q", i, k)
+			}
+		}
+	}
+
+	var parsed domain.ProvidersResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &parsed); err != nil {
+		t.Fatalf("unmarshal ProvidersResponse failed: %v", err)
+	}
+	if parsed.Providers[0].ID != "romsfun" || parsed.Providers[1].ID != "example_roms" {
+		t.Fatalf("unexpected provider order: %+v", parsed.Providers)
+	}
+	if parsed.Providers[1].Label != "Example ROMs" || parsed.Providers[1].Domain != "example.com" ||
+		parsed.Providers[1].Palette != "blue" || parsed.Providers[1].Texture != "grid" {
+		t.Fatalf("unexpected declarative provider payload: %+v", parsed.Providers[1])
+	}
+}
+
+func TestSearchGroupEndpoint_ClustersAcrossProviders(t *testing.T) {
+	router := buildTestRouter(t, providers.NewRegistry(
+		stubProvider{id: "romsfun", label: "RomsFun", domain: "romsfun.com"},
+		stubProvider{id: "romspure", label: "RomsPure", domain: "romspure.cc"},
+	), realCatalogPath(t), nil, nil, "")
+
+	payload := `{"items":[{"provider":"romsfun","result":{"title":"GTA San Andreas (USA)","url":"https://romsfun.com/roms/ps2/gta-sa.html","icon":null,"console":"PlayStation 2","size":"4.2 GB","downloads":100}},{"provider":"romspure","result":{"title":"GTA San Andreas (Europe)","url":"https://romspure.cc/roms/ps2/gta-sa/","icon":null,"console":"PlayStation 2","size":"4.1 GB","downloads":80}}]}`
+	req := httptest.NewRequest(http.MethodPost, "/api/search/group", strings.NewReader(payload))
+	req.Host = "127.0.0.1:5000"
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/search/group status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var resp domain.GroupResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal GroupResponse: %v", err)
+	}
+	if resp.MetadataPolicy != "first_provider" || len(resp.Groups) != 1 || len(resp.Groups[0].Variants) != 2 {
+		t.Fatalf("unexpected GroupResponse: %+v", resp)
+	}
+}
+
+func TestImageBatchEndpoint_StreamsNDJSON(t *testing.T) {
+	opener := stubOpener(func(_ context.Context, rawURL string, _ ports.OpenPinnedOptions) (io.ReadCloser, int, http.Header, error) {
+		if strings.Contains(rawURL, "fail.png") {
+			return io.NopCloser(strings.NewReader("missing")), http.StatusNotFound, http.Header{}, nil
+		}
+		return io.NopCloser(bytes.NewReader([]byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a})),
+			http.StatusOK,
+			http.Header{"Content-Type": []string{"image/png"}},
+			nil
+	})
+	router := buildTestRouter(t, nil, realCatalogPath(t), opener, nil, "")
+
+	// Rejects empty items with 400.
+	emptyReq := httptest.NewRequest(http.MethodPost, "/api/images/batch", strings.NewReader(`{"items":[]}`))
+	emptyReq.Host = "127.0.0.1:5000"
+	emptyReq.Header.Set("Content-Type", "application/json")
+	emptyRec := httptest.NewRecorder()
+	router.ServeHTTP(emptyRec, emptyReq)
+	if emptyRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for empty items, got %d", emptyRec.Code)
+	}
+
+	// Rejects oversized (>24) payload with 400.
+	overItems := make([]ports.ImageBatchItem, 25)
+	for i := range overItems {
+		overItems[i] = ports.ImageBatchItem{ID: "i", URL: "https://cdn.example/a.png"}
+	}
+	overBytes, _ := json.Marshal(map[string]any{"items": overItems})
+	overReq := httptest.NewRequest(http.MethodPost, "/api/images/batch", bytes.NewReader(overBytes))
+	overReq.Host = "127.0.0.1:5000"
+	overReq.Header.Set("Content-Type", "application/json")
+	overRec := httptest.NewRecorder()
+	router.ServeHTTP(overRec, overReq)
+	if overRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for oversized items, got %d", overRec.Code)
+	}
+
+	// Streams valid NDJSON lines for mixed success and error items.
+	payload := `{"items":[{"id":"ok1","url":"https://cdn.example/ok.png","w":360},{"id":"bad1","url":"https://cdn.example/fail.png","w":360}]}`
+	req := httptest.NewRequest(http.MethodPost, "/api/images/batch", strings.NewReader(payload))
+	req.Host = "127.0.0.1:5000"
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/images/batch status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Header().Get("Content-Type"), "application/x-ndjson") {
+		t.Fatalf("expected application/x-ndjson Content-Type, got %q", rec.Header().Get("Content-Type"))
+	}
+
+	lines := strings.Split(strings.TrimSpace(rec.Body.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 NDJSON lines, got %d: %s", len(lines), rec.Body.String())
+	}
+	results := make(map[string]ports.ImageBatchResult, 2)
+	for _, line := range lines {
+		var item ports.ImageBatchResult
+		if err := json.Unmarshal([]byte(line), &item); err != nil {
+			t.Fatalf("invalid NDJSON line %q: %v", line, err)
+		}
+		results[item.ID] = item
+	}
+	if results["ok1"].Data == "" || results["ok1"].ContentType != "image/png" || results["ok1"].Error != "" {
+		t.Fatalf("unexpected ok1 result: %+v", results["ok1"])
+	}
+	if results["bad1"].Error == "" || results["bad1"].Data != "" {
+		t.Fatalf("unexpected bad1 result: %+v", results["bad1"])
 	}
 }

@@ -53,10 +53,10 @@
     },
     "retrorb-extended": {
       "source": "retrorb-extended.png",
-      "source_sha256": "f84f12f8f416433452198647e94b3c2f5fb3b2019fdc2c557101616e1bf0ac91",
+      "source_sha256": "b61292ba2b1725dc2c83fcd422d0b19baca1820e06040fcbb78968cc26dd341b",
       "source_dimensions": [
-        1787,
-        745
+        1881,
+        614
       ],
       "windows": "retrorb-extended.ico",
       "macos": "retrorb-extended.icns",

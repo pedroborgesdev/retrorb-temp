@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { loadEnv } from 'vite';
+import { loadAPIEnv } from './api-env.mjs';
 
 const root = process.cwd();
 const apiDir = resolve(root, 'api');
-const env = { ...loadEnv('development', root, ''), ...process.env };
+const env = loadAPIEnv(root, apiDir);
 if (!env.CONSOLE_CATALOG_PATH) {
   env.CONSOLE_CATALOG_PATH = resolve(root, 'contexto/consoles-definitive.json');
 }

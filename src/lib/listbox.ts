@@ -1,4 +1,4 @@
-import { sources, sourceSchema, type Source } from '../types/contracts';
+import { sourceSchema, type Source } from '../types/contracts';
 
 export interface ListboxOption<T extends string = string> {
   value: T;
@@ -100,7 +100,11 @@ export function computeListboxPosition(
   return { top, left, minWidth, maxWidth, maxHeight, placement };
 }
 
-export function parseSourceFilter(param: string | null, enabled: readonly Source[]): Source[] {
+export function parseSourceFilter(
+  param: string | null,
+  enabled: readonly Source[],
+  orderedSources: readonly Source[] = enabled,
+): Source[] {
   if (param === null || param === '') return [...enabled];
   if (param === 'none') return [];
   const requested = new Set<Source>();
@@ -109,17 +113,35 @@ export function parseSourceFilter(param: string | null, enabled: readonly Source
     if (parsed.success) requested.add(parsed.data);
   }
   if (requested.size === 0) return [...enabled];
-  return sources.filter((source) => enabled.includes(source) && requested.has(source));
+  const enabledSet = new Set(enabled);
+  const seen = new Set<Source>();
+  const result: Source[] = [];
+  for (const source of orderedSources) {
+    if (enabledSet.has(source) && requested.has(source) && !seen.has(source)) {
+      seen.add(source);
+      result.push(source);
+    }
+  }
+  return result;
 }
 
 export function serializeSourceFilter(
   selected: readonly Source[],
   enabled: readonly Source[],
+  orderedSources: readonly Source[] = enabled,
 ): string | null {
   if (enabled.length === 0) return null;
   const set = new Set(selected);
-  const filtered = sources.filter((source) => enabled.includes(source) && set.has(source));
+  const enabledSet = new Set(enabled);
+  const seen = new Set<Source>();
+  const filtered: Source[] = [];
+  for (const source of orderedSources) {
+    if (enabledSet.has(source) && set.has(source) && !seen.has(source)) {
+      seen.add(source);
+      filtered.push(source);
+    }
+  }
   if (filtered.length === 0) return 'none';
-  if (filtered.length === enabled.length) return null;
+  if (filtered.length === enabledSet.size) return null;
   return filtered.join(',');
 }

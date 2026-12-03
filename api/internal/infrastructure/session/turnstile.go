@@ -87,7 +87,8 @@ func durationSeconds(value, fallback time.Duration) int {
 	return int((value + time.Second - 1) / time.Second)
 }
 
-func detectTurnstileSiteKey(pageHTML string) (string, error) {
+// DetectTurnstileSiteKey returns the sitekey from supported Turnstile markup.
+func DetectTurnstileSiteKey(pageHTML string) (string, error) {
 	tokenizer := html.NewTokenizer(strings.NewReader(pageHTML))
 	inScript := false
 
@@ -141,6 +142,10 @@ func detectTurnstileSiteKey(pageHTML string) (string, error) {
 	}
 }
 
+func detectTurnstileSiteKey(pageHTML string) (string, error) {
+	return DetectTurnstileSiteKey(pageHTML)
+}
+
 func hasHTMLClass(className, target string) bool {
 	for _, name := range strings.Fields(className) {
 		if name == target {
@@ -191,7 +196,14 @@ func (s *SessionClient) SolveTurnstile(ctx context.Context, input TurnstileReque
 		if result.err != nil {
 			return nil, fmt.Errorf("solve Turnstile with 2Captcha: %w", result.err)
 		}
-		return &TurnstileResult{Token: result.token, CaptchaID: result.captchaID}, nil
+		token := strings.TrimSpace(result.token)
+		if token == "" {
+			return nil, errors.New("solve Turnstile with 2Captcha: solver returned an empty token")
+		}
+		return &TurnstileResult{
+			Token:     token,
+			CaptchaID: strings.TrimSpace(result.captchaID),
+		}, nil
 	}
 }
 
@@ -213,7 +225,7 @@ func (s *SessionClient) resolveTurnstileRequest(
 	if err != nil {
 		return TurnstileRequest{}, fmt.Errorf("fetch Turnstile page %q: %w", pageURL, err)
 	}
-	siteKey, err := detectTurnstileSiteKey(page.HTML)
+	siteKey, err := DetectTurnstileSiteKey(page.HTML)
 	if err != nil {
 		return TurnstileRequest{}, fmt.Errorf("detect Turnstile sitekey at %q: %w", page.URL, err)
 	}

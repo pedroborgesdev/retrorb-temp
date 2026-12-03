@@ -68,6 +68,16 @@ func (h *AIHandler) Describe(c *gin.Context) {
 		return
 	}
 
+	forceRefresh := false
+	if rawRefresh, exists := payload["force_refresh"]; exists && rawRefresh != nil {
+		b, ok := rawRefresh.(bool)
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Parâmetro force_refresh inválido."})
+			return
+		}
+		forceRefresh = b
+	}
+
 	req := domain.DescribeRequest{
 		HeaderToken:       c.GetHeader("X-HF-Token"),
 		APIKey:            apiKey,
@@ -75,13 +85,14 @@ func (h *AIHandler) Describe(c *gin.Context) {
 		Title:             title,
 		Console:           consoleName,
 		SourceDescription: sourceDescription,
+		ForceRefresh:      forceRefresh,
 	}
 
 	resp, err := h.service.DescribeGame(c.Request.Context(), req)
 	if err != nil {
 		status, msg := domain.StatusFromError(err, "Não foi possível gerar a descrição com IA.")
-		if status >= 500 && h.logger != nil {
-			h.logger.Error("ai description failed", "error", err)
+		if status >= 500 {
+			logUpstreamFailure(h.logger, c.Request.Context(), "ai description failed", err)
 		}
 		c.JSON(status, gin.H{"error": msg})
 		return

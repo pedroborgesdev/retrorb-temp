@@ -65,7 +65,7 @@ func TestSolveTurnstileMapsStandaloneRequestAndSessionUserAgent(t *testing.T) {
 				t.Fatalf("Turnstile param %q = %q, want %q", key, req.Params[key], value)
 			}
 		}
-		return "turnstile-token", "captcha-123", nil
+		return "  turnstile-token\r\n", " captcha-123\n", nil
 	})
 
 	result, err := session.SolveTurnstile(context.Background(), TurnstileRequest{
@@ -267,6 +267,44 @@ func TestSolveTurnstileDoesNotSubmitQueuedTaskAfterCancellation(t *testing.T) {
 	case <-secondSubmitted:
 		t.Fatal("canceled queued Turnstile task was submitted to 2Captcha")
 	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestDetectTurnstileSiteKeyExposesSupportedMarkup(t *testing.T) {
+	tests := []struct {
+		name     string
+		pageHTML string
+		want     string
+	}{
+		{
+			name:     "widget",
+			pageHTML: `<div class="cf-turnstile extra" data-sitekey="widget-key"></div>`,
+			want:     "widget-key",
+		},
+		{
+			name:     "explicit render",
+			pageHTML: `<script>turnstile.render('#challenge', {sitekey: 'render-key'});</script>`,
+			want:     "render-key",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := DetectTurnstileSiteKey(tt.pageHTML)
+			if err != nil {
+				t.Fatalf("DetectTurnstileSiteKey() error = %v", err)
+			}
+			if got != tt.want {
+				t.Fatalf("DetectTurnstileSiteKey() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDetectTurnstileSiteKeyRejectsOrdinaryHTML(t *testing.T) {
+	_, err := DetectTurnstileSiteKey(`<html><main>ordinary Vimm page</main></html>`)
+	if !errors.Is(err, ErrTurnstileSiteKeyNotFound) {
+		t.Fatalf("DetectTurnstileSiteKey() error = %v, want ErrTurnstileSiteKeyNotFound", err)
 	}
 }
 

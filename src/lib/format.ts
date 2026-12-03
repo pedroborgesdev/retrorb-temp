@@ -1,4 +1,4 @@
-import type { CatalogItem } from '../types/contracts';
+import type { CatalogItem, Download } from '../types/contracts';
 
 export function safeUrl(value: string | null | undefined): string | null {
   if (!value || /[\x00-\x20\\]/.test(value)) return null;
@@ -11,6 +11,10 @@ export function safeUrl(value: string | null | undefined): string | null {
 export function safeDownloadUrl(value: string | null | undefined): string | null {
   if (!value || value.includes('#')) return null;
   return safeUrl(value);
+}
+
+export function isDownloadAvailable(download: Pick<Download, 'download_url'>): boolean {
+  return Boolean(safeDownloadUrl(download.download_url));
 }
 
 export const formatNumber = (value: number | null | undefined) =>

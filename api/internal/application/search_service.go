@@ -2,7 +2,9 @@ package application
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 	"sync"
@@ -12,17 +14,19 @@ import (
 	"golang.org/x/net/html"
 
 	"retromancy/api/internal/domain"
+	"retromancy/api/internal/infrastructure/cache"
 	"retromancy/api/internal/infrastructure/catalog"
 	"retromancy/api/internal/infrastructure/htmlutil"
 	"retromancy/api/internal/infrastructure/providers"
+	"retromancy/api/internal/infrastructure/similarity"
 	"retromancy/api/internal/ports"
 )
 
-var providerDomains = map[string]string{
-	"romsfun":   "romsfun.com",
-	"romspure":  "romspure.cc",
-	"romsgames": "www.romsgames.net",
-	"wowroms":   "wowroms.com",
+const searchCacheTTL = 6 * time.Hour
+
+type consoleSearchCacheEntry struct {
+	Results []domain.SearchResult `json:"results"`
+	HasNext bool                  `json:"has_next"`
 }
 
 // SearchService coordinates parallel global and console-filtered game searches.
@@ -30,6 +34,11 @@ type SearchService struct {
 	registry      ports.ProviderRegistry
 	catalogRepo   ports.ConsoleCatalogRepository
 	clientFactory providers.HTTPClientFactory
+	enricher      ports.MetadataEnricher
+	cache         ports.LocalCache
+	globalSF      cache.SingleFlight[domain.SourceSearchResult]
+	consoleSF     cache.SingleFlight[consoleSearchCacheEntry]
+	logger        *slog.Logger
 }
 
 // NewSearchService constructs a SearchService with injected providers, catalog, and HTTP factory.
@@ -46,6 +55,37 @@ func NewSearchService(
 		catalogRepo:   catalogRepo,
 		clientFactory: clientFactory,
 	}
+}
+
+// WithLogger attaches a structured logger to record upstream provider search failures.
+func (s *SearchService) WithLogger(logger *slog.Logger) *SearchService {
+	s.logger = logger
+	return s
+}
+
+// WithMetadataEnricher attaches a canonical metadata enricher (e.g. LaunchBox) to grouped results.
+func (s *SearchService) WithMetadataEnricher(enricher ports.MetadataEnricher) *SearchService {
+	s.enricher = enricher
+	return s
+}
+
+// WithCache attaches a persistent LocalCache for caching successful provider search pages.
+func (s *SearchService) WithCache(localCache ports.LocalCache) *SearchService {
+	s.cache = localCache
+	return s
+}
+
+func (s *SearchService) logError(msg string, args ...any) {
+	if s.logger != nil {
+		s.logger.Error(msg, args...)
+	}
+}
+
+func (s *SearchService) logUpstreamError(ctx context.Context, err error, msg string, args ...any) {
+	if s.logger == nil || errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+		return
+	}
+	s.logger.Error(msg, args...)
 }
 
 // Search executes either a console-filtered catalog search or an aggregate query search.
@@ -66,7 +106,7 @@ func (s *SearchService) Search(ctx context.Context, req domain.ConsoleQuery) (do
 	}
 
 	if consoleName != "" {
-		return s.searchByConsole(ctx, query, consoleName, req.Source, req.Page)
+		return s.searchByConsole(ctx, query, consoleName, req.Source, req.Page, req.Refresh)
 	}
 
 	var selected []ports.Provider
@@ -89,44 +129,65 @@ func (s *SearchService) Search(ctx context.Context, req domain.ConsoleQuery) (do
 			defer wg.Done()
 			outcomes[idx] = providerOutcome{
 				key:    provider.ID(),
-				result: searchSingleProvider(ctx, provider, query, req.Page),
+				result: s.searchSingleProvider(ctx, provider, query, req.Page, req.Refresh),
 			}
 		}(i, prov)
 	}
 	wg.Wait()
 
+	canon := s.loadCanonicalizer()
 	sources := make(map[string]domain.SourceSearchResult, len(outcomes))
 	for _, out := range outcomes {
+		for i := range out.result.Results {
+			out.result.Results[i].Console = canon.CanonicalizePtr(out.result.Results[i].Console)
+		}
 		sources[out.key] = out.result
 	}
 
 	return domain.SearchResponse{
 		Query:   query,
 		Sources: sources,
+		Groups:  s.buildGroups(ctx, sources, ""),
 	}, nil
 }
 
-func searchSingleProvider(ctx context.Context, provider ports.Provider, query string, page int) domain.SourceSearchResult {
-	res, err := provider.Search(ctx, query, page)
-	if err != nil {
-		errMsg := fmt.Sprintf("Não foi possível consultar %s. Tente novamente.", provider.Label())
-		return domain.SourceSearchResult{
-			Label:      provider.Label(),
-			Results:    []domain.SearchResult{},
-			Error:      &errMsg,
-			Pagination: domain.Pagination{Page: page, HasNext: false},
+func (s *SearchService) searchSingleProvider(ctx context.Context, provider ports.Provider, query string, page int, refresh bool) domain.SourceSearchResult {
+	cacheKey := fmt.Sprintf("global:%s:%s:%d", provider.ID(), strings.ToLower(strings.TrimSpace(query)), page)
+	if s.cache != nil && !refresh {
+		var cached domain.SourceSearchResult
+		if s.cache.GetJSON(ctx, "search", cacheKey, &cached) && cached.Error == nil {
+			return cached
 		}
 	}
-	results := res.Results
-	if results == nil {
-		results = []domain.SearchResult{}
-	}
-	return domain.SourceSearchResult{
-		Label:      provider.Label(),
-		Results:    results,
-		Error:      nil,
-		Pagination: domain.Pagination{Page: res.Page, HasNext: res.HasNext},
-	}
+
+	outcome, _ := s.globalSF.Do(cacheKey, func() (domain.SourceSearchResult, error) {
+		res, err := provider.Search(ctx, query, page)
+		if err != nil {
+			s.logUpstreamError(ctx, err, "provider search failed", "source", provider.ID(), "query", query, "page", page, "error", err)
+			errMsg := fmt.Sprintf("Não foi possível consultar %s. Tente novamente.", provider.Label())
+			return domain.SourceSearchResult{
+				Label:      provider.Label(),
+				Results:    []domain.SearchResult{},
+				Error:      &errMsg,
+				Pagination: domain.Pagination{Page: page, HasNext: false},
+			}, nil
+		}
+		results := res.Results
+		if results == nil {
+			results = []domain.SearchResult{}
+		}
+		out := domain.SourceSearchResult{
+			Label:      provider.Label(),
+			Results:    results,
+			Error:      nil,
+			Pagination: domain.Pagination{Page: res.Page, HasNext: res.HasNext},
+		}
+		if s.cache != nil {
+			s.cache.SetJSON(ctx, "search", cacheKey, out, searchCacheTTL)
+		}
+		return out, nil
+	})
+	return outcome
 }
 
 func (s *SearchService) searchByConsole(
@@ -134,21 +195,24 @@ func (s *SearchService) searchByConsole(
 	query, consoleName string,
 	sourceFilter *string,
 	page int,
+	refresh bool,
 ) (domain.SearchResponse, error) {
 	consoleEntry, err := s.catalogRepo.ResolveConsole(consoleName)
 	if err != nil {
 		return domain.SearchResponse{}, err
 	}
 
-	mappings := consoleEntry.Providers
-	if sourceFilter != nil {
-		filtered := make([]domain.ConsoleProvider, 0, len(mappings))
-		for _, m := range mappings {
-			if m.Name == *sourceFilter {
-				filtered = append(filtered, m)
+	mappings := make([]domain.ConsoleProvider, 0, len(consoleEntry.Providers))
+	for _, m := range consoleEntry.Providers {
+		if sourceFilter != nil && m.Name != *sourceFilter {
+			continue
+		}
+		if s.registry != nil {
+			if _, registered := s.registry.Get(m.Name); !registered {
+				continue
 			}
 		}
-		mappings = filtered
+		mappings = append(mappings, m)
 	}
 
 	type consoleOutcome struct {
@@ -164,7 +228,7 @@ func (s *SearchService) searchByConsole(
 		wg.Add(1)
 		go func(idx int, m domain.ConsoleProvider) {
 			defer wg.Done()
-			results, hasNext, errMsg := s.fetchConsoleProvider(ctx, m, page, query)
+			results, hasNext, errMsg := s.fetchConsoleProviderCached(ctx, consoleEntry, m, page, query, refresh)
 			outcomes[idx] = consoleOutcome{
 				mapping: m,
 				results: results,
@@ -200,6 +264,10 @@ func (s *SearchService) searchByConsole(
 		}
 
 		filteredResults := filterResultsByConsole(out.results, acceptedAliases)
+		for i := range filteredResults {
+			canonical := consoleEntry.Name
+			filteredResults[i].Console = &canonical
+		}
 		existing.Results = append(existing.Results, filteredResults...)
 		if existing.Error == nil && out.errMsg != nil {
 			existing.Error = out.errMsg
@@ -212,23 +280,179 @@ func (s *SearchService) searchByConsole(
 		Query:   query,
 		Console: &consoleEntry.Name,
 		Sources: sources,
+		Groups:  s.buildGroups(ctx, sources, consoleEntry.Name),
 	}, nil
+}
+
+// GroupResults runs the in-memory similarity grouping pipeline over an explicit batch of provider results,
+// then enriches grouped canonical identities with LaunchBox metadata when ready.
+func (s *SearchService) GroupResults(ctx context.Context, req domain.GroupRequest) domain.GroupResponse {
+	canon := s.loadCanonicalizer()
+	inputs := make([]similarity.InputItem, 0, len(req.Items))
+	for _, it := range req.Items {
+		provID := strings.TrimSpace(it.Provider)
+		if provID == "" {
+			continue
+		}
+		label := strings.TrimSpace(it.ProviderLabel)
+		if label == "" && s.registry != nil {
+			if prov, ok := s.registry.Get(provID); ok {
+				label = prov.Label()
+			}
+		}
+		if label == "" {
+			label = provID
+		}
+		res := it.Result
+		res.Console = canon.CanonicalizePtr(res.Console)
+		inputs = append(inputs, similarity.InputItem{
+			Provider:      provID,
+			ProviderLabel: label,
+			Result:        res,
+		})
+	}
+
+	ctxConsole := ""
+	if req.Console != nil {
+		ctxConsole = canon.Canonicalize(*req.Console)
+	}
+	groups := similarity.Group(inputs, ctxConsole)
+	policy := similarity.MetadataPolicyFirstProvider
+	note := similarity.MetadataPolicyNote
+	if s.enricher != nil && s.enricher.IsReady() {
+		groups = s.enricher.EnrichGroupedGames(ctx, groups)
+		policy = similarity.MetadataPolicyLaunchBox
+		note = similarity.MetadataPolicyLaunchBoxNote
+	}
+	return domain.GroupResponse{
+		MetadataPolicy: policy,
+		MetadataNote:   note,
+		Groups:         groups,
+	}
+}
+
+func (s *SearchService) buildGroups(ctx context.Context, sources map[string]domain.SourceSearchResult, ctxConsole string) []domain.GroupedGame {
+	if len(sources) == 0 {
+		return nil
+	}
+	var inputs []similarity.InputItem
+	seenProviders := make(map[string]struct{}, len(sources))
+	if s.registry != nil {
+		for _, prov := range s.registry.All() {
+			sr, ok := sources[prov.ID()]
+			if !ok {
+				continue
+			}
+			seenProviders[prov.ID()] = struct{}{}
+			label := sr.Label
+			if label == "" {
+				label = prov.Label()
+			}
+			for _, res := range sr.Results {
+				inputs = append(inputs, similarity.InputItem{
+					Provider:      prov.ID(),
+					ProviderLabel: label,
+					Result:        res,
+				})
+			}
+		}
+	}
+	for id, sr := range sources {
+		if _, ok := seenProviders[id]; ok {
+			continue
+		}
+		label := sr.Label
+		if label == "" {
+			label = id
+		}
+		for _, res := range sr.Results {
+			inputs = append(inputs, similarity.InputItem{
+				Provider:      id,
+				ProviderLabel: label,
+				Result:        res,
+			})
+		}
+	}
+	groups := similarity.Group(inputs, ctxConsole)
+	if s.enricher != nil && s.enricher.IsReady() {
+		groups = s.enricher.EnrichGroupedGames(ctx, groups)
+	}
+	return groups
+}
+
+func (s *SearchService) fetchConsoleProviderCached(
+	ctx context.Context,
+	consoleEntry domain.ConsoleEntry,
+	mapping domain.ConsoleProvider,
+	page int,
+	query string,
+	refresh bool,
+) ([]domain.SearchResult, bool, *string) {
+	cacheKey := fmt.Sprintf(
+		"console:%s:%s:%s:%s:%d",
+		mapping.Name,
+		strings.ToLower(strings.TrimSpace(consoleEntry.Name)),
+		strings.ToLower(strings.TrimSpace(mapping.ConsoleName)),
+		strings.ToLower(strings.TrimSpace(query)),
+		page,
+	)
+	if s.cache != nil && !refresh {
+		var cached consoleSearchCacheEntry
+		if s.cache.GetJSON(ctx, "search", cacheKey, &cached) {
+			return cached.Results, cached.HasNext, nil
+		}
+	}
+
+	var errMsgOut *string
+	entry, _ := s.consoleSF.Do(cacheKey, func() (consoleSearchCacheEntry, error) {
+		results, hasNext, errMsg := s.fetchConsoleProvider(ctx, consoleEntry, mapping, page, query)
+		if errMsg != nil {
+			errMsgOut = errMsg
+			return consoleSearchCacheEntry{}, errors.New(*errMsg)
+		}
+		out := consoleSearchCacheEntry{Results: results, HasNext: hasNext}
+		if s.cache != nil {
+			s.cache.SetJSON(ctx, "search", cacheKey, out, searchCacheTTL)
+		}
+		return out, nil
+	})
+	if errMsgOut != nil {
+		return nil, false, errMsgOut
+	}
+	return entry.Results, entry.HasNext, nil
 }
 
 func (s *SearchService) fetchConsoleProvider(
 	ctx context.Context,
+	consoleEntry domain.ConsoleEntry,
 	mapping domain.ConsoleProvider,
 	page int,
 	query string,
 ) ([]domain.SearchResult, bool, *string) {
 	prov, ok := s.registry.Get(mapping.Name)
 	if !ok {
+		s.logError("console search provider not registered", "source", mapping.Name, "console", consoleEntry.Name)
 		msg := fmt.Sprintf("Não foi possível consultar %s.", mapping.Name)
 		return nil, false, &msg
 	}
 
-	prepared, err := catalog.PrepareProviderRequest(mapping, page, query)
+	if custom, ok := prov.(ports.CustomConsoleSearcher); ok {
+		searchPage, err := custom.SearchConsole(ctx, consoleEntry, mapping, query, page)
+		if err != nil {
+			s.logUpstreamError(ctx, err, "console custom search failed", "source", prov.ID(), "console", consoleEntry.Name, "query", query, "page", page, "error", err)
+			msg := fmt.Sprintf("Não foi possível consultar %s.", prov.Label())
+			return nil, false, &msg
+		}
+		expectedHost := catalog.ProviderCatalogHost(prov)
+		safe := sanitizeConsoleResultURLs(searchPage.Results, expectedHost, prov)
+		restoreConsoleFromURLs(safe, consoleEntry.Name, mapping, prov)
+		return safe, searchPage.HasNext, nil
+	}
+
+	expectedHost := catalog.ProviderCatalogHost(prov)
+	prepared, err := catalog.PrepareProviderRequestWithHost(mapping, expectedHost, page, query)
 	if err != nil {
+		s.logError("console search request prepare failed", "source", mapping.Name, "console", consoleEntry.Name, "page", page, "error", err)
 		msg := fmt.Sprintf("Não foi possível consultar %s.", mapping.Name)
 		return nil, false, &msg
 	}
@@ -240,17 +464,19 @@ func (s *SearchService) fetchConsoleProvider(
 	client := s.clientFactory(time.Duration(prov.RequestTimeoutSeconds()) * time.Second)
 	body, err := providers.DoGet(ctx, client, prepared.URL, prepared.Params, prov.RequestHeaders(), prov.Label())
 	if err != nil {
+		s.logUpstreamError(ctx, err, "console provider fetch failed", "source", prov.ID(), "console", consoleEntry.Name, "url", prepared.URL, "page", page, "error", err)
 		msg := fmt.Sprintf("Não foi possível consultar %s.", mapping.Name)
 		return nil, false, &msg
 	}
 
+	ruled, hasRules := prov.(ports.ConsoleSearchRuleProvider)
 	results := prov.ParseSearchResults(body)
-	results = sanitizeConsoleResultURLs(results, mapping.Name)
-	restoreConsoleFromURLs(results, mapping)
-	if mapping.Name == "romsgames" {
+	results = sanitizeConsoleResultURLs(results, expectedHost, prov)
+	restoreConsoleFromURLs(results, consoleEntry.Name, mapping, prov)
+	if hasRules && ruled.PreFilterBeforeEnrich() {
 		preFiltered := make([]domain.SearchResult, 0, len(results))
 		for _, r := range results {
-			if matchesConsoleURL(r, mapping) {
+			if r.URL != nil && ruled.MatchesConsoleURL(*r.URL, mapping) {
 				preFiltered = append(preFiltered, r)
 			}
 		}
@@ -258,8 +484,8 @@ func (s *SearchService) fetchConsoleProvider(
 	}
 
 	results = prov.EnrichConsoleResults(ctx, results, hasMoreTime)
-	if mapping.Name == "romsgames" {
-		restoreConsoleFromURLs(results, mapping)
+	if hasRules && ruled.PreFilterBeforeEnrich() {
+		restoreConsoleFromURLs(results, consoleEntry.Name, mapping, prov)
 	}
 
 	var hasNext bool
@@ -274,55 +500,33 @@ func (s *SearchService) fetchConsoleProvider(
 	return results, hasNext, nil
 }
 
-func sanitizeConsoleResultURLs(results []domain.SearchResult, providerName string) []domain.SearchResult {
-	expectedHost := providerDomains[providerName]
+func sanitizeConsoleResultURLs(results []domain.SearchResult, expectedHost string, prov ports.Provider) []domain.SearchResult {
 	safe := make([]domain.SearchResult, 0, len(results))
 	for _, r := range results {
 		if r.URL == nil {
 			continue
 		}
-		if providers.SanitizeResultURL(*r.URL, expectedHost, providerName) {
+		if providers.SanitizeProviderResultURL(*r.URL, expectedHost, prov) {
 			safe = append(safe, r)
 		}
 	}
 	return safe
 }
 
-func matchesConsoleURL(result domain.SearchResult, mapping domain.ConsoleProvider) bool {
-	if result.URL == nil {
-		return false
+func restoreConsoleFromURLs(results []domain.SearchResult, canonicalConsole string, mapping domain.ConsoleProvider, prov ports.Provider) {
+	ruled, hasRules := prov.(ports.ConsoleSearchRuleProvider)
+	if !hasRules {
+		return
 	}
-	categoryParsed, err := url.Parse(mapping.Consult.URL)
-	if err != nil {
-		return false
+	fallbackConsole := strings.TrimSpace(canonicalConsole)
+	if fallbackConsole == "" {
+		fallbackConsole = mapping.ConsoleName
 	}
-	gameParsed, err := url.Parse(*result.URL)
-	if err != nil {
-		return false
-	}
-	catPath, _ := url.PathUnescape(categoryParsed.Path)
-	gamePath, _ := url.PathUnescape(gameParsed.Path)
-	catSegments := strings.Split(strings.Trim(catPath, "/"), "/")
-	if len(catSegments) == 0 {
-		return false
-	}
-	consoleSlug := strings.ToLower(strings.ReplaceAll(catSegments[len(catSegments)-1], "+", "-"))
-	lowerGamePath := strings.ToLower(strings.Trim(gamePath, "/"))
-
-	switch mapping.Name {
-	case "romsgames":
-		return strings.HasPrefix(lowerGamePath, consoleSlug+"-rom-")
-	case "wowroms":
-		return strings.HasPrefix(lowerGamePath, "en/roms/"+consoleSlug+"/")
-	default:
-		return false
-	}
-}
-
-func restoreConsoleFromURLs(results []domain.SearchResult, mapping domain.ConsoleProvider) {
 	for i := range results {
-		if (results[i].Console == nil || strings.TrimSpace(*results[i].Console) == "") && matchesConsoleURL(results[i], mapping) {
-			cn := mapping.ConsoleName
+		if (results[i].Console == nil || strings.TrimSpace(*results[i].Console) == "") &&
+			results[i].URL != nil &&
+			ruled.MatchesConsoleURL(*results[i].URL, mapping) {
+			cn := fallbackConsole
 			results[i].Console = &cn
 		}
 	}
@@ -373,4 +577,84 @@ func hasNextQueryPage(pageHTML, currentURL string, currentPage int, pageParam st
 		}
 	}
 	return false
+}
+
+type consoleCanonicalizer struct {
+	exact     map[string]string
+	aliases   map[string]string
+	ambiguous map[string]struct{}
+}
+
+func (s *SearchService) loadCanonicalizer() consoleCanonicalizer {
+	if s.catalogRepo == nil {
+		return consoleCanonicalizer{}
+	}
+	cat, err := s.catalogRepo.Load()
+	if err != nil {
+		return consoleCanonicalizer{}
+	}
+
+	canon := consoleCanonicalizer{
+		exact:     make(map[string]string, len(cat.Consoles)),
+		aliases:   make(map[string]string, len(cat.Consoles)*4),
+		ambiguous: make(map[string]struct{}),
+	}
+	addAlias := func(alias, canonical string) {
+		key := catalog.NormalizeName(alias)
+		if key == "" {
+			return
+		}
+		if _, isAmbig := canon.ambiguous[key]; isAmbig {
+			return
+		}
+		if prev, exists := canon.aliases[key]; exists && prev != canonical {
+			delete(canon.aliases, key)
+			canon.ambiguous[key] = struct{}{}
+			return
+		}
+		canon.aliases[key] = canonical
+	}
+
+	for _, entry := range cat.Consoles {
+		name := strings.TrimSpace(entry.Name)
+		if name == "" {
+			continue
+		}
+		canon.exact[catalog.NormalizeName(name)] = name
+		for _, alias := range entry.CorrelativeNames {
+			addAlias(alias, name)
+		}
+		for _, prov := range entry.Providers {
+			addAlias(prov.ConsoleName, name)
+		}
+	}
+	return canon
+}
+
+func (c consoleCanonicalizer) Canonicalize(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || (len(c.exact) == 0 && len(c.aliases) == 0) {
+		return trimmed
+	}
+	key := catalog.NormalizeName(trimmed)
+	if canonical, ok := c.exact[key]; ok {
+		return canonical
+	}
+	if _, isAmbig := c.ambiguous[key]; !isAmbig {
+		if canonical, ok := c.aliases[key]; ok {
+			return canonical
+		}
+	}
+	return trimmed
+}
+
+func (c consoleCanonicalizer) CanonicalizePtr(raw *string) *string {
+	if raw == nil {
+		return nil
+	}
+	canonical := c.Canonicalize(*raw)
+	if canonical == "" {
+		return nil
+	}
+	return &canonical
 }

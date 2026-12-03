@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"retromancy/api/internal/domain"
 	"retromancy/api/internal/infrastructure/htmlutil"
 	"retromancy/api/internal/infrastructure/providers"
+	"retromancy/api/internal/infrastructure/providers/declarative"
 	"retromancy/api/internal/ports"
 )
 
@@ -61,8 +63,18 @@ type downloadOption struct {
 
 // Provider implements ports.Provider for RomsFun.
 type Provider struct {
-	clientFactory providers.HTTPClientFactory
-	headers       map[string]string
+	id             string
+	label          string
+	domain         string
+	baseURL        string
+	browseURL      string
+	ajaxURL        string
+	queryParam     string
+	staticParams   map[string]string
+	timeoutSeconds int
+	budgetSeconds  int
+	clientFactory  providers.HTTPClientFactory
+	headers        map[string]string
 }
 
 // NewProvider builds a RomsFun scraper using the injected HTTP client factory.
@@ -71,7 +83,17 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 		factory = providers.DefaultClientFactory
 	}
 	return &Provider{
-		clientFactory: factory,
+		id:             ProviderID,
+		label:          ProviderLabel,
+		domain:         ProviderDomain,
+		baseURL:        "https://" + ProviderDomain,
+		browseURL:      BrowseURL,
+		ajaxURL:        DefaultAjaxURL,
+		queryParam:     "q",
+		staticParams:   map[string]string{"sort": "downloads"},
+		timeoutSeconds: TimeoutSeconds,
+		budgetSeconds:  BudgetSeconds,
+		clientFactory:  factory,
 		headers: map[string]string{
 			"Accept":     "text/html,application/xhtml+xml",
 			"Referer":    "https://romsfun.com/",
@@ -80,11 +102,52 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	}
 }
 
-func (p *Provider) ID() string                 { return ProviderID }
-func (p *Provider) Label() string              { return ProviderLabel }
-func (p *Provider) Domain() string             { return ProviderDomain }
-func (p *Provider) SearchBudgetSeconds() int   { return BudgetSeconds }
-func (p *Provider) RequestTimeoutSeconds() int { return TimeoutSeconds }
+// NewFromManifest adapts a validated YAML manifest into the RomsFun AJAX/streaming Go provider.
+func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory providers.HTTPClientFactory) (*Provider, error) {
+	if base == nil {
+		return nil, fmt.Errorf("romsfun adapter requires base declarative provider")
+	}
+	if factory == nil {
+		factory = providers.DefaultClientFactory
+	}
+	baseOrigin := strings.TrimRight(m.Provider.BaseURL, "/")
+	browsePath := strings.TrimSpace(m.Search.Request.Path)
+	if browsePath == "" {
+		browsePath = "/browse-all-roms/"
+	}
+	queryParam := "q"
+	staticParams := make(map[string]string, len(m.Search.Request.Query))
+	for k, v := range m.Search.Request.Query {
+		switch v {
+		case "{{query}}":
+			queryParam = k
+		case "{{page}}":
+			// pagination handled via path /page/{page}/
+		default:
+			staticParams[k] = v
+		}
+	}
+	return &Provider{
+		id:             base.ID(),
+		label:          base.Label(),
+		domain:         base.Domain(),
+		baseURL:        baseOrigin,
+		browseURL:      baseOrigin + browsePath,
+		ajaxURL:        baseOrigin + "/wp-admin/admin-ajax.php",
+		queryParam:     queryParam,
+		staticParams:   staticParams,
+		timeoutSeconds: base.RequestTimeoutSeconds(),
+		budgetSeconds:  base.SearchBudgetSeconds(),
+		clientFactory:  factory,
+		headers:        base.RequestHeaders(),
+	}, nil
+}
+
+func (p *Provider) ID() string                 { return p.id }
+func (p *Provider) Label() string              { return p.label }
+func (p *Provider) Domain() string             { return p.domain }
+func (p *Provider) SearchBudgetSeconds() int   { return p.budgetSeconds }
+func (p *Provider) RequestTimeoutSeconds() int { return p.timeoutSeconds }
 func (p *Provider) RequestHeaders() map[string]string {
 	return providers.BuildHeaders(p.headers)
 }
@@ -98,17 +161,21 @@ func (p *Provider) Search(ctx context.Context, query string, page int) (domain.S
 		return domain.SearchPage{}, err
 	}
 
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
+	params := make(map[string]string, len(p.staticParams)+1)
+	maps.Copy(params, p.staticParams)
+	params[p.queryParam] = normalized
+
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
 	body, err := providers.DoGet(
 		ctx,
 		client,
-		searchURL(page),
-		map[string]string{"q": normalized, "sort": "downloads"},
+		searchURLForBase(p.browseURL, page),
+		params,
 		p.headers,
-		ProviderLabel,
+		p.label,
 	)
 	if err != nil {
-		return domain.SearchPage{}, fmt.Errorf("não foi possível pesquisar no RomsFun: %w", err)
+		return domain.SearchPage{}, fmt.Errorf("não foi possível pesquisar no %s: %w", p.label, err)
 	}
 
 	return domain.SearchPage{
@@ -128,7 +195,7 @@ func (p *Provider) ParseSearchResults(pageHTML string) []domain.SearchResult {
 	})
 	results := make([]domain.SearchResult, 0, len(cards))
 	for _, card := range cards {
-		resultURL, title, ok := extractResultIdentity(card)
+		resultURL, title, ok := extractResultIdentity(card, p.browseURL, p.domain)
 		if !ok {
 			continue
 		}
@@ -150,7 +217,12 @@ func (p *Provider) HasNextPage(pageHTML string, currentPage int) bool {
 	if err != nil {
 		return false
 	}
-	expectedPath := fmt.Sprintf("/browse-all-roms/page/%d/", currentPage+1)
+	baseParsed, err := url.Parse(p.browseURL)
+	if err != nil {
+		return false
+	}
+	basePath := strings.TrimRight(baseParsed.Path, "/")
+	expectedPath := fmt.Sprintf("%s/page/%d/", basePath, currentPage+1)
 	anchors := htmlutil.FindAll(doc, func(n *html.Node) bool {
 		return n.Data == "a"
 	})
@@ -163,12 +235,12 @@ func (p *Provider) HasNextPage(pageHTML string, currentPage int) bool {
 		if !ok || href == "" {
 			continue
 		}
-		joined := htmlutil.SafeURLJoin(BrowseURL, href)
+		joined := htmlutil.SafeURLJoin(p.browseURL, href)
 		if joined == "" {
 			continue
 		}
 		parsed, err := url.Parse(joined)
-		if err == nil && parsed.Scheme == "https" && parsed.Hostname() == ProviderDomain && parsed.Path == expectedPath {
+		if err == nil && parsed.Scheme == "https" && parsed.Hostname() == p.domain && parsed.Path == expectedPath {
 			return true
 		}
 	}
@@ -188,20 +260,20 @@ func (p *Provider) DetailsStream(
 	gameURL string,
 	emit func(domain.GameDetails),
 ) (domain.GameDetails, error) {
-	if !validateRomsFunURL(gameURL) {
-		return domain.GameDetails{}, domain.BadRequest("A URL deve usar HTTPS e pertencer a romsfun.com.")
+	if !validateHostURL(gameURL, p.domain) {
+		return domain.GameDetails{}, domain.BadRequest(fmt.Sprintf("A URL deve usar HTTPS e pertencer a %s.", p.domain))
 	}
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
-	gameHTML, err := providers.DoGet(ctx, client, gameURL, nil, p.headers, ProviderLabel)
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
+	gameHTML, err := providers.DoGet(ctx, client, gameURL, nil, p.headers, p.label)
 	if err != nil {
-		return domain.GameDetails{}, fmt.Errorf("não foi possível carregar os detalhes do jogo no RomsFun: %w", err)
+		return domain.GameDetails{}, fmt.Errorf("não foi possível carregar os detalhes do jogo no %s: %w", p.label, err)
 	}
 
 	details, downloadsPageURL := parseGamePage(gameHTML, gameURL)
 	if emit != nil {
 		emit(providers.CloneGameDetails(details))
 	}
-	if downloadsPageURL == "" || !validateRomsFunURL(downloadsPageURL) {
+	if downloadsPageURL == "" || !validateHostURL(downloadsPageURL, p.domain) {
 		return details, nil
 	}
 
@@ -211,7 +283,7 @@ func (p *Provider) DetailsStream(
 		downloadsPageURL,
 		nil,
 		providers.BuildHeaders(p.headers, "Referer", gameURL),
-		ProviderLabel,
+		p.label,
 	)
 	if err != nil {
 		return details, nil
@@ -257,7 +329,7 @@ func (p *Provider) DetailsStream(
 }
 
 func (p *Provider) resolveDirectDownloadURL(ctx context.Context, client ports.HTTPDoer, opt downloadOption) string {
-	if opt.PageURL == "" || !validateRomsFunURL(opt.PageURL) {
+	if opt.PageURL == "" || !validateHostURL(opt.PageURL, p.domain) {
 		return ""
 	}
 	parentReferer := opt.PageURL
@@ -270,14 +342,14 @@ func (p *Provider) resolveDirectDownloadURL(ctx context.Context, client ports.HT
 		opt.PageURL,
 		nil,
 		providers.BuildHeaders(p.headers, "Referer", parentReferer),
-		ProviderLabel,
+		p.label,
 	)
 	if err != nil {
 		return ""
 	}
 
-	ajaxURL, candidate := parseVariantPageData(variantHTML, opt.PageURL)
-	if validateRomsFunURL(ajaxURL) {
+	ajaxURL, candidate := parseVariantPageData(variantHTML, opt.PageURL, p.ajaxURL)
+	if validateHostURL(ajaxURL, p.domain) {
 		ajaxBody, err := providers.DoPostForm(
 			ctx,
 			client,
@@ -286,11 +358,11 @@ func (p *Provider) resolveDirectDownloadURL(ctx context.Context, client ports.HT
 			map[string]string{"action": "k_get_download"},
 			providers.BuildHeaders(p.headers,
 				"Accept", "application/json",
-				"Origin", "https://romsfun.com",
+				"Origin", p.baseURL,
 				"Referer", opt.PageURL,
 				"X-Requested-With", "XMLHttpRequest",
 			),
-			ProviderLabel,
+			p.label,
 		)
 		if err == nil {
 			var payload struct {
@@ -307,19 +379,19 @@ func (p *Provider) resolveDirectDownloadURL(ctx context.Context, client ports.HT
 	return candidate
 }
 
-func searchURL(page int) string {
+func searchURLForBase(browseURL string, page int) string {
 	if page <= 1 {
-		return BrowseURL
+		return browseURL
 	}
-	return htmlutil.SafeURLJoin(BrowseURL, fmt.Sprintf("page/%d/", page))
+	return htmlutil.SafeURLJoin(browseURL, fmt.Sprintf("page/%d/", page))
 }
 
-func validateRomsFunURL(raw string) bool {
+func validateHostURL(raw, expectedHost string) bool {
 	parsed, err := url.Parse(raw)
-	return err == nil && parsed.Scheme == "https" && parsed.Hostname() == ProviderDomain
+	return err == nil && parsed.Scheme == "https" && parsed.Hostname() == expectedHost
 }
 
-func extractResultIdentity(card *html.Node) (string, string, bool) {
+func extractResultIdentity(card *html.Node, browseURL, expectedHost string) (string, string, bool) {
 	h3 := htmlutil.FindFirst(card, func(n *html.Node) bool {
 		return n.Data == "h3" && htmlutil.HasClass(n, "rf-li-title")
 	})
@@ -334,9 +406,9 @@ func extractResultIdentity(card *html.Node) (string, string, bool) {
 	if !ok || href == "" {
 		return "", "", false
 	}
-	resultURL := htmlutil.SafeURLJoin(BrowseURL, href)
+	resultURL := htmlutil.SafeURLJoin(browseURL, href)
 	parsed, err := url.Parse(resultURL)
-	if err != nil || parsed.Scheme != "https" || parsed.Hostname() != ProviderDomain || !strings.HasPrefix(parsed.Path, "/roms/") {
+	if err != nil || parsed.Scheme != "https" || parsed.Hostname() != expectedHost || !strings.HasPrefix(parsed.Path, "/roms/") {
 		return "", "", false
 	}
 	return resultURL, htmlutil.Text(a), true
@@ -618,9 +690,9 @@ func parseDownloadOptions(pageHTML, pageURL string) []downloadOption {
 	return options
 }
 
-func parseVariantPageData(pageHTML, pageURL string) (string, string) {
+func parseVariantPageData(pageHTML, pageURL, defaultAjaxURL string) (string, string) {
 	doc, _ := htmlutil.ParseHTML(pageHTML)
-	ajaxURL := DefaultAjaxURL
+	ajaxURL := defaultAjaxURL
 	if container := htmlutil.FindFirst(doc, func(n *html.Node) bool {
 		if n.Data != "div" {
 			return false

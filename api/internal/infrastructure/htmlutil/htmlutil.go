@@ -265,8 +265,8 @@ func ValidateGameURL(rawURL, domain string) bool {
 		return false
 	}
 	host := strings.ToLower(parsed.Hostname())
-	lowerDomain := strings.ToLower(domain)
-	if host != lowerDomain && host != "www."+lowerDomain {
+	lowerDomain := strings.TrimPrefix(strings.ToLower(domain), "www.")
+	if host != lowerDomain && !strings.HasSuffix(host, "."+lowerDomain) {
 		return false
 	}
 	if strings.Trim(parsed.Path, "/") == "" {

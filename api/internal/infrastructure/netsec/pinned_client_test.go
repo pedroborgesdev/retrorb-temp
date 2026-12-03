@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"retromancy/api/internal/domain"
@@ -241,6 +242,191 @@ func TestPinnedDownloader_RedirectsRangeAndGuards(t *testing.T) {
 			t.Fatal("expected HTML content-type to be rejected")
 		}
 	})
+}
+
+func TestPinnedDownloader_AllowedHostsPolicy(t *testing.T) {
+	t.Run("allows exact match and redirect between allowed hosts", func(t *testing.T) {
+		resolver := stubResolver{ips: map[string][]string{
+			"downloads.example.com": {"93.184.216.34"},
+			"cdn.example.com":       {"93.184.216.35"},
+		}}
+		dl := NewPinnedDownloaderWithTransport(resolver, func(_, serverName string) http.RoundTripper {
+			return rtFunc(func(_ *http.Request) (*http.Response, error) {
+				if serverName == "downloads.example.com" {
+					return &http.Response{
+						StatusCode: http.StatusFound,
+						Header:     http.Header{"Location": []string{"https://cdn.example.com/rom.zip"}},
+						Body:       io.NopCloser(strings.NewReader("")),
+					}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"application/zip"}},
+					Body:       io.NopCloser(strings.NewReader("PK\x03\x04")),
+				}, nil
+			})
+		})
+
+		body, status, _, err := dl.OpenPinned(context.Background(), "https://DOWNLOADS.EXAMPLE.COM/start.zip", ports.OpenPinnedOptions{
+			AllowedHosts: []string{"downloads.example.com", "cdn.example.com"},
+		})
+		if err != nil {
+			t.Fatalf("expected allowed hosts to succeed, got %v", err)
+		}
+		defer body.Close()
+		if status != http.StatusOK {
+			t.Fatalf("status = %d, want 200", status)
+		}
+	})
+
+	t.Run("blocks initial request to disallowed, suffix, or unlisted subdomain host", func(t *testing.T) {
+		transportCalled := false
+		dl := NewPinnedDownloaderWithTransport(stubResolver{}, func(_, _ string) http.RoundTripper {
+			return rtFunc(func(_ *http.Request) (*http.Response, error) {
+				transportCalled = true
+				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+			})
+		})
+
+		for _, target := range []string{
+			"https://evil.example.net/rom.zip",
+			"https://downloads.example.com.evil.net/rom.zip",
+			"https://sub.downloads.example.com/rom.zip",
+		} {
+			_, _, _, err := dl.OpenPinned(context.Background(), target, ports.OpenPinnedOptions{
+				AllowedHosts: []string{"downloads.example.com"},
+			})
+			var appErr *domain.AppError
+			if !errors.As(err, &appErr) || appErr.Status != http.StatusBadRequest {
+				t.Errorf("target %q: expected 400 AppError, got %v", target, err)
+			}
+		}
+		if transportCalled {
+			t.Fatal("disallowed host should be rejected before opening transport")
+		}
+	})
+
+	t.Run("blocks redirect to disallowed host", func(t *testing.T) {
+		resolver := stubResolver{ips: map[string][]string{
+			"downloads.example.com": {"93.184.216.34"},
+			"evil.example.net":      {"93.184.216.36"},
+		}}
+		dl := NewPinnedDownloaderWithTransport(resolver, func(_, serverName string) http.RoundTripper {
+			return rtFunc(func(_ *http.Request) (*http.Response, error) {
+				if serverName == "downloads.example.com" {
+					return &http.Response{
+						StatusCode: http.StatusFound,
+						Header:     http.Header{"Location": []string{"https://evil.example.net/rom.zip"}},
+						Body:       io.NopCloser(strings.NewReader("")),
+					}, nil
+				}
+				t.Fatalf("unexpected request to disallowed redirect host %q", serverName)
+				return nil, nil
+			})
+		})
+
+		_, _, _, err := dl.OpenPinned(context.Background(), "https://downloads.example.com/start.zip", ports.OpenPinnedOptions{
+			AllowedHosts: []string{"downloads.example.com"},
+		})
+		var appErr *domain.AppError
+		if !errors.As(err, &appErr) || appErr.Status != http.StatusBadRequest {
+			t.Fatalf("expected 400 AppError on disallowed redirect, got %v", err)
+		}
+	})
+
+	t.Run("blocks private or metadata IP even when host is allowlisted", func(t *testing.T) {
+		for _, blockedIP := range []string{"127.0.0.1", "169.254.169.254", "10.0.0.1"} {
+			resolver := stubResolver{ips: map[string][]string{
+				"downloads.example.com": {blockedIP},
+			}}
+			dl := NewPinnedDownloaderWithTransport(resolver, func(_, _ string) http.RoundTripper {
+				return rtFunc(func(_ *http.Request) (*http.Response, error) {
+					t.Fatalf("transport must not be called for private IP %s", blockedIP)
+					return nil, nil
+				})
+			})
+			_, _, _, err := dl.OpenPinned(context.Background(), "https://downloads.example.com/rom.zip", ports.OpenPinnedOptions{
+				AllowedHosts: []string{"downloads.example.com"},
+			})
+			if err == nil {
+				t.Errorf("expected private IP %s to be blocked even when host is allowlisted", blockedIP)
+			}
+		}
+	})
+
+	t.Run("empty AllowedHosts preserves existing behavior for Go providers", func(t *testing.T) {
+		dl := NewPinnedDownloaderWithTransport(stubResolver{}, func(_, _ string) http.RoundTripper {
+			return rtFunc(func(_ *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"application/zip"}},
+					Body:       io.NopCloser(strings.NewReader("ok")),
+				}, nil
+			})
+		})
+		body, status, _, err := dl.OpenPinned(context.Background(), "https://any-public-cdn.example/rom.zip", ports.OpenPinnedOptions{})
+		if err != nil {
+			t.Fatalf("unexpected error with empty AllowedHosts: %v", err)
+		}
+		defer body.Close()
+		if status != http.StatusOK {
+			t.Fatalf("status = %d, want 200", status)
+		}
+	})
+}
+
+type countingResolver struct {
+	ips   map[string][]string
+	calls atomic.Int32
+}
+
+func (r *countingResolver) LookupIPAddr(_ context.Context, host string) ([]string, error) {
+	r.calls.Add(1)
+	if addrs, ok := r.ips[host]; ok {
+		return addrs, nil
+	}
+	return []string{"93.184.216.34"}, nil
+}
+
+func TestPinnedDownloader_PoolsTransportsAndCachesDNS(t *testing.T) {
+	resolver := &countingResolver{
+		ips: map[string][]string{
+			"cdn.example": {"93.184.216.34"},
+			"evil.local":  {"127.0.0.1"},
+		},
+	}
+	var factoryCalls atomic.Int32
+	dl := NewPinnedDownloader(resolver)
+	dl.transportFactory = func(_, _ string) http.RoundTripper {
+		factoryCalls.Add(1)
+		return rtFunc(func(_ *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"image/jpeg"}},
+				Body:       io.NopCloser(strings.NewReader("jpegbytes")),
+			}, nil
+		})
+	}
+
+	for i := 0; i < 4; i++ {
+		body, status, _, err := dl.OpenPinned(context.Background(), "https://cdn.example/img.jpg", ports.OpenPinnedOptions{})
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("request %d failed: status=%d err=%v", i, status, err)
+		}
+		_ = body.Close()
+	}
+
+	if resolver.calls.Load() != 1 {
+		t.Fatalf("expected DNS cache to resolve hostname once, got %d calls", resolver.calls.Load())
+	}
+	if factoryCalls.Load() != 1 {
+		t.Fatalf("expected pooled transport to be created once, got %d", factoryCalls.Load())
+	}
+
+	// Private IPs remain blocked even when pooling/DNS cache is enabled.
+	if _, _, _, err := dl.OpenPinned(context.Background(), "https://evil.local/img.jpg", ports.OpenPinnedOptions{}); err == nil {
+		t.Fatal("expected private IP to remain blocked with pooling enabled")
+	}
 }
 
 func strPtr(s string) *string { return &s }

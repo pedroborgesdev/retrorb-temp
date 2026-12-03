@@ -1,12 +1,35 @@
-import { consoleCatalogSchema, gameResponseSchema, romRefSchema, searchResponseSchema, type GameResponse, type Source } from '../types/contracts';
-import { request, requestStream, ApiError } from './client';
+import {
+  consoleCatalogSchema,
+  gameResponseSchema,
+  groupResponseSchema,
+  romRefSchema,
+  searchResponseSchema,
+  type GameResponse,
+  type SearchResult,
+  type Source,
+} from '../types/contracts';
+import { postJson, request, requestStream, ApiError } from './client';
 
 export type GameStreamStage = 'details' | 'downloads' | 'done';
 
-const ROM_CODE_PATTERN = /^RO1-[A-Za-z0-9_-]{8,160}$/;
+const ROM_CODE_PATTERN = /^RO[12]-[A-Za-z0-9_-]{8,240}$/;
 
 export function isRomCode(value: string): boolean {
   return ROM_CODE_PATTERN.test(value.trim());
+}
+
+export type GameLookupHint = {
+  title?: string | null;
+  platform?: string | null;
+  launchboxId?: number | null;
+};
+
+function buildGameQueryParams(source: Source, url: string, hint?: GameLookupHint): Record<string, string> {
+  const params: Record<string, string> = { source, url };
+  if (hint?.title && hint.title.trim()) params.title = hint.title.trim();
+  if (hint?.platform && hint.platform.trim()) params.platform = hint.platform.trim();
+  if (hint?.launchboxId && hint.launchboxId > 0) params.launchbox_id = String(hint.launchboxId);
+  return params;
 }
 
 export const catalogApi = {
@@ -20,14 +43,22 @@ export const catalogApi = {
     if (result.error) throw new ApiError(result.error);
     return result;
   },
-  game: (source: Source, url: string, signal?: AbortSignal) =>
-    request('/game', { source, url }, gameResponseSchema, signal),
+  game: (source: Source, url: string, signal?: AbortSignal, hint?: GameLookupHint) =>
+    request('/game', buildGameQueryParams(source, url, hint), gameResponseSchema, signal),
   gameStream: (
     source: Source,
     url: string,
     onProgress?: (stage: GameStreamStage, data: GameResponse) => void,
     signal?: AbortSignal,
-  ) => requestStream<GameResponse, GameStreamStage>('/game', { source, url }, gameResponseSchema, onProgress, signal),
+    hint?: GameLookupHint,
+  ) => requestStream<GameResponse, GameStreamStage>('/game', buildGameQueryParams(source, url, hint), gameResponseSchema, onProgress, signal),
+  groupResults: (
+    payload: {
+      console?: string;
+      items: Array<{ provider: Source; provider_label?: string; result: SearchResult }>;
+    },
+    signal?: AbortSignal,
+  ) => postJson('/search/group', payload, groupResponseSchema, { signal }),
   resolveRomCode: (code: string, signal?: AbortSignal) =>
     request(`/roms/${encodeURIComponent(code.trim())}`, {}, romRefSchema, signal),
 };

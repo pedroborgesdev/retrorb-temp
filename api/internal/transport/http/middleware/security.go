@@ -35,7 +35,7 @@ func Security(trustedHosts, corsOrigins []string) gin.HandlerFunc {
 		}
 
 		c.Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-HF-Token")
+		c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-HF-Token, X-Captcha-API-Key")
 		c.Header("Cache-Control", "no-store")
 		c.Header("X-Content-Type-Options", "nosniff")
 

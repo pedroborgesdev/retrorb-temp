@@ -5,6 +5,7 @@ import { useLibrary } from '../store/useLibrary';
 import { button, LoadingState } from '../components/ui';
 import { GameCollection } from '../components/GameCollection';
 import { useConsoles } from '../hooks/useCatalog';
+import { useProviders } from '../hooks/useProviders';
 import { AppLogo } from '../components/AppLogo';
 import { ColorPanel } from '../components/ColorPanel';
 import { ConsoleCard, type ConsoleCardAccent } from '../components/ConsoleCard';
@@ -26,9 +27,11 @@ const consoleAccents: ConsoleCardAccent[] = ['orange', 'coral', 'gold'];
 
 export function HomePage() {
   const consoleCatalog = useConsoles();
+  const { isOperational } = useProviders();
   const entries = useLibrary((s) => s.entries);
   const recents = useLibrary((s) => s.recents);
   const enabledSources = useLibrary((s) => s.preferences.enabledSources);
+  const activeEnabledSourcesCount = enabledSources.filter((source) => isOperational(source)).length;
   const library = entries.filter((entry) => entry.inLibrary).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const favorites = entries.filter((entry) => entry.favorite);
   const consoles = consoleCatalog.data?.consoles ?? [];
@@ -67,7 +70,7 @@ export function HomePage() {
           <span aria-hidden="true" className="hidden text-line sm:inline">·</span>
           <span className="hidden items-center gap-1.5 sm:inline-flex">
             <span aria-hidden="true" className="size-2 rounded-full bg-brand-petrol" />
-            <strong className="font-mono font-semibold tabular-nums text-ink">{enabledSources.length}</strong> fontes
+            <strong className="font-mono font-semibold tabular-nums text-ink">{activeEnabledSourcesCount}</strong> fontes
           </span>
         </div>
       </header>

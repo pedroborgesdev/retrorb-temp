@@ -16,6 +16,7 @@ export interface DescribeGameRequest {
   title: string;
   console?: string | null;
   sourceDescription?: string | null;
+  forceRefresh?: boolean;
 }
 
 export const aiApi = {
@@ -29,6 +30,7 @@ export const aiApi = {
         title: request.title,
         console: request.console ?? null,
         source_description: request.sourceDescription ?? null,
+        ...(request.forceRefresh ? { force_refresh: true } : {}),
       },
       aiDescriptionResponseSchema,
       {

@@ -64,12 +64,17 @@ func (s *DownloadService) OpenDownload(
 	if referer == "" {
 		referer = gameURL
 	}
+	var allowedHosts []string
+	if policy, ok := prov.(ports.DownloadHostPolicyProvider); ok {
+		allowedHosts = policy.AllowedDownloadHosts()
+	}
 	body, status, headers, err := s.opener.OpenPinned(ctx, selected.URL, ports.OpenPinnedOptions{
-		Referer:    referer,
-		Method:     selected.Method,
-		FormData:   selected.FormData,
-		RangeStart: rangeStart,
-		UserAgent:  netsec.BrowserUserAgent,
+		Referer:      referer,
+		Method:       selected.Method,
+		FormData:     selected.FormData,
+		RangeStart:   rangeStart,
+		UserAgent:    netsec.BrowserUserAgent,
+		AllowedHosts: allowedHosts,
 	})
 	if err != nil {
 		var appErr *domain.AppError

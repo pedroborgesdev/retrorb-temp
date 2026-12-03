@@ -1,0 +1,197 @@
+schema_version: 1
+
+provider:
+  id: wowroms
+  label: WowRoms
+  base_url: https://wowroms.com
+  domain: wowroms.com
+  timeout_seconds: 15
+  search_budget_seconds: 18
+  headers:
+    Accept: text/html,application/xhtml+xml
+    Referer: https://wowroms.com/
+    User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36
+  presentation:
+    palette: gold
+    texture: grid
+
+network:
+  allow_any_public_image_host: true
+  allow_any_public_download_host: true
+
+search:
+  request:
+    method: GET
+    path: /en/roms/list
+    query:
+      search: "{{query}}"
+      page: "{{page}}"
+    omit_page_on_first: true
+  results:
+    selector: li.element
+    # WowRoms uses /roms/ for cartridge media and /isos/ for disc media.
+    url_must_contain_any: [/en/roms/, /en/isos/]
+    console_url_templates: ["en/roms/{slug}/", "en/isos/{slug}/"]
+    max_items: 100
+    fields:
+      title:
+        selector: a.title-5
+        from: attribute
+        attribute: title
+        required: true
+        transforms: [trim, collapse_whitespace]
+        fallback:
+          selector: a.title-5
+          from: text
+          required: true
+          transforms: [trim, collapse_whitespace]
+      url:
+        selector: a.title-5
+        from: attribute
+        attribute: href
+        required: true
+        transforms: [absolute_url]
+      icon:
+        selector: img
+        from: attribute
+        attribute: data-src
+        transforms: [absolute_url]
+        fallback:
+          selector: img
+          from: attribute
+          attribute: src
+          transforms: [absolute_url]
+      console:
+        selector: a.colorRed
+        from: text
+        transforms: [trim, collapse_whitespace]
+      size:
+        from: regex
+        pattern: "(?i)File Size\\s*:\\s*(.+?)(?:<br|</div|</p|</li|\\n)"
+        group: 1
+        transforms: [strip_tags]
+      downloads:
+        from: regex
+        pattern: "(?i)Downloads?\\s*:\\s*([\\d,]+)"
+        group: 1
+        transforms: [strip_commas, parse_int]
+  pagination:
+    next:
+      selector: li.next a
+      from: attribute
+      attribute: href
+      transforms: [absolute_url]
+
+details:
+  request:
+    method: GET
+    url: "{{game_url}}"
+  vars:
+    ajax_url:
+      from: regex
+      pattern: "(?i)href=[\"']([^\"']*ajax/load-download[^\"']*)[\"']"
+      group: 1
+      transforms: [strip_tags, trim, absolute_url]
+    download_page_url:
+      selector: a[href]
+      text_contains: download rom
+      from: attribute
+      attribute: href
+      transforms: [absolute_url]
+      fallback:
+        from: page_url
+  fields:
+    name:
+      selector: h1#page-product-title
+      from: text
+      required: true
+      transforms: [trim, collapse_whitespace]
+    description:
+      selector: 'meta[name="description"]'
+      from: attribute
+      attribute: content
+      transforms: [trim, collapse_whitespace]
+    release_date:
+      from: labeled_value
+      row_selector: li
+      label_selector: span
+      label_exact: Year
+      value_selector: b
+      transforms:
+        - trim
+        - collapse_whitespace
+        - regex:
+            pattern: "^([1-9]\\d*)$"
+            group: 1
+    regions:
+      from: labeled_value
+      row_selector: li
+      label_selector: span
+      label_exact: Region
+      value_selector: b
+      exclude_contains: [unknown]
+      transforms: [trim, collapse_whitespace]
+    icon:
+      selector: img.imgborder
+      from: attribute
+      attribute: src
+      transforms: [absolute_url]
+      fallback:
+        selector: img.imgborder
+        from: attribute
+        attribute: data-src
+        transforms: [absolute_url]
+  download_pipeline:
+    initial_item:
+      filename:
+        from: labeled_value
+        row_selector: li
+        label_selector: span
+        label_exact: File Name
+        value_selector: b
+        transforms: [trim, collapse_whitespace]
+      size:
+        from: labeled_value
+        row_selector: li
+        label_selector: span
+        label_exact: File Size
+        value_selector: b
+        transforms: [trim, collapse_whitespace]
+    before_resolve_steps:
+      - if_present: download_page_url
+        if_missing: [ajax_url, form_data]
+        request:
+          method: GET
+          url: "{{download_page_url}}"
+          headers:
+            Referer: "{{game_url}}"
+        response_type: html
+        extract_vars:
+          ajax_url:
+            from: regex
+            pattern: "(?i)href=[\"']([^\"']*ajax/load-download[^\"']*)[\"']"
+            group: 1
+            transforms: [strip_tags, trim, absolute_url]
+        extract_form_selector: form#submitForm
+        set_probe_referer: "{{download_page_url}}"
+    per_item_steps:
+      - if_present: ajax_url
+        request:
+          method: POST
+          url: "{{ajax_url}}"
+          query:
+            k: "{{now_ms}}"
+            t: "{{md5_now_ms}}"
+          headers:
+            Accept: application/json
+            Origin: "{{base_url}}"
+            Referer: "{{download_page_url}}"
+            X-Requested-With: XMLHttpRequest
+        response_type: json
+        expect_json_true: s
+        extract_fields:
+          download_url:
+            from: json
+            json_path: link
+        extract_form_selector: form#submitForm
+        set_probe_referer: "{{download_page_url}}"

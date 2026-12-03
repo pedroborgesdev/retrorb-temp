@@ -543,6 +543,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Atari2600",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Atari2600",
+            "params": {
+              "p": "list",
+              "system": "Atari2600"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -587,6 +607,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Atari5200",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Atari5200",
+            "params": {
+              "p": "list",
+              "system": "Atari5200"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -653,6 +693,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Atari7800",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Atari7800",
+            "params": {
+              "p": "list",
+              "system": "Atari7800"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -765,6 +825,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Jaguar",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Jaguar",
+            "params": {
+              "p": "list",
+              "system": "Jaguar"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -808,6 +888,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Lynx",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Lynx",
+            "params": {
+              "p": "list",
+              "system": "Lynx"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -1769,6 +1869,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "GB",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/GB",
+            "params": {
+              "p": "list",
+              "system": "GB"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -1859,6 +1979,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "GBA",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/GBA",
+            "params": {
+              "p": "list",
+              "system": "GBA"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -1946,6 +2086,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "GBC",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/GBC",
+            "params": {
+              "p": "list",
+              "system": "GBC"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -3045,6 +3205,26 @@
               "paginated": false
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "3DS",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/3DS",
+            "params": {
+              "p": "list",
+              "system": "3DS"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -3129,6 +3309,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "N64",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/N64",
+            "params": {
+              "p": "list",
+              "system": "N64"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -3217,6 +3417,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "DS",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/DS",
+            "params": {
+              "p": "list",
+              "system": "DS"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -3303,6 +3523,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "NES",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/NES",
+            "params": {
+              "p": "list",
+              "system": "NES"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -3442,6 +3682,26 @@
               "paginated": false
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "GameCube",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/GameCube",
+            "params": {
+              "p": "list",
+              "system": "GameCube"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -3556,6 +3816,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "VB",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/VB",
+            "params": {
+              "p": "list",
+              "system": "VB"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -3626,6 +3906,26 @@
               "paginated": false
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Wii",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Wii",
+            "params": {
+              "p": "list",
+              "system": "Wii"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -3675,6 +3975,26 @@
             },
             "search": {
               "param": "q"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "WiiU",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/WiiU",
+            "params": {
+              "p": "list",
+              "system": "WiiU"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -3977,6 +4297,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "PS1",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/PS1",
+            "params": {
+              "p": "list",
+              "system": "PS1"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -4065,6 +4405,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "PS2",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/PS2",
+            "params": {
+              "p": "list",
+              "system": "PS2"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -4115,6 +4475,26 @@
             },
             "search": {
               "param": "q"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "PS3",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/PS3",
+            "params": {
+              "p": "list",
+              "system": "PS3"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -4256,6 +4636,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "PSP",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/PSP",
+            "params": {
+              "p": "list",
+              "system": "PSP"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -4493,6 +4893,26 @@
               "param": "q"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "SegaCD",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/SegaCD",
+            "params": {
+              "p": "list",
+              "system": "SegaCD"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -4561,6 +4981,26 @@
             "search": {
               "param": "q",
               "url": "https://www.romsgames.net/search/",
+              "paginated": false
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Dreamcast",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Dreamcast",
+            "params": {
+              "p": "list",
+              "system": "Dreamcast"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
               "paginated": false
             }
           }
@@ -4651,6 +5091,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "GG",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/GG",
+            "params": {
+              "p": "list",
+              "system": "GG"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -4738,6 +5198,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Genesis",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Genesis",
+            "params": {
+              "p": "list",
+              "system": "Genesis"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -4832,6 +5312,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "SMS",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/SMS",
+            "params": {
+              "p": "list",
+              "system": "SMS"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -5037,6 +5537,26 @@
             "search": {
               "param": "q",
               "url": "https://www.romsgames.net/search/",
+              "paginated": false
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Saturn",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Saturn",
+            "params": {
+              "p": "list",
+              "system": "Saturn"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
               "paginated": false
             }
           }
@@ -5478,6 +5998,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "SNES",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/SNES",
+            "params": {
+              "p": "list",
+              "system": "SNES"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -5691,6 +6231,26 @@
               "param": "search"
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "TG16",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/TG16",
+            "params": {
+              "p": "list",
+              "system": "TG16"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -5736,6 +6296,26 @@
             },
             "search": {
               "param": "search"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "TGCD",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/TGCD",
+            "params": {
+              "p": "list",
+              "system": "TGCD"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }
@@ -6113,6 +6693,26 @@
               "paginated": false
             }
           }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Xbox",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Xbox",
+            "params": {
+              "p": "list",
+              "system": "Xbox"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
+            }
+          }
         }
       ]
     },
@@ -6161,6 +6761,26 @@
             },
             "search": {
               "param": "q"
+            }
+          }
+        },
+        {
+          "name": "vimm",
+          "console_name": "Xbox360",
+          "consult": {
+            "method": "GET",
+            "url": "https://vimm.net/vault/Xbox360",
+            "params": {
+              "p": "list",
+              "system": "Xbox360"
+            },
+            "pagination": {
+              "mode": "query",
+              "page_param": "page"
+            },
+            "search": {
+              "param": "q",
+              "paginated": false
             }
           }
         }

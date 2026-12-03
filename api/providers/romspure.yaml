@@ -1,0 +1,301 @@
+schema_version: 1
+
+provider:
+  id: romspure
+  label: RomsPure
+  base_url: https://romspure.cc
+  domain: romspure.cc
+  timeout_seconds: 15
+  search_budget_seconds: 18
+  headers:
+    Accept: text/html,application/xhtml+xml
+    Referer: https://romspure.cc/
+    User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36
+  presentation:
+    palette: orange
+    texture: grid
+
+network:
+  allow_any_public_image_host: true
+  allow_any_public_download_host: true
+
+search:
+  request:
+    method: GET
+    path: /browse-roms/
+    page_path: /browse-roms/page/{{page}}/
+    query:
+      q: "{{query}}"
+      sort: popular
+  results:
+    selector: article.rom-item
+    url_must_contain: /roms/
+    max_items: 100
+    fields:
+      title:
+        selector: h3
+        from: text
+        required: true
+        transforms: [trim, collapse_whitespace]
+      url:
+        selector: 'a[href*="/roms/"]'
+        from: attribute
+        attribute: href
+        required: true
+        transforms: [absolute_url]
+      icon:
+        selector: img
+        from: attribute
+        attribute: src
+        transforms: [absolute_url]
+      console:
+        selector: '[class*="text-brand-muted truncate"]'
+        from: text
+        transforms: [trim, collapse_whitespace]
+        fallback:
+          selector: '[class*="bg-brand-goldlight"]'
+          from: text
+          transforms: [trim, collapse_whitespace]
+      size:
+        selector: '[class*="min-w-[24px]"]'
+        from: text
+        transforms: [trim, collapse_whitespace]
+  pagination:
+    next:
+      selector: a.next, a[aria-label="next"]
+      from: attribute
+      attribute: href
+      transforms: [absolute_url]
+  enrich:
+    max_workers: 4
+    only_if_missing: [downloads]
+    fields:
+      downloads:
+        from: json_ld
+        json_path: "..interactionStatistic[interactionType=DownloadAction].userInteractionCount"
+        transforms: [strip_commas, parse_int]
+        fallback:
+          from: regex
+          pattern: "(?i)([\\d,]+)\\s+downloads?\\b"
+          group: 1
+          transforms: [strip_commas, parse_int]
+
+details:
+  request:
+    method: GET
+    url: "{{game_url}}"
+  vars:
+    download_page_url:
+      selector: 'a[href*="/download/"]'
+      text_contains: download
+      from: attribute
+      attribute: href
+      transforms:
+        - absolute_url
+        - regex:
+            pattern: "^(.*?)/?$"
+            group: 1
+  fields:
+    name:
+      selector: h1
+      from: text
+      required: true
+      transforms: [trim, collapse_whitespace]
+      fallback:
+        from: json_ld
+        json_path: name
+        required: true
+        transforms: [trim, collapse_whitespace]
+    description:
+      section_heading: [description]
+      selector: div.entry-content
+      from: paragraph_text
+      transforms: [trim]
+    release_date:
+      from: labeled_value
+      row_selector: div.rs-info__tile
+      label_selector: span.rs-info__k
+      label_exact: Released
+      value_selector: span.rs-info__v
+      transforms: [trim, collapse_whitespace]
+    publisher:
+      from: labeled_value
+      row_selector: div.rs-info__tile
+      label_selector: span.rs-info__k
+      label_exact: Publisher
+      value_selector: span.rs-info__v
+      transforms: [trim, collapse_whitespace]
+      fallback:
+        from: json_ld
+        json_path: publisher.name
+        fallback:
+          from: json_ld
+          json_path: publisher.0.name
+    regions:
+      from: labeled_value
+      row_selector: div.rs-info__tile
+      label_selector: span.rs-info__k
+      label_exact: Region
+      value_selector: a
+      all: true
+      transforms: [trim, collapse_whitespace]
+      fallback:
+        from: labeled_value
+        row_selector: div.rs-info__tile
+        label_selector: span.rs-info__k
+        label_exact: Region
+        value_selector: span.rs-info__v
+        transforms: [trim, collapse_whitespace]
+    icon:
+      selector: img.rs-cover
+      from: attribute
+      attribute: src
+      transforms: [absolute_url]
+      fallback:
+        from: json_ld
+        json_path: image
+        transforms: [absolute_url]
+    screenshots:
+      section_heading: [screenshot, screenshots, gallery]
+      selector: a[href], img[data-src], img[src]
+      from: attribute
+      attribute: href
+      all: true
+      transforms:
+        - regex:
+            pattern: "(?i)(.+\\.(?:jpe?g|png|webp|gif)(?:\\?.*)?)$"
+            group: 1
+        - absolute_url
+      fallback:
+        section_heading: [screenshot, screenshots, gallery]
+        selector: img[data-src]
+        from: attribute
+        attribute: data-src
+        all: true
+        transforms: [absolute_url]
+        fallback:
+          section_heading: [screenshot, screenshots, gallery]
+          selector: img[src]
+          from: attribute
+          attribute: src
+          all: true
+          transforms: [absolute_url]
+    stars_rate:
+      from: json_ld
+      json_path: aggregateRating.ratingValue
+      transforms: [parse_float]
+      fallback:
+        from: regex
+        pattern: "(?i)Rating\\s*:\\s*([\\d.]+)\\s*/\\s*5"
+        group: 1
+        transforms: [parse_float]
+    reviews_count:
+      from: json_ld
+      json_path: aggregateRating.ratingCount
+      transforms: [strip_commas, parse_int]
+      fallback:
+        selector: span.rs-meta__rating
+        from: text
+        transforms:
+          - regex:
+              pattern: "\\((\\d[\\d,]*)\\)"
+              group: 1
+          - strip_commas
+          - parse_int
+  download_pipeline:
+    max_workers: 4
+    page_steps:
+      - if_present: download_page_url
+        request:
+          method: GET
+          url: "{{download_page_url}}"
+          headers:
+            Referer: "{{game_url}}"
+        response_type: html
+        update_document: true
+        extract_vars:
+          post_id:
+            from: page_url
+            transforms:
+              - regex:
+                  pattern: "(\\d+)/?$"
+                  group: 1
+            fallback:
+              from: regex
+              pattern: "name=[\"']post_id[\"'][^>]*value=[\"'](\\d+)[\"']"
+              group: 1
+    items:
+      selector: a[href]
+      url_must_contain: "{{download_page_url}}/"
+      max_items: 50
+      vars:
+        option_url:
+          from: attribute
+          attribute: href
+          required: true
+          transforms:
+            - absolute_url
+            - regex:
+                pattern: "^(.*?)/?$"
+                group: 1
+        index:
+          from: attribute
+          attribute: href
+          required: true
+          transforms:
+            - absolute_url
+            - regex:
+                pattern: "/(\\d+)/?$"
+                group: 1
+      fields:
+        filename:
+          selector: '[class*="break-words"]'
+          from: text
+          transforms: [trim, collapse_whitespace]
+        type:
+          selector: '[class*="truncate"]'
+          from: text
+          transforms: [trim, collapse_whitespace]
+        size:
+          selector: '[class*="font-semibold"]'
+          from: text
+          transforms: [trim, collapse_whitespace]
+    before_resolve_steps:
+      - if_present: post_id
+        request:
+          method: POST
+          path: /wp-admin/admin-ajax.php
+          form:
+            action: romspure_get_nonce
+          headers:
+            Accept: application/json
+            Origin: "{{base_url}}"
+            Referer: "{{first_option_url}}"
+            X-Requested-With: XMLHttpRequest
+        response_type: json
+        expect_json_true: success
+        extract_vars:
+          nonce:
+            from: json
+            json_path: data.nonce
+    per_item_steps:
+      - if_present: nonce
+        request:
+          method: POST
+          path: /wp-admin/admin-ajax.php
+          form:
+            action: app_get_download_link
+            post_id: "{{post_id}}"
+            index: "{{index}}"
+            nonce: "{{nonce}}"
+          headers:
+            Accept: application/json
+            Origin: "{{base_url}}"
+            Referer: "{{option_url}}"
+            X-Requested-With: XMLHttpRequest
+        response_type: json
+        expect_json_true: success
+        extract_fields:
+          download_url:
+            from: json
+            json_path: data.url

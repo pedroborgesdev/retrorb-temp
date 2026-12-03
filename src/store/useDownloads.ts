@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { DownloadTask } from '../types/contracts';
 import { downloadTaskSchema } from '../types/contracts';
 import { downloadsApi } from '../api/downloads';
+import { libraryApi, type RegisterInstalledPayload } from '../api/library';
 
 export interface DownloadsAdapter {
   start: typeof downloadsApi.start;
@@ -11,11 +12,24 @@ export interface DownloadsAdapter {
   onChanged: typeof downloadsApi.onChanged;
 }
 
+const pendingInstallMetadata = new Map<string, RegisterInstalledPayload>();
+
+export function setPendingInstallMetadata(taskId: string, payload: RegisterInstalledPayload): void {
+  pendingInstallMetadata.set(taskId, payload);
+}
+
+export function takePendingInstallMetadata(taskId: string): RegisterInstalledPayload | undefined {
+  const entry = pendingInstallMetadata.get(taskId);
+  if (entry) pendingInstallMetadata.delete(taskId);
+  return entry;
+}
+
 interface DownloadState {
   tasks: DownloadTask[];
   initialized: boolean;
   initialize: () => Promise<() => void>;
   record: (task: DownloadTask) => void;
+  syncServerTasks: (serverTasks: DownloadTask[]) => void;
   cancel: (id: string) => Promise<void>;
   retry: (id: string) => Promise<void>;
 }
@@ -28,10 +42,17 @@ function applyTask(tasks: DownloadTask[], task: DownloadTask) {
 }
 
 export function createDownloadsStore(adapter: DownloadsAdapter) {
-  return create<DownloadState>((set) => ({
+  return create<DownloadState>((set, get) => ({
     tasks: [],
     initialized: false,
     record: (task) => set((state) => ({ tasks: applyTask(state.tasks, task) })),
+    syncServerTasks: (serverTasks) => set((state) => {
+      const desktopOnly = state.tasks.filter((t) => t.platform === 'desktop');
+      const activeServer = serverTasks.filter((t) => t.status !== 'cancelled');
+      const merged = [...desktopOnly, ...activeServer]
+        .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+      return { tasks: merged };
+    }),
     initialize: async () => {
       const listed = await adapter.list();
       const tasks = listed
@@ -48,6 +69,13 @@ export function createDownloadsStore(adapter: DownloadsAdapter) {
       return unsubscribe;
     },
     cancel: async (id) => {
+      const target = get().tasks.find((t) => t.id === id);
+      if (target?.platform === 'web' && id.startsWith('srv-')) {
+        await libraryApi.cancelDownload(id);
+        set((state) => ({ tasks: state.tasks.filter((current) => current.id !== id) }));
+        return;
+      }
+      pendingInstallMetadata.delete(id);
       await adapter.cancel(id);
       set((state) => ({ tasks: state.tasks.filter((current) => current.id !== id) }));
     },

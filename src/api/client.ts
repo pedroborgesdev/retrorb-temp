@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { useLibrary } from '../store/useLibrary';
 
 export class ApiError extends Error {
   constructor(message: string, public readonly status = 0) { super(message); this.name = 'ApiError'; }
@@ -6,6 +7,13 @@ export class ApiError extends Error {
 
 const protocol = typeof location === 'undefined' ? 'http:' : location.protocol;
 const base = (import.meta.env.VITE_API_BASE_URL || (protocol === 'file:' ? `http://127.0.0.1:${import.meta.env.VITE_LOCAL_API_PORT || '5000'}/api` : '/api')).replace(/\/$/, '');
+
+function localAPIHeaders(headers: HeadersInit = {}): Headers {
+  const result = new Headers(headers);
+  const captchaKey = useLibrary.getState().preferences.captchaApiKey.trim();
+  if (captchaKey) result.set('X-Captcha-API-Key', captchaKey);
+  return result;
+}
 
 export function apiUrl(path: string, params: Record<string, string>): string {
   return `${base}${path}?${new URLSearchParams(params)}`;
@@ -15,7 +23,7 @@ export function apiUrl(path: string, params: Record<string, string>): string {
 export async function request<T>(path: string, params: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(apiUrl(path, params), { signal, headers: { Accept: 'application/json' } });
+    response = await fetch(apiUrl(path, params), { signal, headers: localAPIHeaders({ Accept: 'application/json' }) });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
     throw new ApiError('Não foi possível conectar à API. Verifique se o servidor está em execução.');
@@ -42,7 +50,7 @@ export async function requestStream<T, E extends string = string>(
   try {
     response = await fetch(apiUrl(path, params), {
       signal,
-      headers: { Accept: 'text/event-stream, application/json' },
+      headers: localAPIHeaders({ Accept: 'text/event-stream, application/json' }),
     });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
@@ -135,15 +143,40 @@ export async function requestStream<T, E extends string = string>(
   return latest;
 }
 
-export async function postJson<T>(
+async function executeJsonRequest<T>(
+  path: string,
+  init: RequestInit,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${base}${path}`, { ...init, headers: localAPIHeaders(init.headers) });
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error;
+    throw new ApiError('Não foi possível conectar à API. Verifique se o servidor está em execução.');
+  }
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message =
+      body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
+        ? body.error
+        : `A consulta falhou (HTTP ${response.status}).`;
+    throw new ApiError(message, response.status);
+  }
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new ApiError('A API retornou dados em um formato inesperado.', response.status);
+  return parsed.data;
+}
+
+export function postJson<T>(
   path: string,
   payload: unknown,
   schema: z.ZodType<T>,
   options: { signal?: AbortSignal; headers?: Record<string, string> } = {},
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${base}${path}`, {
+  return executeJsonRequest(
+    path,
+    {
       method: 'POST',
       signal: options.signal,
       headers: {
@@ -152,19 +185,123 @@ export async function postJson<T>(
         ...options.headers,
       },
       body: JSON.stringify(payload),
+    },
+    schema,
+  );
+}
+
+export function postFormData<T>(
+  path: string,
+  formData: FormData,
+  schema: z.ZodType<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  return executeJsonRequest(
+    path,
+    {
+      method: 'POST',
+      signal,
+      headers: { Accept: 'application/json' },
+      body: formData,
+    },
+    schema,
+  );
+}
+
+export function deleteJson<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  return executeJsonRequest(
+    path,
+    {
+      method: 'DELETE',
+      signal,
+      headers: { Accept: 'application/json' },
+    },
+    schema,
+  );
+}
+
+/** Streams newline-delimited JSON objects from a POST endpoint line by line. */
+export async function postNdjsonStream<T>(
+  path: string,
+  payload: unknown,
+  onItem: (item: T) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${base}${path}`, {
+      method: 'POST',
+      signal,
+      headers: localAPIHeaders({
+        Accept: 'application/x-ndjson',
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify(payload),
     });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error;
     throw new ApiError('Não foi possível conectar à API. Verifique se o servidor está em execução.');
   }
-  const body: unknown = await response.json().catch(() => null);
+
   if (!response.ok) {
-    const message = body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
-      ? body.error
-      : `A consulta falhou (HTTP ${response.status}).`;
+    const body: unknown = await response.json().catch(() => null);
+    const message =
+      body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
+        ? body.error
+        : `A consulta falhou (HTTP ${response.status}).`;
     throw new ApiError(message, response.status);
   }
-  const parsed = schema.safeParse(body);
-  if (!parsed.success) throw new ApiError('A API retornou dados em um formato inesperado.', response.status);
-  return parsed.data;
+
+  if (!response.body) {
+    const rawText = await response.text();
+    for (const line of rawText.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        onItem(JSON.parse(trimmed) as T);
+      } catch {
+        // Ignore malformed lines
+      }
+    }
+    return;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+
+  const flushLine = (rawLine: string) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
+    try {
+      onItem(JSON.parse(trimmed) as T);
+    } catch {
+      // Ignore malformed lines
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let newlineIdx = buffer.indexOf('\n');
+      while (newlineIdx !== -1) {
+        const line = buffer.slice(0, newlineIdx);
+        buffer = buffer.slice(newlineIdx + 1);
+        flushLine(line);
+        newlineIdx = buffer.indexOf('\n');
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      flushLine(buffer);
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }

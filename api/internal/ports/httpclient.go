@@ -23,9 +23,10 @@ type DownloadOpener interface {
 
 // OpenPinnedOptions configures a pinned HTTPS download request.
 type OpenPinnedOptions struct {
-	Referer    string
-	Method     string
-	FormData   map[string]string
-	RangeStart *int64
-	UserAgent  string
+	Referer      string
+	Method       string
+	FormData     map[string]string
+	RangeStart   *int64
+	UserAgent    string
+	AllowedHosts []string
 }

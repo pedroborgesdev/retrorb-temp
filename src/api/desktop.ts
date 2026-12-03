@@ -1,5 +1,8 @@
 import { safeUrl } from '../lib/format';
+import { useLibrary } from '../store/useLibrary';
 import type { DownloadRequest, DownloadTask } from '../types/contracts';
+
+type DesktopDownloadRequest = DownloadRequest & { captchaApiKey?: string };
 
 export type WindowAction = 'minimize' | 'maximize' | 'close';
 declare global {
@@ -7,7 +10,7 @@ declare global {
     desktop?: {
       windowAction: (action: WindowAction) => void;
       openExternal: (url: string) => Promise<void>;
-      downloadStart: (request: DownloadRequest) => Promise<DownloadTask>;
+      downloadStart: (request: DesktopDownloadRequest) => Promise<DownloadTask>;
       downloadCancel: (id: string) => Promise<DownloadTask>;
       downloadRetry?: (id: string) => Promise<DownloadTask>;
       downloadList: () => Promise<DownloadTask[]>;
@@ -21,7 +24,8 @@ export const desktopApi = {
   windowAction: (action: WindowAction) => window.desktop?.windowAction(action),
   startDownload(request: DownloadRequest) {
     if (!window.desktop) throw new Error('Downloads locais só estão disponíveis no aplicativo.');
-    return window.desktop.downloadStart(request);
+    const captchaApiKey = useLibrary.getState().preferences.captchaApiKey.trim();
+    return window.desktop.downloadStart(captchaApiKey ? { ...request, captchaApiKey } : request);
   },
   cancelDownload(id: string) {
     if (!window.desktop) throw new Error('Downloads locais só estão disponíveis no aplicativo.');

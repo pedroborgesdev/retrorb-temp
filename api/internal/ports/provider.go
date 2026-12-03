@@ -28,10 +28,40 @@ type ProgressiveDetailsProvider interface {
 	DetailsStream(ctx context.Context, gameURL string, emit func(domain.GameDetails)) (domain.GameDetails, error)
 }
 
+// ConsoleSearchRuleProvider can be implemented by providers that customize console-filtered
+// catalog host validation, URL-to-console matching, or pre-enrichment filtering.
+type ConsoleSearchRuleProvider interface {
+	CatalogHost() string
+	MatchesConsoleURL(gameURL string, mapping domain.ConsoleProvider) bool
+	PreFilterBeforeEnrich() bool
+}
+
+// ResultURLValidator can be implemented by providers with extra structural checks on search result URLs.
+type ResultURLValidator interface {
+	ValidateResultURL(rawURL string) bool
+}
+
+// CustomConsoleSearcher can be implemented by providers that execute console-filtered searches
+// directly instead of using the generic GET + HTML catalog runner.
+type CustomConsoleSearcher interface {
+	SearchConsole(ctx context.Context, consoleEntry domain.ConsoleEntry, mapping domain.ConsoleProvider, query string, page int) (domain.SearchPage, error)
+}
+
+// RomCodeSpecProvider can be implemented by providers to register compact URL prefix/suffix stripping in RO1/RO2 codes.
+type RomCodeSpecProvider interface {
+	RomCodeSpec() (host, pathPrefix, pathSuffix string)
+}
+
 // CustomDownloadResolver can be implemented by providers (e.g. WowRoms) whose download
 // resolution requires form submission or multi-step AJAX not represented in Details alone.
 type CustomDownloadResolver interface {
 	ResolveDownload(ctx context.Context, gameURL string, fileIndex int, expectedFilename *string) (domain.ProviderDownload, error)
+}
+
+// DownloadHostPolicyProvider can be implemented by providers that restrict
+// download URLs and redirects to an explicit host allowlist.
+type DownloadHostPolicyProvider interface {
+	AllowedDownloadHosts() []string
 }
 
 // ProviderRegistry stores registered providers in a deterministic iteration order.

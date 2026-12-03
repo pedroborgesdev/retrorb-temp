@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Compass, Gamepad2, Layers3, LoaderCircle, Search, SlidersHorizontal, X } from 'lucide-react';
-import { sources, sourceLabels, type Source } from '../types/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { Compass, Gamepad2, Layers3, LoaderCircle, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { catalogApi } from '../api/catalog';
+import type { CatalogItem, SearchResult, Source } from '../types/contracts';
 import { useCatalog, useConsoles, type SourceQuery } from '../hooks/useCatalog';
+import { useProviders } from '../hooks/useProviders';
 import { useLibrary } from '../store/useLibrary';
 import { filterAndSort, type Sort } from '../lib/format';
+import {
+  createGroupStabilizerState,
+  stabilizeGroupedGames,
+  type GroupStabilizerState,
+} from '../lib/groupedStabilizer';
 import { parseSourceFilter, serializeSourceFilter } from '../lib/listbox';
 import { EXPLORE_MAX_ITEMS, EXPLORE_PAGE_SIZE, paginateExploreItems } from '../lib/pagination';
 import { smoothScrollToElement, smoothScrollToTop } from '../lib/scroll';
@@ -13,13 +21,6 @@ import { button, EmptyState, ErrorState, LoadingState } from '../components/ui';
 import { Listbox } from '../components/Listbox';
 import { PageHeading } from '../components/PageHeading';
 import { Pagination } from '../components/Pagination';
-
-const sourceDots: Record<Source, string> = {
-  romsfun: 'bg-brand-coral',
-  romspure: 'bg-brand-orange',
-  romsgames: 'bg-brand-teal',
-  wowroms: 'bg-brand-gold',
-};
 
 const popularConsoles = ['PlayStation 2', 'Nintendo DS', 'Game Boy Advance', 'Super Nintendo Entertainment System', 'PlayStation', 'Nintendo 64'];
 
@@ -110,8 +111,11 @@ function RefineSearchCard() {
 }
 
 function SourceSection({ result, sort }: { result: SourceQuery; sort: Sort }) {
+  const { getLabel, getThemeTokens } = useProviders();
   const sectionRef = useRef<HTMLElement>(null);
   const [direction, setDirection] = useState<'initial' | 'next' | 'prev'>('initial');
+  const label = getLabel(result.source);
+  const tone = getThemeTokens(result.source);
 
   const ordered = result.isReady ? filterAndSort(result.items, '', sort) : [];
   const {
@@ -139,11 +143,11 @@ function SourceSection({ result, sort }: { result: SourceQuery; sort: Sort }) {
     }
   }
 
-  return <section ref={sectionRef} id={`source-${result.source}`} aria-label={`Resultados ${sourceLabels[result.source]}`} className="scroll-mt-3 space-y-3 sm:space-y-3.5">
+  return <section ref={sectionRef} id={`source-${result.source}`} aria-label={`Resultados ${label}`} className="scroll-mt-3 space-y-3 sm:space-y-3.5">
     <div className="relative flex items-center justify-between gap-3 border-b border-line pb-2.5">
       <h2 className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink sm:gap-2.5">
-        <span aria-hidden="true" className={`size-2 rounded-full ${sourceDots[result.source]}`} />
-        <span>{sourceLabels[result.source]}</span>
+        <span aria-hidden="true" className={`size-2 rounded-full ${tone.dot}`} />
+        <span>{label}</span>
         <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[10px] font-medium tabular-nums text-muted">
           {!result.isReady ? (result.items.length > 0 ? `Carregando (${Math.min(result.items.length, EXPLORE_MAX_ITEMS)}/${EXPLORE_MAX_ITEMS})…` : 'Consultando…') : `${visibleGameCount} carregados`}
         </span>
@@ -181,7 +185,7 @@ function SourceSection({ result, sort }: { result: SourceQuery; sort: Sort }) {
     {result.isReady && !result.isFetching && !result.error && !ordered.length && <div className="rounded-2xl border border-dashed border-line bg-surface/50 px-4 py-8 text-center text-xs text-muted">Nenhum jogo encontrado nesta fonte.</div>}
     {result.isReady && (
       <Pagination
-        label={`Paginação ${sourceLabels[result.source]}`}
+        label={`Paginação ${label}`}
         page={page}
         totalLoadedPages={totalPages}
         hasMore={false}
@@ -195,17 +199,237 @@ function SourceSection({ result, sort }: { result: SourceQuery; sort: Sort }) {
   </section>;
 }
 
+function GroupedResultsSection({
+  results,
+  query,
+  consoleName,
+  sort,
+}: {
+  results: SourceQuery[];
+  query: string;
+  consoleName: string;
+  sort: Sort;
+}) {
+  const { getLabel, getThemeTokens } = useProviders();
+  const sectionRef = useRef<HTMLElement>(null);
+  const [pageState, setPageState] = useState<{ scopeKey: string; page: number }>({
+    scopeKey: `${query}|${consoleName}|${sort}`,
+    page: 1,
+  });
+  const [direction, setDirection] = useState<'initial' | 'next' | 'prev'>('initial');
+  const scopeKey = `${query}|${consoleName}|${sort}`;
+  const groupScopeKey = `${query}|${consoleName}`;
+  const uiPage = pageState.scopeKey === scopeKey ? pageState.page : 1;
+  const setUiPage = (nextPage: number) => setPageState({ scopeKey, page: nextPage });
+  const stabilizerRef = useRef<GroupStabilizerState>(createGroupStabilizerState(groupScopeKey));
+
+  useEffect(() => {
+    setDirection('initial');
+  }, [query, consoleName]);
+
+  const { payloadItems, fingerprint, readySources, failedResults } = useMemo(() => {
+    const items: Array<{ provider: Source; provider_label: string; result: SearchResult }> = [];
+    const sigParts: string[] = [];
+    let readyCount = 0;
+    const failed: SourceQuery[] = [];
+    for (const res of results) {
+      const label = getLabel(res.source);
+      if (res.isReady) readyCount += 1;
+      if (res.error) failed.push(res);
+      const firstUrl = res.items[0]?.url ?? res.items[0]?.title ?? '';
+      const lastUrl = res.items[res.items.length - 1]?.url ?? res.items[res.items.length - 1]?.title ?? '';
+      sigParts.push(`${res.source}:${res.items.length}:${firstUrl}:${lastUrl}`);
+      for (const item of res.items) {
+        items.push({
+          provider: res.source,
+          provider_label: label,
+          result: {
+            title: item.title,
+            url: item.url,
+            icon: item.icon,
+            console: item.console,
+            size: item.size,
+            downloads: item.downloads,
+          },
+        });
+      }
+    }
+    return {
+      payloadItems: items,
+      fingerprint: sigParts.join('|'),
+      readySources: readyCount,
+      failedResults: failed,
+    };
+  }, [results, getLabel]);
+
+  const groupQuery = useQuery({
+    queryKey: ['search-group', query, consoleName, fingerprint],
+    queryFn: ({ signal }) =>
+      catalogApi.groupResults(
+        {
+          console: consoleName || undefined,
+          items: payloadItems,
+        },
+        signal,
+      ),
+    enabled: payloadItems.length > 0,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === query && previousQuery?.queryKey[2] === consoleName
+        ? previousData
+        : undefined,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const mappedItems = useMemo<CatalogItem[]>(() => {
+    if (!groupQuery.data?.groups.length) return [];
+    return stabilizeGroupedGames(stabilizerRef.current, groupScopeKey, groupQuery.data.groups);
+  }, [groupQuery.data, groupScopeKey]);
+
+  const ordered = useMemo(() => filterAndSort(mappedItems, '', sort), [mappedItems, sort]);
+  const maxGrouped = Math.max(EXPLORE_MAX_ITEMS, ordered.length);
+  const { page, totalPages, visibleGameCount, pageItems, startIndex, endIndex } = paginateExploreItems(
+    ordered,
+    uiPage,
+    EXPLORE_PAGE_SIZE,
+    maxGrouped,
+  );
+
+  const anySourceLoading = readySources < results.length;
+  const isComputingGroups = payloadItems.length > 0 && (groupQuery.isPending || groupQuery.isFetching);
+
+  function handlePageChange(nextPage: number) {
+    setDirection(nextPage < page ? 'prev' : 'next');
+    setUiPage(nextPage);
+    if (sectionRef.current && sectionRef.current.getBoundingClientRect().top < 72) {
+      smoothScrollToElement(sectionRef.current, { offset: 12 });
+    }
+  }
+
+  return (
+    <section ref={sectionRef} aria-label="Jogos agrupados por similaridade" className="scroll-mt-3 space-y-3 sm:space-y-3.5">
+      <div className="relative flex flex-wrap items-center justify-between gap-3 border-b border-line pb-2.5">
+        <h2 className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink sm:gap-2.5">
+          <Sparkles size={13} className="text-accent" aria-hidden="true" />
+          <span>Agrupados por similaridade</span>
+          <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-[10px] font-medium tabular-nums text-muted">
+            {anySourceLoading || isComputingGroups
+              ? `Agrupando (${readySources}/${results.length} fontes)…`
+              : `${visibleGameCount} ${visibleGameCount === 1 ? 'jogo único' : 'jogos únicos'}`}
+          </span>
+          {ordered.length > 0 && (
+            <span className="rounded-full border border-line bg-inset px-2 py-0.5 text-[10px] font-medium tabular-nums text-muted">
+              Pág. {page}/{totalPages}
+            </span>
+          )}
+        </h2>
+        <div className="flex items-center gap-2">
+          {groupQuery.data?.metadata_note && (
+            <span
+              title={groupQuery.data.metadata_note}
+              className="hidden rounded-full border border-line bg-inset px-2.5 py-0.5 text-[10px] text-muted sm:inline-flex"
+            >
+              {groupQuery.data.metadata_policy === 'launchbox_with_fallback'
+                ? 'Metadados via LaunchBox'
+                : 'Metadados iniciais do 1º provedor'}
+            </span>
+          )}
+          {(anySourceLoading || isComputingGroups) && (
+            <LoaderCircle className="shrink-0 animate-spin text-accent" size={14} aria-label="Agrupando resultados" />
+          )}
+        </div>
+        {(anySourceLoading || isComputingGroups) && (
+          <span
+            aria-hidden="true"
+            className="retro-spectrum pointer-events-none absolute inset-x-0 -bottom-px h-[2px]"
+            style={{
+              backgroundImage:
+                'linear-gradient(90deg, var(--retro-orange) 0%, var(--retro-coral) 45%, var(--retro-gold) 75%, var(--retro-orange) 100%)',
+            }}
+          />
+        )}
+      </div>
+
+      {groupQuery.error && (
+        <ErrorState
+          message={groupQuery.error.message}
+          loading={groupQuery.isFetching}
+          retry={() => void groupQuery.refetch()}
+        />
+      )}
+
+      {failedResults.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 text-[11px] text-muted">
+          {failedResults.map((failed) => (
+            <button
+              key={failed.source}
+              type="button"
+              onClick={() => {
+                if (failed.isFetchNextPageError) void failed.fetchNextPage();
+                else void failed.refetch();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 hover:bg-hover"
+            >
+              <span aria-hidden="true" className={`size-1.5 rounded-full ${getThemeTokens(failed.source).dot}`} />
+              <span>Falha em {getLabel(failed.source)} · tentar novamente</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {pageItems.length > 0 ? (
+        <div
+          key={`grouped:${query}:${consoleName}:p${page}`}
+          className={direction === 'prev' ? 'retro-paginate-prev' : direction === 'next' ? 'retro-paginate-next' : undefined}
+        >
+          <GameCollection
+            items={pageItems}
+            layout="paginated"
+            animateLayout
+            resetKey={`${query}|${consoleName}|p${page}`}
+          />
+        </div>
+      ) : anySourceLoading || isComputingGroups ? (
+        <LoadingState label="Consultando fontes e agrupando jogos…" ariaLabel="Agrupando jogos" />
+      ) : (
+        <div className="rounded-2xl border border-dashed border-line bg-surface/50 px-4 py-8 text-center text-xs text-muted">
+          Nenhum jogo encontrado nas fontes selecionadas.
+        </div>
+      )}
+
+      {ordered.length > 0 && (
+        <Pagination
+          label="Paginação agrupada"
+          page={page}
+          totalLoadedPages={totalPages}
+          hasMore={false}
+          isLoadingMore={false}
+          totalItems={visibleGameCount}
+          startIndex={startIndex}
+          endIndex={endIndex}
+          onPageChange={handlePageChange}
+        />
+      )}
+    </section>
+  );
+}
+
 export function ExplorePage() {
   const [params, setParams] = useSearchParams();
   const query = (params.get('q') || '').trim();
   const catalog = useConsoles();
   const consoleName = params.get('console') || '';
   const consoleEntry = catalog.data?.consoles.find((entry) => entry.name === consoleName);
-  const enabled = useLibrary((s) => s.preferences.enabledSources);
+  const { providers, sourceIds, operationalSourceIds, getLabel, getThemeTokens } = useProviders();
+  const enabledPrefs = useLibrary((s) => s.preferences.enabledSources);
+  const enabled = operationalSourceIds.filter((source) => enabledPrefs.includes(source));
   const sourceParam = params.get('source');
-  const selectedSources = parseSourceFilter(sourceParam, enabled);
+  const selectedSources = parseSourceFilter(sourceParam, enabled, sourceIds);
   const results = useCatalog(query, selectedSources, consoleName, consoleEntry?.providers.map((provider) => provider.name));
   const recents = useLibrary((s) => s.recents);
+  const exploreGrouping = useLibrary((s) => s.preferences.exploreGrouping);
+  const setPreferences = useLibrary((s) => s.setPreferences);
   const [sort, setSort] = useState<Sort>('downloads');
   function changeSort(nextSort: Sort) {
     results.forEach((result) => result.setPage(1));
@@ -223,7 +447,7 @@ export function ExplorePage() {
   }
   function chooseSources(nextSources: Source[]) {
     const next = new URLSearchParams(params);
-    const serialized = serializeSourceFilter(nextSources, enabled);
+    const serialized = serializeSourceFilter(nextSources, enabled, sourceIds);
     if (serialized === null) next.delete('source');
     else next.set('source', serialized);
     setParams(next);
@@ -298,10 +522,10 @@ export function ExplorePage() {
                   ? selected[0].label
                   : `${selected.length} fontes`
           }
-          options={sources.map((source) => ({
-            value: source,
-            label: `${sourceLabels[source]}${!enabled.includes(source) ? ' (off)' : ''}`,
-            disabled: !enabled.includes(source),
+          options={providers.map((provider) => ({
+            value: provider.id,
+            label: `${provider.label}${!enabled.includes(provider.id) ? ' (off)' : ''}`,
+            disabled: !enabled.includes(provider.id),
           }))}
         />
         {hasFilters && (
@@ -315,10 +539,40 @@ export function ExplorePage() {
             <span className="hidden sm:inline">Limpar</span>
           </button>
         )}
-        <div className="shrink-0 sm:ml-auto"><ViewToggle /></div>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <div
+            role="group"
+            aria-label="Modo de exibição dos resultados"
+            className="inline-grid grid-cols-2 rounded-xl border border-line bg-surface p-0.5 text-[11px] font-medium"
+          >
+            <button
+              type="button"
+              aria-pressed={exploreGrouping === 'grouped'}
+              onClick={() => setPreferences({ exploreGrouping: 'grouped' })}
+              className={`inline-flex items-center justify-center gap-1 rounded-[9px] px-2.5 py-1 transition-colors ${
+                exploreGrouping === 'grouped' ? 'bg-accent text-on-accent shadow-xs' : 'text-muted hover:text-ink'
+              }`}
+            >
+              <Sparkles size={12} aria-hidden="true" />
+              <span>Agrupar por similaridade</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={exploreGrouping === 'by_provider'}
+              onClick={() => setPreferences({ exploreGrouping: 'by_provider' })}
+              className={`inline-flex items-center justify-center gap-1 rounded-[9px] px-2.5 py-1 transition-colors ${
+                exploreGrouping === 'by_provider' ? 'bg-accent text-on-accent shadow-xs' : 'text-muted hover:text-ink'
+              }`}
+            >
+              <Layers3 size={12} aria-hidden="true" />
+              <span>Separar por provedor</span>
+            </button>
+          </div>
+          <ViewToggle />
+        </div>
       </div>
     </div>
-    {showingResults && results.length > 1 && (
+    {showingResults && exploreGrouping === 'by_provider' && results.length > 1 && (
       <nav aria-label="Ir para fonte" className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
         {results.map((result) => (
           <button
@@ -327,8 +581,8 @@ export function ExplorePage() {
             onClick={() => smoothScrollToElement(document.getElementById(`source-${result.source}`), { offset: 12 })}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:border-accent/50 hover:bg-hover active:scale-95"
           >
-            <span aria-hidden="true" className={`size-1.5 rounded-full ${sourceDots[result.source]}`} />
-            <span>{sourceLabels[result.source]}</span>
+            <span aria-hidden="true" className={`size-1.5 rounded-full ${getThemeTokens(result.source).dot}`} />
+            <span>{getLabel(result.source)}</span>
             {!result.isReady ? (
               <LoaderCircle size={11} className="animate-spin text-accent" aria-hidden="true" />
             ) : result.error ? (
@@ -340,6 +594,6 @@ export function ExplorePage() {
         ))}
       </nav>
     )}
-    {consoleName && catalog.isPending ? <LoadingState label="Carregando catálogo…" ariaLabel="Carregando jogos" /> : consoleName && catalog.error ? null : consoleName && !consoleEntry ? <EmptyState title="Console não encontrado" description="Selecione uma plataforma disponível no catálogo."><Link to="/consoles" className={button}>Ver consoles</Link></EmptyState> : !results.length ? <EmptyState title="Nenhuma fonte disponível" description="Selecione outra fonte ou habilite uma fonte compatível nas configurações."><Link to="/settings" className={button}>Configurar fontes</Link></EmptyState> : !query && !consoleName ? <div className="space-y-4 pt-1"><EmptyState icon={Search} title="Qual jogo ficou na sua memória?" description="Digite um nome no campo de pesquisa acima. Os resultados aparecem separados por fonte, enquanto você explora."><button className={button} onClick={() => { document.querySelector<HTMLInputElement>('[aria-label="Pesquisar jogos"]')?.focus(); }}>Pesquisar jogos<kbd className="hidden text-[9px] text-muted sm:inline">Ctrl K</kbd></button></EmptyState>{recents.length > 0 && <div className="space-y-2"><p className="text-[11px] font-medium text-muted">Buscas recentes</p><div className="flex flex-wrap gap-1.5">{recents.map((recent) => <Link key={recent} className={`${button} min-h-8 px-2.5 py-1 text-xs`} to={`/explore?${new URLSearchParams({ q: recent, ...(sourceParam ? { source: sourceParam } : {}) })}`}>{recent}</Link>)}</div></div>}{quickPick.length > 0 && <div className="space-y-2"><p className="text-[11px] font-medium text-muted">Plataformas populares</p><div className="flex flex-wrap gap-1.5">{quickPick.map((entry) => <Link key={entry.name} className={`${button} min-h-8 px-2.5 py-1 text-xs`} to={`/explore?${new URLSearchParams({ console: entry.name, ...(sourceParam ? { source: sourceParam } : {}) })}`}><Gamepad2 size={12} className="text-accent" />{entry.name}</Link>)}</div></div>}</div> : <div className="space-y-6 sm:space-y-7">{results.map((result) => <SourceSection key={result.source} result={result} sort={sort} />)}</div>}
+    {consoleName && catalog.isPending ? <LoadingState label="Carregando catálogo…" ariaLabel="Carregando jogos" /> : consoleName && catalog.error ? null : consoleName && !consoleEntry ? <EmptyState title="Console não encontrado" description="Selecione uma plataforma disponível no catálogo."><Link to="/consoles" className={button}>Ver consoles</Link></EmptyState> : !results.length ? <EmptyState title="Nenhuma fonte disponível" description="Selecione outra fonte ou habilite uma fonte compatível nas configurações."><Link to="/settings" className={button}>Configurar fontes</Link></EmptyState> : !query && !consoleName ? <div className="space-y-4 pt-1"><EmptyState icon={Search} title="Qual jogo ficou na sua memória?" description="Digite um nome no campo de pesquisa acima. Os resultados aparecem agrupados por similaridade ou separados por fonte."><button className={button} onClick={() => { document.querySelector<HTMLInputElement>('[aria-label="Pesquisar jogos"]')?.focus(); }}>Pesquisar jogos<kbd className="hidden text-[9px] text-muted sm:inline">Ctrl K</kbd></button></EmptyState>{recents.length > 0 && <div className="space-y-2"><p className="text-[11px] font-medium text-muted">Buscas recentes</p><div className="flex flex-wrap gap-1.5">{recents.map((recent) => <Link key={recent} className={`${button} min-h-8 px-2.5 py-1 text-xs`} to={`/explore?${new URLSearchParams({ q: recent, ...(sourceParam ? { source: sourceParam } : {}) })}`}>{recent}</Link>)}</div></div>}{quickPick.length > 0 && <div className="space-y-2"><p className="text-[11px] font-medium text-muted">Plataformas populares</p><div className="flex flex-wrap gap-1.5">{quickPick.map((entry) => <Link key={entry.name} className={`${button} min-h-8 px-2.5 py-1 text-xs`} to={`/explore?${new URLSearchParams({ console: entry.name, ...(sourceParam ? { source: sourceParam } : {}) })}`}><Gamepad2 size={12} className="text-accent" />{entry.name}</Link>)}</div></div>}</div> : exploreGrouping === 'grouped' ? <GroupedResultsSection results={results} query={query} consoleName={consoleName} sort={sort} /> : <div className="space-y-6 sm:space-y-7">{results.map((result) => <SourceSection key={result.source} result={result} sort={sort} />)}</div>}
   </div>;
 }

@@ -102,6 +102,7 @@ describe('peekCoverAccent e deduplicação em voo', () => {
     const p1 = extractCoverAccent('https://example.com/green-cover.jpg');
     const p2 = extractCoverAccent('https://example.com/green-cover.jpg');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0] ?? '')).toContain('w=64');
 
     resolveFetch(new Response(null, { status: 404 }));
     await expect(Promise.all([p1, p2])).resolves.toEqual([null, null]);

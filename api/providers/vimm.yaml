@@ -1,0 +1,250 @@
+schema_version: 1
+
+provider:
+  id: vimm
+  label: Vimm's Lair
+  base_url: https://vimm.net
+  domain: vimm.net
+  # Keeps the 404 challenge cookies through token submission and later requests.
+  # This is true by default; it is explicit here because Vimm requires it.
+  session: true
+  timeout_seconds: 60
+  search_budget_seconds: 120
+  headers:
+    Accept: text/html,application/xhtml+xml
+    Referer: https://vimm.net/vault/
+    User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36
+  presentation:
+    palette: blue
+    texture: grid
+
+network:
+  allowed_image_hosts: [dl.vimm.net]
+  allow_any_public_download_host: true
+
+# The interpreter opens the requested URL first. When this challenge status and sitekey
+# selector are present, it sends the declared fields to the configured solver and submits
+# the returned token using this same cookie session. No credential is stored here.
+captcha:
+  required: true
+  solver: 2captcha
+  type: turnstile
+  # Vimm intentionally serves its Turnstile form as HTTP 404. The interpreter
+  # treats this status as a challenge response and solves it before status validation.
+  challenge_statuses: [404]
+  page_url: "{{response_url}}"
+  sitekey:
+    selector: .cf-turnstile[data-sitekey]
+    from: attribute
+    attribute: data-sitekey
+    required: true
+    transforms: [trim]
+  # The live widget has no data-action attribute. Supplying a synthetic action
+  # produces a token whose metadata does not match Vimm's server-side check.
+  submit:
+    method: POST
+    # Post to the effective challenged page, including any canonical redirect.
+    # For game details this is /vault/<id>; the download server is a separate GET.
+    url: "{{response_url}}"
+    form:
+      cf-turnstile-response: "{{captcha_token}}"
+    headers:
+      Origin: "{{base_url}}"
+      Referer: "{{response_url}}"
+
+search:
+  unpaginated: true
+  catalog_path: /vault/
+  request:
+    method: GET
+    path: /vault/
+    omit_page_on_first: true
+    query:
+      p: list
+      q: "{{query}}"
+      page: "{{page}}"
+  # Vimm rejects an empty q in the catalog list. When a console is opened
+  # without text, use its monthly popularity feed instead of A..Z sections.
+  catalog_browse:
+    request:
+      method: GET
+      path: /vault/ajax/loadTopTen.php
+      query:
+        system: "{{console}}"
+        page: "{{page}}"
+    max_pages: 10
+    html_fragment: table_rows
+    results:
+      selector: tr
+      url_must_contain: /vault/
+      max_items: 10
+      fields:
+        title:
+          selector: "td a[href]"
+          from: text
+          required: true
+          transforms: [trim, collapse_whitespace]
+        url:
+          selector: "td a[href]"
+          from: attribute
+          attribute: href
+          required: true
+          transforms:
+            - regex:
+                pattern: "^([1-9][0-9]*)$"
+                group: 1
+            - prefix:
+                value: "/vault/"
+            - absolute_url
+        icon:
+          selector: "td a[href]"
+          from: attribute
+          attribute: href
+          transforms:
+            - regex:
+                pattern: "^([1-9][0-9]*)$"
+                group: 1
+            - prefix:
+                value: "https://dl.vimm.net/image.php?type=box&id="
+  results:
+    selector: table.hovertable tr
+    url_must_contain: /vault/
+    max_items: 100
+    fields:
+      title:
+        selector: 'td a[href^="/vault/"]'
+        from: text
+        required: true
+        transforms: [trim, collapse_whitespace]
+      url:
+        selector: 'td a[href^="/vault/"]'
+        from: attribute
+        attribute: href
+        required: true
+        transforms:
+          - regex:
+              pattern: "^(/vault/[1-9][0-9]*)$"
+              group: 1
+          - absolute_url
+      icon:
+        selector: 'td a[href^="/vault/"]'
+        from: attribute
+        attribute: href
+        transforms:
+          - regex:
+              pattern: "^/vault/([1-9][0-9]*)$"
+              group: 1
+          - prefix:
+              value: "https://dl.vimm.net/image.php?type=box&id="
+
+details:
+  request:
+    method: GET
+    url: "{{game_url}}"
+  vars:
+    download_action:
+      selector: form#dl-form
+      from: attribute
+      attribute: action
+      transforms: [absolute_url]
+    download_token:
+      selector: form#dl-form input[name="token"]
+      from: attribute
+      attribute: value
+  fields:
+    name:
+      selector: h1 canvas[data-v], h2 canvas[data-v]
+      from: attribute
+      attribute: data-v
+      required: true
+      transforms: [base64_decode, trim, collapse_whitespace]
+    description:
+      selector: meta[name="description"]
+      from: attribute
+      attribute: content
+      transforms: [trim, collapse_whitespace]
+    release_date:
+      from: labeled_value
+      row_selector: tr
+      label_selector: td:first-child
+      label_exact: Year
+      value_selector: td:last-child
+      transforms: [trim, collapse_whitespace]
+    publisher:
+      from: labeled_value
+      row_selector: tr
+      label_selector: td:first-child
+      label_exact: Publisher
+      value_selector: td:last-child
+      transforms: [trim, collapse_whitespace]
+    reviews_count:
+      from: regex
+      pattern: "[0-9]+(?:\\.[0-9]+)?\\s*\\(([0-9]+)\\s+votes?\\)"
+      group: 1
+      transforms: [parse_int]
+    stars_rate:
+      from: regex
+      pattern: "([0-9]+(?:\\.[0-9]+)?)\\s*\\([0-9]+\\s+votes?\\)"
+      group: 1
+      transforms: [parse_float]
+    regions:
+      selector: img.flag[title]
+      from: attribute
+      attribute: title
+      all: true
+      transforms: [trim, collapse_whitespace]
+    icon:
+      selector: img[src*="image.php"][src*="type=box"]
+      from: attribute
+      attribute: src
+      transforms: [absolute_url]
+    screenshots:
+      selector: "[style*='image.php?type=screen']"
+      from: attribute
+      attribute: style
+      all: true
+      transforms:
+        - regex:
+            pattern: "(?i)url\\(\\s*['\"]?([^'\")]+)"
+            group: 1
+        - absolute_url
+  download_pipeline:
+    max_workers: 1
+    items:
+      from_json:
+        pattern: "(?s)\\ballMedia\\s*=\\s*(\\[.*?\\])\\s*;"
+        group: 1
+      max_items: 50
+      vars:
+        media_id:
+          from: json
+          json_path: ID
+          required: true
+      fields:
+        filename:
+          from: json
+          json_path: GoodTitle
+          required: true
+          transforms: [base64_decode, trim, collapse_whitespace]
+        type:
+          from: json
+          json_path: GoodTitle
+          transforms:
+            - base64_decode
+            - regex:
+                pattern: "(?i)\\.([a-z0-9]{1,8})$"
+                group: 1
+            - uppercase
+        size:
+          from: json
+          json_path: ZippedText
+          transforms: [trim, collapse_whitespace]
+    per_item_steps:
+      - if_present: media_id
+        set_download_url: "{{download_action}}"
+        # submitDL in the page changes the HTML form method to GET.
+        set_probe_method: GET
+        set_probe_referer: "{{game_url}}"
+        set_query:
+          mediaId: "{{media_id}}"
+          token: "{{download_token}}"

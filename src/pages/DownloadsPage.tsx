@@ -3,7 +3,8 @@ import { ArrowDownToLine, Ban, CheckCircle2, CircleX, HardDriveDownload, LoaderC
 import { Link } from 'react-router-dom';
 import { useDownloads } from '../store/useDownloads';
 import { useLibrary } from '../store/useLibrary';
-import { sourceLabels, type DownloadTask } from '../types/contracts';
+import { useProviders } from '../hooks/useProviders';
+import type { DownloadTask } from '../types/contracts';
 import { shortDate, gamePath } from '../lib/format';
 import { Artwork, button, EmptyState, Modal } from '../components/ui';
 import { desktopApi } from '../api/desktop';
@@ -27,6 +28,7 @@ function statusLabel(task: DownloadTask) {
 
 export function DownloadsPage() {
   const tasks = useDownloads((state) => state.tasks);
+  const { getLabel, isAvailable, isDiscovered } = useProviders();
   const cancel = useDownloads((state) => state.cancel);
   const retry = useDownloads((state) => state.retry);
   const notify = useLibrary((state) => state.setNotice);
@@ -71,15 +73,15 @@ export function DownloadsPage() {
         )}
       </PageHeading>
 
-      {!desktopApi.available && (
+      {!desktopApi.available && !tasks.length && (
         <div className="flex items-start gap-3 rounded-2xl border border-brand-orange/35 bg-surface px-3.5 py-2.5 shadow-sm sm:px-4 sm:py-3">
           <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-orange/15 text-brand-orange">
             <HardDriveDownload size={16} />
           </span>
           <div>
-            <p className="text-xs font-semibold text-ink">Downloads web ficam no navegador</p>
+            <p className="text-xs font-semibold text-ink">Downloads gerenciados em ROMS/</p>
             <p className="mt-0.5 text-[11px] leading-4 text-muted sm:leading-5">
-              Na edição web, o arquivo começa sem abrir outra aba e esta página não recebe o progresso. Progresso, retomada e cancelamento integrados estão disponíveis no aplicativo desktop.
+              Os jogos baixados são organizados em <code className="font-mono text-ink">ROMS/&lt;Console&gt;/&lt;RO1&gt;/</code> com o arquivo <code className="font-mono text-ink">retrorb.json</code> e aparecem automaticamente em Biblioteca.
             </p>
           </div>
         </div>
@@ -90,9 +92,7 @@ export function DownloadsPage() {
           icon={ArrowDownToLine}
           title="Nenhum download por aqui"
           description={
-            desktopApi.available
-              ? 'Escolha um arquivo na página de um jogo para iniciar o download em roms/.'
-              : 'Na web, acompanhe os arquivos pelo gerenciador de downloads do navegador.'
+            'Escolha um arquivo na página de um jogo para iniciar o download em ROMS/.'
           }
         >
           <Link to="/explore" className={button}>Explorar jogos</Link>
@@ -166,7 +166,7 @@ export function DownloadsPage() {
                     {task.destination && <p className="mt-2.5 break-all font-mono text-[10px] text-muted">Salvo em {task.destination}</p>}
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted">
-                      <span>{sourceLabels[task.source]}</span>
+                      <span>{getLabel(task.source)}{isDiscovered && !isAvailable(task.source) ? ' · fonte indisponível' : ''}</span>
                       <span>{shortDate(task.startedAt)}</span>
                       {task.size && <span className="font-mono">{task.size}</span>}
                     </div>

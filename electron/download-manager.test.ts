@@ -55,6 +55,27 @@ describe('desktop download manager', () => {
     expect(await readdir(destination)).toEqual(['Pokemon Red.zip']);
   });
 
+  it('envia credenciais efêmeras em headers sem expô-las no estado da tarefa', async () => {
+    const destination = await root();
+    let receivedHeaders: Record<string, string> | undefined;
+    const manager = new DownloadManager({
+      root: destination,
+      endpoint: () => 'http://127.0.0.1:5000/api/download',
+      fetcher: async (_url, init) => {
+        receivedHeaders = init.headers;
+        return new Response(new Uint8Array([1]), { headers: { 'Content-Length': '1' } });
+      },
+    });
+    const completed = waitFor(manager, 'completed');
+
+    const started = await manager.start(request('private.zip'), { 'X-Captcha-API-Key': 'private-key' });
+    const final = await completed;
+
+    expect(receivedHeaders?.['X-Captcha-API-Key']).toBe('private-key');
+    expect(started).not.toHaveProperty('captchaApiKey');
+    expect(final).not.toHaveProperty('captchaApiKey');
+  });
+
   it('reserves distinct destinations for simultaneous equal filenames', async () => {
     const destination = await root();
     let release!: () => void;
@@ -225,5 +246,28 @@ describe('desktop download manager', () => {
     expect(returned.status).toBe('cancelled');
     expect(manager.list()).toEqual([]);
     expect(await readdir(destination)).toEqual([]);
+  });
+
+  it('stores downloads under Console/RO1 subdirectory when consoleName and romCode are provided', async () => {
+    const destination = await root();
+    const manager = new DownloadManager({
+      root: destination,
+      endpoint: () => 'http://127.0.0.1:5000/api/download',
+      fetcher: async () => new Response(new Uint8Array([9, 8, 7]), { headers: { 'Content-Length': '3' } }),
+    });
+    const completed = waitFor(manager, 'completed');
+
+    await manager.start({
+      ...request('Pokemon FireRed.zip'),
+      consoleName: 'Game Boy Advance',
+      romCode: 'RO1-testcode123',
+    });
+    const final = await completed;
+
+    const wantDir = path.join(destination, 'Game Boy Advance', 'RO1-testcode123');
+    const wantFile = path.join(wantDir, 'Pokemon FireRed.zip');
+    expect(final.installDir).toBe(wantDir);
+    expect(final.destination).toBe(wantFile);
+    expect(await readdir(wantDir)).toEqual(['Pokemon FireRed.zip']);
   });
 });

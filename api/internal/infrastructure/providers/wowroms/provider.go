@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
+	"maps"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	"retromancy/api/internal/infrastructure/htmlutil"
 	"retromancy/api/internal/infrastructure/netsec"
 	"retromancy/api/internal/infrastructure/providers"
+	"retromancy/api/internal/infrastructure/providers/declarative"
 	"retromancy/api/internal/ports"
 )
 
@@ -40,9 +42,19 @@ var (
 
 // Provider implements ports.Provider and ports.CustomDownloadResolver for WowRoms.
 type Provider struct {
-	clientFactory providers.HTTPClientFactory
-	headers       map[string]string
-	nowMillis     func() int64
+	id             string
+	label          string
+	domain         string
+	baseURL        string
+	listURL        string
+	queryParam     string
+	pageParam      string
+	staticParams   map[string]string
+	timeoutSeconds int
+	budgetSeconds  int
+	clientFactory  providers.HTTPClientFactory
+	headers        map[string]string
+	nowMillis      func() int64
 }
 
 // NewProvider builds a WowRoms scraper using the injected HTTP client factory.
@@ -51,7 +63,16 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 		factory = providers.DefaultClientFactory
 	}
 	return &Provider{
-		clientFactory: factory,
+		id:             ProviderID,
+		label:          ProviderLabel,
+		domain:         ProviderDomain,
+		baseURL:        "https://" + ProviderDomain,
+		listURL:        ListURL,
+		queryParam:     "search",
+		pageParam:      "page",
+		timeoutSeconds: TimeoutSeconds,
+		budgetSeconds:  BudgetSeconds,
+		clientFactory:  factory,
 		headers: map[string]string{
 			"Accept":     "text/html,application/xhtml+xml",
 			"Referer":    "https://wowroms.com/",
@@ -61,13 +82,64 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	}
 }
 
-func (p *Provider) ID() string                 { return ProviderID }
-func (p *Provider) Label() string              { return ProviderLabel }
-func (p *Provider) Domain() string             { return ProviderDomain }
-func (p *Provider) SearchBudgetSeconds() int   { return BudgetSeconds }
-func (p *Provider) RequestTimeoutSeconds() int { return TimeoutSeconds }
+// NewFromManifest adapts a validated YAML manifest into the WowRoms form/MD5-AJAX Go provider.
+func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory providers.HTTPClientFactory) (*Provider, error) {
+	if base == nil {
+		return nil, fmt.Errorf("wowroms adapter requires base declarative provider")
+	}
+	if factory == nil {
+		factory = providers.DefaultClientFactory
+	}
+	baseOrigin := strings.TrimRight(m.Provider.BaseURL, "/")
+	listPath := strings.TrimSpace(m.Search.Request.Path)
+	if listPath == "" {
+		listPath = "/en/roms/list"
+	}
+	queryParam := "search"
+	pageParam := "page"
+	staticParams := make(map[string]string, len(m.Search.Request.Query))
+	for k, v := range m.Search.Request.Query {
+		switch v {
+		case "{{query}}":
+			queryParam = k
+		case "{{page}}":
+			pageParam = k
+		default:
+			staticParams[k] = v
+		}
+	}
+	return &Provider{
+		id:             base.ID(),
+		label:          base.Label(),
+		domain:         base.Domain(),
+		baseURL:        baseOrigin,
+		listURL:        baseOrigin + listPath,
+		queryParam:     queryParam,
+		pageParam:      pageParam,
+		staticParams:   staticParams,
+		timeoutSeconds: base.RequestTimeoutSeconds(),
+		budgetSeconds:  base.SearchBudgetSeconds(),
+		clientFactory:  factory,
+		headers:        base.RequestHeaders(),
+		nowMillis:      func() int64 { return time.Now().UnixMilli() },
+	}, nil
+}
+
+func (p *Provider) ID() string                 { return p.id }
+func (p *Provider) Label() string              { return p.label }
+func (p *Provider) Domain() string             { return p.domain }
+func (p *Provider) SearchBudgetSeconds() int   { return p.budgetSeconds }
+func (p *Provider) RequestTimeoutSeconds() int { return p.timeoutSeconds }
 func (p *Provider) RequestHeaders() map[string]string {
 	return providers.BuildHeaders(p.headers)
+}
+
+func (p *Provider) CatalogHost() string         { return p.domain }
+func (p *Provider) PreFilterBeforeEnrich() bool { return false }
+
+func (p *Provider) MatchesConsoleURL(gameURL string, mapping domain.ConsoleProvider) bool {
+	slug, gamePath, ok := providers.ExtractConsoleSlugAndGamePath(gameURL, mapping.Consult.URL)
+	return ok && strings.HasPrefix(gamePath, "en/roms/"+slug+"/")
 }
 
 func (p *Provider) Search(ctx context.Context, query string, page int) (domain.SearchPage, error) {
@@ -79,15 +151,17 @@ func (p *Provider) Search(ctx context.Context, query string, page int) (domain.S
 		return domain.SearchPage{}, err
 	}
 
-	params := map[string]string{"search": normalized}
+	params := make(map[string]string, len(p.staticParams)+2)
+	maps.Copy(params, p.staticParams)
+	params[p.queryParam] = normalized
 	if page > 1 {
-		params["page"] = strconv.Itoa(page)
+		params[p.pageParam] = strconv.Itoa(page)
 	}
 
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
-	body, err := providers.DoGet(ctx, client, ListURL, params, p.headers, ProviderLabel)
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
+	body, err := providers.DoGet(ctx, client, p.listURL, params, p.headers, p.label)
 	if err != nil {
-		return domain.SearchPage{}, fmt.Errorf("não foi possível pesquisar no WowRoms: %w", err)
+		return domain.SearchPage{}, fmt.Errorf("não foi possível pesquisar no %s: %w", p.label, err)
 	}
 
 	return domain.SearchPage{
@@ -107,7 +181,7 @@ func (p *Provider) ParseSearchResults(pageHTML string) []domain.SearchResult {
 	})
 	results := make([]domain.SearchResult, 0, len(cards))
 	for _, card := range cards {
-		if res := parseSearchCard(card); res != nil {
+		if res := parseSearchCard(card, p.listURL, p.domain); res != nil {
 			results = append(results, *res)
 		}
 	}
@@ -116,6 +190,10 @@ func (p *Provider) ParseSearchResults(pageHTML string) []domain.SearchResult {
 
 func (p *Provider) HasNextPage(pageHTML string, currentPage int) bool {
 	doc, err := htmlutil.ParseHTML(pageHTML)
+	if err != nil {
+		return false
+	}
+	listParsed, err := url.Parse(p.listURL)
 	if err != nil {
 		return false
 	}
@@ -131,7 +209,7 @@ func (p *Provider) HasNextPage(pageHTML string, currentPage int) bool {
 		if !ok || href == "" {
 			continue
 		}
-		nextURL := htmlutil.SafeURLJoin(ListURL, href)
+		nextURL := htmlutil.SafeURLJoin(p.listURL, href)
 		if nextURL == "" {
 			continue
 		}
@@ -140,9 +218,9 @@ func (p *Provider) HasNextPage(pageHTML string, currentPage int) bool {
 			continue
 		}
 		if parsed.Scheme == "https" &&
-			parsed.Hostname() == ProviderDomain &&
-			parsed.Path == "/en/roms/list" &&
-			parsed.Query().Get("page") == expectedPage {
+			parsed.Hostname() == p.domain &&
+			parsed.Path == listParsed.Path &&
+			parsed.Query().Get(p.pageParam) == expectedPage {
 			return true
 		}
 	}
@@ -162,13 +240,13 @@ func (p *Provider) DetailsStream(
 	gameURL string,
 	emit func(domain.GameDetails),
 ) (domain.GameDetails, error) {
-	if !validateWowRomsURL(gameURL) {
-		return domain.GameDetails{}, domain.BadRequest("A URL deve usar HTTPS e pertencer a wowroms.com.")
+	if !validateHostURL(gameURL, p.domain) {
+		return domain.GameDetails{}, domain.BadRequest(fmt.Sprintf("A URL deve usar HTTPS e pertencer a %s.", p.domain))
 	}
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
-	gameHTML, err := providers.DoGet(ctx, client, gameURL, nil, p.headers, ProviderLabel)
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
+	gameHTML, err := providers.DoGet(ctx, client, gameURL, nil, p.headers, p.label)
 	if err != nil {
-		return domain.GameDetails{}, fmt.Errorf("não foi possível abrir a página do jogo no WowRoms: %w", err)
+		return domain.GameDetails{}, fmt.Errorf("não foi possível abrir a página do jogo no %s: %w", p.label, err)
 	}
 
 	details, ajaxURL, downloadPageURL := parseGamePage(gameHTML, gameURL)
@@ -178,14 +256,14 @@ func (p *Provider) DetailsStream(
 
 	formData := parseSubmitForm(gameHTML)
 	ajaxReferer := gameURL
-	if downloadPageURL != "" && validateWowRomsURL(downloadPageURL) && (ajaxURL == "" || len(formData) == 0) {
+	if downloadPageURL != "" && validateHostURL(downloadPageURL, p.domain) && (ajaxURL == "" || len(formData) == 0) {
 		dlHTML, err := providers.DoGet(
 			ctx,
 			client,
 			downloadPageURL,
 			nil,
 			providers.BuildHeaders(p.headers, "Referer", gameURL),
-			ProviderLabel,
+			p.label,
 		)
 		if err == nil {
 			if ajaxURL == "" {
@@ -218,14 +296,14 @@ func (p *Provider) ResolveDownload(ctx context.Context, gameURL string, fileInde
 	if fileIndex != 0 {
 		return domain.ProviderDownload{}, domain.NotFound("Arquivo indisponível.")
 	}
-	if !validateWowRomsURL(gameURL) {
-		return domain.ProviderDownload{}, domain.BadGateway("Não foi possível abrir a página do jogo no WowRoms.", nil)
+	if !validateHostURL(gameURL, p.domain) {
+		return domain.ProviderDownload{}, domain.BadGateway(fmt.Sprintf("Não foi possível abrir a página do jogo no %s.", p.label), nil)
 	}
 
-	client := p.clientFactory(time.Duration(TimeoutSeconds) * time.Second)
-	gameHTML, err := providers.DoGet(ctx, client, gameURL, nil, p.headers, ProviderLabel)
+	client := p.clientFactory(time.Duration(p.timeoutSeconds) * time.Second)
+	gameHTML, err := providers.DoGet(ctx, client, gameURL, nil, p.headers, p.label)
 	if err != nil {
-		return domain.ProviderDownload{}, domain.BadGateway("Não foi possível abrir a página do jogo no WowRoms.", err)
+		return domain.ProviderDownload{}, domain.BadGateway(fmt.Sprintf("Não foi possível abrir a página do jogo no %s.", p.label), err)
 	}
 
 	details, ajaxURL, downloadPageURL := parseGamePage(gameHTML, gameURL)
@@ -233,8 +311,8 @@ func (p *Provider) ResolveDownload(ctx context.Context, gameURL string, fileInde
 	ajaxReferer := gameURL
 
 	if downloadPageURL != "" && (ajaxURL == "" || len(formData) == 0) {
-		if !validateWowRomsURL(downloadPageURL) {
-			return domain.ProviderDownload{}, domain.BadGateway("Não foi possível abrir a página de download do WowRoms.", nil)
+		if !validateHostURL(downloadPageURL, p.domain) {
+			return domain.ProviderDownload{}, domain.BadGateway(fmt.Sprintf("Não foi possível abrir a página de download do %s.", p.label), nil)
 		}
 		dlHTML, err := providers.DoGet(
 			ctx,
@@ -242,10 +320,10 @@ func (p *Provider) ResolveDownload(ctx context.Context, gameURL string, fileInde
 			downloadPageURL,
 			nil,
 			providers.BuildHeaders(p.headers, "Referer", gameURL),
-			ProviderLabel,
+			p.label,
 		)
 		if err != nil {
-			return domain.ProviderDownload{}, domain.BadGateway("Não foi possível abrir a página de download do WowRoms.", err)
+			return domain.ProviderDownload{}, domain.BadGateway(fmt.Sprintf("Não foi possível abrir a página de download do %s.", p.label), err)
 		}
 		if ajaxURL == "" {
 			ajaxURL = findAjaxURL(dlHTML, downloadPageURL)
@@ -293,7 +371,7 @@ func (p *Provider) ResolveDownload(ctx context.Context, gameURL string, fileInde
 	}, nil
 }
 
-func validateWowRomsURL(raw string) bool {
+func validateHostURL(raw, expectedHost string) bool {
 	if raw == "" || strings.Contains(raw, "\\") {
 		return false
 	}
@@ -307,12 +385,12 @@ func validateWowRomsURL(raw string) bool {
 		return false
 	}
 	return strings.EqualFold(parsed.Scheme, "https") &&
-		strings.EqualFold(parsed.Hostname(), ProviderDomain) &&
+		strings.EqualFold(parsed.Hostname(), expectedHost) &&
 		parsed.User == nil &&
 		(parsed.Port() == "" || parsed.Port() == "443")
 }
 
-func parseSearchCard(card *html.Node) *domain.SearchResult {
+func parseSearchCard(card *html.Node, listURL, expectedHost string) *domain.SearchResult {
 	titleAnchor := htmlutil.FindFirst(card, func(n *html.Node) bool {
 		return n.Data == "a" && htmlutil.HasClass(n, "title-5")
 	})
@@ -323,8 +401,8 @@ func parseSearchCard(card *html.Node) *domain.SearchResult {
 	if !ok || href == "" {
 		return nil
 	}
-	gameURL := htmlutil.SafeURLJoin(ListURL, href)
-	if !validateWowRomsURL(gameURL) {
+	gameURL := htmlutil.SafeURLJoin(listURL, href)
+	if !validateHostURL(gameURL, expectedHost) {
 		return nil
 	}
 	parsed, err := url.Parse(gameURL)
@@ -542,7 +620,7 @@ func parseSubmitForm(pageHTML string) map[string]string {
 }
 
 func (p *Provider) resolveDirectURL(ctx context.Context, client ports.HTTPDoer, ajaxURL, referer string) string {
-	if !validateWowRomsURL(ajaxURL) {
+	if !validateHostURL(ajaxURL, p.domain) {
 		return ""
 	}
 	key := strconv.FormatInt(p.nowMillis(), 10)
@@ -557,11 +635,11 @@ func (p *Provider) resolveDirectURL(ctx context.Context, client ports.HTTPDoer, 
 		nil,
 		providers.BuildHeaders(p.headers,
 			"Accept", "application/json",
-			"Origin", "https://wowroms.com",
+			"Origin", p.baseURL,
 			"Referer", referer,
 			"X-Requested-With", "XMLHttpRequest",
 		),
-		ProviderLabel,
+		p.label,
 	)
 	if err != nil {
 		return ""

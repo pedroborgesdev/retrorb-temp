@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import catalog from '../../contexto/color-catalogue.json';
+import { sourcePalettes, sourceTextures } from '../config/providers';
 
 // The JSON is the source of truth. Components use roles, never copied hex values.
 export const brand = catalog.identidade;
@@ -12,8 +13,7 @@ export const retroColors = {
   gold: catalog.paletas['Retro Pop'].find((color) => color.nome === 'Amarelo Solar')!.hex,
 };
 export type FrameColor = keyof typeof retroColors;
-export const sourcePalettes = { romsfun: 'coral', romspure: 'orange', romsgames: 'teal', wowroms: 'gold' } as const;
-export const sourceTextures = { romsfun: 'dots', romspure: 'grid', romsgames: 'dots', wowroms: 'grid' } as const;
+export { sourcePalettes, sourceTextures };
 export type ThemeVariables = CSSProperties & Record<`--retro-${string}`, string>;
 export const accentOptions = {
   brand: { label: 'laranja da logo', color: brand.laranja },
@@ -49,5 +49,7 @@ export function themeVariables(theme: 'dark' | 'light', accent: keyof typeof acc
     '--retro-coral': brand.coral,
     '--retro-orange': brand.laranja,
     '--retro-gold': retroColors.gold,
+    '--retro-blue': retroColors.blue,
+    '--retro-green': retroColors.green,
   };
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -12,54 +13,165 @@ import (
 
 	"retromancy/api/internal/application"
 	"retromancy/api/internal/config"
+	"retromancy/api/internal/infrastructure/cache"
 	"retromancy/api/internal/infrastructure/catalog"
 	"retromancy/api/internal/infrastructure/huggingface"
+	"retromancy/api/internal/infrastructure/launchbox"
 	"retromancy/api/internal/infrastructure/netsec"
 	"retromancy/api/internal/infrastructure/providers"
-	"retromancy/api/internal/infrastructure/providers/romsfun"
-	"retromancy/api/internal/infrastructure/providers/romsgames"
-	"retromancy/api/internal/infrastructure/providers/romspure"
-	"retromancy/api/internal/infrastructure/providers/wowroms"
+	"retromancy/api/internal/infrastructure/providers/declarative"
+	"retromancy/api/internal/infrastructure/romcode"
+	"retromancy/api/internal/ports"
 	httptransport "retromancy/api/internal/transport/http"
 	"retromancy/api/internal/transport/http/handler"
 )
+
+func buildApp(cfg config.Config, logger *slog.Logger) (http.Handler, error) {
+	router, _, err := buildAppWithCleanup(cfg, logger)
+	return router, err
+}
+
+func buildAppWithCleanup(cfg config.Config, logger *slog.Logger) (http.Handler, func() error, error) {
+	// 1. Load and validate YAML provider manifests from the import directory (0 manifests allowed).
+	var declSet declarative.ProviderSet
+	if cfg.ProviderManifestDir != "" {
+		manifests, err := declarative.LoadDir(cfg.ProviderManifestDir)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				if mkErr := os.MkdirAll(cfg.ProviderManifestDir, 0o755); mkErr != nil {
+					return nil, nil, fmt.Errorf("create provider manifest directory %q: %w", cfg.ProviderManifestDir, mkErr)
+				}
+				if logger != nil {
+					logger.Info("created empty provider manifest directory", "dir", cfg.ProviderManifestDir)
+				}
+			} else {
+				return nil, nil, fmt.Errorf("load declarative manifests from %q: %w", cfg.ProviderManifestDir, err)
+			}
+		} else if len(manifests) > 0 {
+			declSet, err = declarative.BuildSet(manifests, providers.DefaultClientFactory)
+			if err != nil {
+				return nil, nil, fmt.Errorf("build declarative provider set: %w", err)
+			}
+		}
+	}
+
+	registry := providers.NewRegistry(declSet.Providers...)
+	defRegistry, err := providers.NewDefinitionRegistry(registry, declSet.Definitions...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build provider definition registry: %w", err)
+	}
+
+	// 2. Overlay declarative console mappings onto canonical catalog and validate before serving.
+	catalogRepo := catalog.NewFileRepositoryForRegistry(cfg.ConsoleCatalogPath, registry)
+	if len(declSet.ConsoleMappings) > 0 {
+		catalogRepo = catalogRepo.WithProviderMappings(declSet.ConsoleMappings)
+	}
+	if _, err := catalogRepo.Load(); err != nil {
+		return nil, nil, fmt.Errorf("validate console catalog overlay: %w", err)
+	}
+
+	for _, prov := range registry.All() {
+		if specProv, ok := prov.(ports.RomCodeSpecProvider); ok {
+			host, pathPrefix, pathSuffix := specProv.RomCodeSpec()
+			romcode.RegisterProviderSpec(prov.ID(), host, prov.Domain(), pathPrefix, pathSuffix)
+		}
+	}
+	downloader := netsec.NewPinnedDownloader(netsec.SystemResolver{})
+	hfClient := huggingface.NewClient(nil)
+	lbEnricher := launchbox.NewEnricher(cfg.LaunchBoxDataDir, catalogRepo, logger)
+	localCache, cacheErr := cache.Open(cfg.CacheDir, 0)
+	if cacheErr != nil {
+		if logger != nil {
+			logger.Warn("failed to initialize local cache; continuing without persistent cache", "dir", cfg.CacheDir, "error", cacheErr)
+		}
+	} else if localCache != nil && logger != nil {
+		logger.Info("local disk/SQLite cache enabled", "dir", cfg.CacheDir)
+	}
+
+	// 3. Application services layer (no built-in providers; all sources are YAML-driven).
+	searchSvc := application.NewSearchService(registry, catalogRepo, providers.DefaultClientFactory).
+		WithLogger(logger).
+		WithMetadataEnricher(lbEnricher).
+		WithCache(localCache)
+	gameSvc := application.NewGameService(registry, downloader).
+		WithMetadataEnricher(lbEnricher).
+		WithCache(localCache)
+	onProviderReload := func() {
+		gameSvc.ClearCache()
+		if localCache != nil {
+			_ = localCache.DeleteNamespace(context.Background(), "search", "game_meta")
+		}
+	}
+	onLaunchBoxRefresh := func() {
+		gameSvc.ClearCache()
+		if localCache != nil {
+			_ = localCache.DeleteNamespace(context.Background(), "game_meta")
+		}
+	}
+	consoleSvc := application.NewConsoleServiceWithRegistry(catalogRepo, registry)
+	providerSvc := application.NewProviderService(defRegistry).WithManagement(
+		cfg.ProviderManifestDir,
+		registry,
+		defRegistry,
+		catalogRepo,
+		declSet.SourceFiles,
+		onProviderReload,
+	)
+	downloadSvc := application.NewDownloadService(registry, downloader)
+	romCodeSvc := application.NewRomCodeService(registry, gameSvc, downloadSvc)
+	imageSvc := application.NewImageService(downloader).WithCache(localCache)
+	aiSvc := application.NewAIService(hfClient, cfg.HFToken).WithCache(localCache)
+	installedSvc := application.NewInstalledLibraryService(cfg.ROMSDir, catalogRepo, registry, downloadSvc, localCache)
+
+	// 4. Transport layer
+	router := httptransport.NewRouter(httptransport.RouterDeps{
+		Config:    cfg,
+		Health:    handler.NewHealthHandler(),
+		Consoles:  handler.NewConsoleHandler(consoleSvc, logger),
+		Providers: handler.NewProviderHandler(providerSvc),
+		Search:    handler.NewSearchHandler(searchSvc, logger),
+		Game:      handler.NewGameHandler(gameSvc, logger),
+		AI:        handler.NewAIHandler(aiSvc, logger),
+		Download:  handler.NewDownloadHandler(downloadSvc, logger),
+		Roms:      handler.NewRomHandler(romCodeSvc, logger),
+		Image:     handler.NewImageHandler(imageSvc, logger),
+		LaunchBox: handler.NewLaunchBoxHandler(lbEnricher, onLaunchBoxRefresh, logger),
+		Cache:     handler.NewCacheHandler(localCache, gameSvc.ClearCache, logger),
+		Installed: handler.NewInstalledHandler(installedSvc),
+	})
+
+	cleanup := func() error {
+		var firstErr error
+		if err := lbEnricher.Close(); err != nil && firstErr == nil {
+			firstErr = err
+		}
+		if localCache != nil {
+			if err := localCache.Close(); err != nil && firstErr == nil {
+				firstErr = err
+			}
+		}
+		return firstErr
+	}
+
+	return router, cleanup, nil
+}
 
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	cfg := config.Load()
 
-	// Infrastructure layer
-	registry := providers.NewRegistry(
-		romsfun.NewProvider(providers.DefaultClientFactory),
-		romspure.NewProvider(providers.DefaultClientFactory),
-		romsgames.NewProvider(providers.DefaultClientFactory),
-		wowroms.NewProvider(providers.DefaultClientFactory),
-	)
-	catalogRepo := catalog.NewFileRepository(cfg.ConsoleCatalogPath)
-	downloader := netsec.NewPinnedDownloader(netsec.SystemResolver{})
-	hfClient := huggingface.NewClient(nil)
-
-	// Application services layer
-	searchSvc := application.NewSearchService(registry, catalogRepo, providers.DefaultClientFactory)
-	gameSvc := application.NewGameService(registry, downloader)
-	consoleSvc := application.NewConsoleService(catalogRepo)
-	downloadSvc := application.NewDownloadService(registry, downloader)
-	romCodeSvc := application.NewRomCodeService(registry, gameSvc, downloadSvc)
-	imageSvc := application.NewImageService(downloader)
-	aiSvc := application.NewAIService(hfClient, cfg.HFToken)
-
-	// Transport layer
-	router := httptransport.NewRouter(httptransport.RouterDeps{
-		Config:   cfg,
-		Health:   handler.NewHealthHandler(),
-		Consoles: handler.NewConsoleHandler(consoleSvc, logger),
-		Search:   handler.NewSearchHandler(searchSvc, logger),
-		Game:     handler.NewGameHandler(gameSvc, logger),
-		AI:       handler.NewAIHandler(aiSvc, logger),
-		Download: handler.NewDownloadHandler(downloadSvc, logger),
-		Roms:     handler.NewRomHandler(romCodeSvc, logger),
-		Image:    handler.NewImageHandler(imageSvc, logger),
-	})
+	router, cleanup, err := buildAppWithCleanup(cfg, logger)
+	if err != nil {
+		logger.Error("failed to initialize retromancy API", "error", err)
+		os.Exit(1)
+	}
+	if cleanup != nil {
+		defer func() {
+			if closeErr := cleanup(); closeErr != nil {
+				logger.Warn("failed to close launchbox metadata database cleanly", "error", closeErr)
+			}
+		}()
+	}
 
 	addr := "127.0.0.1:" + cfg.APIPort
 	server := &http.Server{
@@ -80,19 +192,23 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 
+	var runErr error
 	select {
 	case err := <-errCh:
 		if err != nil {
-			logger.Error("server error", "error", err)
-			os.Exit(1)
+			runErr = fmt.Errorf("server error: %w", err)
 		}
 	case sig := <-quit:
 		logger.Info("shutting down API server", "signal", sig.String())
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := server.Shutdown(ctx); err != nil {
-			logger.Error("graceful shutdown failed", "error", err)
-			os.Exit(1)
-		}
+	}
+
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	if err := server.Shutdown(shutdownCtx); err != nil && runErr == nil {
+		runErr = fmt.Errorf("graceful shutdown failed: %w", err)
+	}
+	shutdownCancel()
+	if runErr != nil {
+		logger.Error("retromancy API stopped with error", "error", runErr)
+		os.Exit(1)
 	}
 }

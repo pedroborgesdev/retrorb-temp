@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"retromancy/api/internal/domain"
+	"retromancy/api/internal/infrastructure/htmlutil"
 	"retromancy/api/internal/infrastructure/romcode"
 	"retromancy/api/internal/ports"
 )
@@ -37,6 +38,9 @@ func (s *RomCodeService) Decode(code string) (domain.RomRef, error) {
 	prov, ok := s.registry.Get(decoded.Source)
 	if !ok {
 		return domain.RomRef{}, domain.BadRequest("Fonte inválida no código.")
+	}
+	if !htmlutil.ValidateGameURL(decoded.GameURL, prov.Domain()) {
+		return domain.RomRef{}, domain.BadRequest("Código de ROM contém URL inválida.")
 	}
 	return domain.RomRef{
 		Code:      decoded.Code,

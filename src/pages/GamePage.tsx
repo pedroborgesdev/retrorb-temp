@@ -1,26 +1,25 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { z } from 'zod';
 import { ArrowDownToLine, BookOpen, Check, ChevronDown, ChevronRight, ChevronUp, Globe, HardDrive, Heart, LoaderCircle, Monitor, RotateCw, Sparkles, Star } from 'lucide-react';
 import { aiApi, DEFAULT_HF_MODEL } from '../api/ai';
 import { catalogApi, type GameStreamStage } from '../api/catalog';
-import { sourceLabels, sourceSchema, searchResultSchema, type CatalogItem, type Game, type GameResponse, type Source } from '../types/contracts';
+import type { ImageBundleRequest } from '../api/images';
+import { groupedVariantSchema, sourceSchema, searchResultSchema, type CatalogItem, type Game, type GameResponse, type GroupedVariant, type Source } from '../types/contracts';
 import { useLibrary } from '../store/useLibrary';
+import { useImageBundle } from '../hooks/useImageBundle';
+import { useProviders } from '../hooks/useProviders';
 import { formatNumber, itemId, safeUrl } from '../lib/format';
-import { buildCoverAccentTheme, extractCoverAccent, peekCoverAccent, type RgbColor } from '../lib/dominantColor';
+import { thumbUrl } from '../lib/imageProxy';
+import { buildCoverAccentTheme, extractCoverAccent, extractCoverAccentFromDataUrl, peekCoverAccent, type RgbColor } from '../lib/dominantColor';
 import { parseMarkdown } from '../lib/markdown';
-import { smoothScrollToElement } from '../lib/scroll';
 import { Artwork, button, EmptyState, ErrorState, iconButton, LoadingState } from '../components/ui';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { ScreenshotGallery } from '../components/ScreenshotGallery';
-import { DownloadTable } from '../components/DownloadTable';
-
-const sourceGlows: Record<Source, { dot: string; lume: string }> = {
-  romsfun: { dot: 'bg-brand-coral', lume: 'var(--retro-coral)' },
-  romspure: { dot: 'bg-brand-orange', lume: 'var(--retro-orange)' },
-  romsgames: { dot: 'bg-brand-teal', lume: 'var(--retro-teal)' },
-  wowroms: { dot: 'bg-brand-gold', lume: 'var(--retro-gold)' },
-};
+import { DownloadTable, type DownloadRow } from '../components/DownloadTable';
+import { ProviderStatusBar, type ProviderStatusEntry } from '../components/ProviderStatusBar';
 
 function GameMetadataPanel({
   game,
@@ -39,7 +38,10 @@ function GameMetadataPanel({
   detailsLoading?: boolean;
   filesLoading?: boolean;
 }) {
-  const tone = sourceGlows[source];
+  const { getLabel, getThemeTokens, isAvailable, isDiscovered } = useProviders();
+  const tone = getThemeTokens(source);
+  const sourceLabel = getLabel(source);
+  const sourceUnavailable = isDiscovered && !isAvailable(source);
   const hasDownloads = downloads != null && Number.isFinite(downloads);
   const fileCount = game?.downloads?.length ?? 0;
 
@@ -58,14 +60,35 @@ function GameMetadataPanel({
     label: 'Fonte',
     value: (
       <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-        <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${tone.dot}`} />
-        {sourceLabels[source]}
+        <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${sourceUnavailable ? 'bg-muted' : tone.dot}`} />
+        {sourceUnavailable ? `${sourceLabel} (fonte indisponível)` : sourceLabel}
       </span>
     ),
   });
+  if (game?.developer) rows.push({ label: 'Desenvolvedora', value: game.developer, animate: true });
   if (game?.publisher) rows.push({ label: 'Publicadora', value: game.publisher, animate: true });
   if (game?.release_date) rows.push({ label: 'Lançamento', value: game.release_date, animate: true });
+  if (game?.genres?.length) rows.push({ label: 'Gêneros', value: game.genres.join(', '), animate: true });
+  if (game?.esrb) rows.push({ label: 'Classificação', value: game.esrb, animate: true });
+  if (game?.max_players != null && game.max_players > 0) {
+    rows.push({
+      label: 'Jogadores',
+      value: `${game.max_players}${game.cooperative ? ' (Cooperativo)' : ''}`,
+      animate: true,
+    });
+  }
   if (game?.regions?.length) rows.push({ label: 'Regiões', value: game.regions.join(', '), animate: true });
+  if (game?.metadata_source === 'launchbox') {
+    rows.push({
+      label: 'Metadados',
+      value: (
+        <span className="inline-flex items-center rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent">
+          LaunchBox
+        </span>
+      ),
+      animate: true,
+    });
+  }
   if (size) rows.push({ label: 'Tamanho', value: size });
   if (hasDownloads) rows.push({ label: 'Downloads', value: formatNumber(downloads) });
   if (fileCount > 0) {
@@ -295,8 +318,10 @@ function ExpandableDescription({ markdown, animate = false }: { markdown: string
 export function GamePage() {
   const [params] = useSearchParams();
   const location = useLocation();
+  const { sourceIds, getLabel, getThemeTokens, isAvailable, isDiscovered } = useProviders();
   const parsedSource = sourceSchema.safeParse(params.get('source'));
-  const source = parsedSource.success ? parsedSource.data : 'romsfun';
+  const source = parsedSource.success ? parsedSource.data : (sourceIds[0] ?? 'romsfun');
+  const sourceAvailable = !isDiscovered || isAvailable(source);
   const url = params.get('url') || '';
   const rawFile = params.get('file');
   const parsedFileIndex = rawFile !== null && /^\d+$/.test(rawFile) ? Number.parseInt(rawFile, 10) : null;
@@ -306,7 +331,22 @@ export function GamePage() {
   const theme = useLibrary((s) => s.preferences.theme);
   const activeModel = hfModel.trim() || DEFAULT_HF_MODEL;
   const stateItem = searchResultSchema.safeParse(location.state?.item);
+  const stateVariants = z.array(groupedVariantSchema).safeParse(location.state?.groupedVariants);
+  const stateCanonicalQuery = z.string().safeParse(location.state?.canonicalQuery);
+  const stateLaunchBoxId = z.number().int().positive().nullable().optional().safeParse(location.state?.launchboxId);
+  const groupedVariants: GroupedVariant[] = stateVariants.success ? stateVariants.data : [];
   const seed = stateItem.success ? stateItem.data : saved;
+  const hintTitle = (stateCanonicalQuery.success ? stateCanonicalQuery.data : '') || seed?.title || null;
+  const hintPlatform = seed?.console || null;
+  const hintLaunchBoxId = stateLaunchBoxId.success ? (stateLaunchBoxId.data ?? null) : null;
+  const lookupHint = useMemo(
+    () => ({
+      title: hintTitle,
+      platform: hintPlatform,
+      launchboxId: hintLaunchBoxId,
+    }),
+    [hintTitle, hintPlatform, hintLaunchBoxId],
+  );
   const valid = parsedSource.success && Boolean(safeUrl(url));
   const queryKeyId = `${source}:${url}`;
   const [streamState, setStreamState] = useState<{
@@ -314,8 +354,9 @@ export function GamePage() {
     data: GameResponse | null;
     stage: 'idle' | GameStreamStage;
   }>({ key: queryKeyId, data: null, stage: 'idle' });
+  const [filesOpen, setFilesOpen] = useState(false);
   const result = useQuery({
-    queryKey: ['game', source, url],
+    queryKey: ['game', source, url, hintTitle, hintPlatform, hintLaunchBoxId],
     queryFn: ({ signal }) =>
       catalogApi.gameStream(
         source,
@@ -324,62 +365,131 @@ export function GamePage() {
           setStreamState({ key: queryKeyId, data: payload, stage });
         },
         signal,
+        lookupHint,
       ),
-    enabled: valid,
+    enabled: valid && sourceAvailable,
     retry: false,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
+
+  const secondaryVariants = useMemo(() => {
+    const seen = new Set<string>([`${source}\0${url}`]);
+    const list: Array<GroupedVariant & { url: string }> = [];
+    for (const variant of groupedVariants) {
+      if (!variant.url || !safeUrl(variant.url)) continue;
+      if (isDiscovered && !isAvailable(variant.provider)) continue;
+      const key = `${variant.provider}\0${variant.url}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({ ...variant, url: variant.url });
+    }
+    return list;
+  }, [groupedVariants, source, url, isDiscovered, isAvailable]);
+
+  const secondaryQueries = useQueries({
+    queries: secondaryVariants.map((variant) => ({
+      queryKey: ['game', variant.provider, variant.url] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => catalogApi.game(variant.provider, variant.url, signal),
+      enabled: valid,
+      retry: false,
+      staleTime: 5 * 60_000,
+      refetchOnWindowFocus: false,
+    })),
+  });
+  const anySecondaryFetching = secondaryQueries.some((q) => q.isFetching);
   const save = useLibrary((s) => s.save);
   const favorite = useLibrary((s) => s.toggleFavorite);
   const streamed = streamState.key === queryKeyId ? streamState.data : null;
   const streamedStage = streamState.key === queryKeyId ? streamState.stage : 'idle';
   const activeGame: Game | undefined = result.data?.game || streamed?.game || saved?.game;
-  const detailsReady = Boolean(result.data || (streamed && streamedStage !== 'idle') || saved?.game || result.isError);
+  const detailsReady = Boolean(result.data || (streamed && streamedStage !== 'idle') || saved?.game || result.isError || !sourceAvailable);
   const downloadsReady = Boolean(
-    result.data || (streamed && streamedStage === 'done') || result.isError || (saved?.game && !result.isFetching),
+    result.data || (streamed && streamedStage === 'done') || result.isError || !sourceAvailable || (saved?.game && !result.isFetching),
   );
   const hasLiveDownloadsList = Boolean(result.data?.game.downloads || streamed?.game.downloads);
   const loadingFiles = !downloadsReady && !hasLiveDownloadsList && !saved?.game;
-  const resolvingLinks = !downloadsReady && hasLiveDownloadsList;
   const hasHfKey = Boolean(hfApiKey.trim());
   const [descriptionMode, setDescriptionMode] = useState<'source' | 'ai'>(() => (hasHfKey ? 'ai' : 'source'));
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
   const [userPickedAi, setUserPickedAi] = useState(false);
   const [allowServerToken, setAllowServerToken] = useState(false);
-  const themeCoverUrl = safeUrl(seed?.icon) || safeUrl(activeGame?.icon);
+  const themeCoverUrl = safeUrl(activeGame?.icon) || safeUrl(seed?.icon);
+  const [box3dFailedUrl, setBox3dFailedUrl] = useState<string | null>(null);
+  const rawBox3dUrl = safeUrl(activeGame?.box_3d);
+  const useBox3d = Boolean(rawBox3dUrl && box3dFailedUrl !== rawBox3dUrl);
+  const bundleHeroCoverUrl = useBox3d ? rawBox3dUrl : themeCoverUrl;
+  const bundleBannerUrl = safeUrl(activeGame?.banner);
+  const bundleBgUrl = safeUrl(activeGame?.background);
+  const bundleClearLogoUrl = safeUrl(activeGame?.clear_logo);
+  const bundleRequests = useMemo<ImageBundleRequest[]>(() => {
+    const list: ImageBundleRequest[] = [];
+    if (bundleHeroCoverUrl) list.push({ url: bundleHeroCoverUrl, width: 720 });
+    if (themeCoverUrl && !peekCoverAccent(themeCoverUrl).hit) {
+      list.push({ url: themeCoverUrl, width: 64 });
+    }
+    if (bundleClearLogoUrl) list.push({ url: bundleClearLogoUrl, width: 720 });
+    if (bundleBannerUrl) list.push({ url: bundleBannerUrl, width: 720 });
+    if (bundleBgUrl) list.push({ url: bundleBgUrl, width: 1280 });
+    for (const shot of activeGame?.screenshots ?? []) {
+      const safeShot = safeUrl(shot);
+      if (safeShot) list.push({ url: safeShot, width: 720 });
+    }
+    return list;
+  }, [bundleHeroCoverUrl, themeCoverUrl, bundleClearLogoUrl, bundleBannerUrl, bundleBgUrl, activeGame?.screenshots]);
+  const imageBundle = useImageBundle(bundleRequests);
+
   const [coverAccent, setCoverAccent] = useState<{
     url: string | null;
     rgb: RgbColor | null;
-    done: boolean;
   }>(() => {
     const cached = peekCoverAccent(themeCoverUrl);
-    return { url: themeCoverUrl, rgb: cached.color, done: !themeCoverUrl || cached.hit };
+    return { url: themeCoverUrl, rgb: cached.color };
   });
-  const [coverWaitExpired, setCoverWaitExpired] = useState(false);
+
+  const accentThumb = imageBundle.get(themeCoverUrl, 64);
 
   useEffect(() => {
-    setCoverWaitExpired(false);
     if (!themeCoverUrl) {
-      setCoverAccent({ url: null, rgb: null, done: true });
+      setCoverAccent({ url: null, rgb: null });
       return;
     }
 
     const cached = peekCoverAccent(themeCoverUrl);
     if (cached.hit) {
-      setCoverAccent({ url: themeCoverUrl, rgb: cached.color, done: true });
+      setCoverAccent({ url: themeCoverUrl, rgb: cached.color });
       return;
     }
 
-    setCoverAccent({ url: themeCoverUrl, rgb: null, done: false });
+    setCoverAccent({ url: themeCoverUrl, rgb: null });
+    let cancelled = false;
+
+    if (accentThumb.src) {
+      void extractCoverAccentFromDataUrl(themeCoverUrl, accentThumb.src).then((rgb) => {
+        if (!cancelled) {
+          setCoverAccent({ url: themeCoverUrl, rgb });
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (accentThumb.pending) {
+      return;
+    }
+
     const controller = new AbortController();
     void extractCoverAccent(themeCoverUrl, controller.signal).then((rgb) => {
-      if (!controller.signal.aborted) {
-        setCoverAccent({ url: themeCoverUrl, rgb, done: true });
+      if (!controller.signal.aborted && !cancelled) {
+        setCoverAccent({ url: themeCoverUrl, rgb });
       }
     });
-    return () => controller.abort();
-  }, [themeCoverUrl]);
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [themeCoverUrl, accentThumb.src, accentThumb.pending]);
 
   const cachedCover = peekCoverAccent(themeCoverUrl);
   const activeDominantRgb = cachedCover.hit
@@ -387,21 +497,67 @@ export function GamePage() {
     : coverAccent.url === themeCoverUrl
       ? coverAccent.rgb
       : null;
-  const isCoverPending =
-    Boolean(themeCoverUrl) &&
-    !cachedCover.hit &&
-    (coverAccent.url !== themeCoverUrl || !coverAccent.done);
-
-  useEffect(() => {
-    if ((!activeGame && !seed) || !isCoverPending) return;
-    const timer = window.setTimeout(() => setCoverWaitExpired(true), 1500);
-    return () => window.clearTimeout(timer);
-  }, [activeGame, seed, isCoverPending]);
 
   const coverTheme = useMemo(
     () => (activeDominantRgb ? buildCoverAccentTheme(activeDominantRgb, theme) : null),
     [activeDominantRgb, theme],
   );
+  const bannerEntry = imageBundle.get(bundleBannerUrl, 720);
+  const heroBannerUrl = bannerEntry.src ?? (bannerEntry.pending ? null : thumbUrl(bundleBannerUrl, 720));
+  const bannerImgRef = useRef<HTMLImageElement>(null);
+  const [bannerState, setBannerState] = useState<{
+    url: string | null;
+    loaded: boolean;
+    failed: boolean;
+  }>({ url: heroBannerUrl, loaded: false, failed: false });
+  const bannerLoaded = bannerState.url === heroBannerUrl && bannerState.loaded;
+  const bannerFailed = bannerState.url === heroBannerUrl && bannerState.failed;
+
+  useEffect(() => {
+    if (heroBannerUrl && bannerImgRef.current?.complete && bannerImgRef.current.naturalWidth > 0) {
+      setBannerState({ url: heroBannerUrl, loaded: true, failed: false });
+    }
+  }, [heroBannerUrl]);
+  const bgEntry = imageBundle.get(bundleBgUrl, 1280);
+  const globalBgUrl = bgEntry.src ?? (bgEntry.pending ? null : thumbUrl(bundleBgUrl, 1280));
+  const bgImgRef = useRef<HTMLImageElement>(null);
+  const [backdropHost, setBackdropHost] = useState<HTMLElement | null>(() =>
+    typeof document !== 'undefined' ? document.getElementById('main-backdrop') : null,
+  );
+  const [bgState, setBgState] = useState<{
+    url: string | null;
+    loaded: boolean;
+    failed: boolean;
+  }>({ url: globalBgUrl, loaded: false, failed: false });
+  const bgLoaded = bgState.url === globalBgUrl && bgState.loaded;
+  const bgFailed = bgState.url === globalBgUrl && bgState.failed;
+
+  useEffect(() => {
+    setBackdropHost(document.getElementById('main-backdrop'));
+  }, []);
+
+  useEffect(() => {
+    if (globalBgUrl && bgImgRef.current?.complete && bgImgRef.current.naturalWidth > 0) {
+      setBgState({ url: globalBgUrl, loaded: true, failed: false });
+    }
+  }, [globalBgUrl, backdropHost]);
+  const clearLogoEntry = imageBundle.get(bundleClearLogoUrl, 720);
+  const clearLogoUrl = clearLogoEntry.src ?? (clearLogoEntry.pending ? null : thumbUrl(bundleClearLogoUrl, 720));
+  const clearLogoImgRef = useRef<HTMLImageElement>(null);
+  const [clearLogoState, setClearLogoState] = useState<{
+    url: string | null;
+    loaded: boolean;
+    failed: boolean;
+  }>({ url: clearLogoUrl, loaded: false, failed: false });
+  const clearLogoLoaded = clearLogoState.url === clearLogoUrl && clearLogoState.loaded;
+  const clearLogoFailed = clearLogoState.url === clearLogoUrl && clearLogoState.failed;
+  const hasClearLogo = Boolean(bundleClearLogoUrl && !clearLogoFailed);
+
+  useEffect(() => {
+    if (clearLogoUrl && clearLogoImgRef.current?.complete && clearLogoImgRef.current.naturalWidth > 0) {
+      setClearLogoState({ url: clearLogoUrl, loaded: true, failed: false });
+    }
+  }, [clearLogoUrl]);
   const scopedThemeStyle = coverTheme
     ? ({
         '--retro-accent': coverTheme.accent,
@@ -419,28 +575,30 @@ export function GamePage() {
 
   useEffect(() => {
     if (parsedFileIndex === null || !activeGame?.downloads?.length) return;
-    const frame = window.requestAnimationFrame(() => {
-      smoothScrollToElement(document.getElementById('game-files'), { offset: 16 });
-    });
-    return () => window.cancelAnimationFrame(frame);
+    setFilesOpen(true);
   }, [parsedFileIndex, activeGame?.downloads?.length]);
 
   const canRequestAi = hasHfKey || allowServerToken;
   const aiTitle = (activeGame?.name || seed?.title || '').trim();
   const sourceDescription = activeGame?.description ?? null;
+  const forceAiRefreshRef = useRef(false);
   const aiQuery = useQuery({
     queryKey: ['ai-description', source, url, activeModel, sourceDescription ?? ''],
-    queryFn: ({ signal }) =>
-      aiApi.describeGame(
+    queryFn: ({ signal }) => {
+      const forceRefresh = forceAiRefreshRef.current;
+      forceAiRefreshRef.current = false;
+      return aiApi.describeGame(
         {
           apiKey: hfApiKey,
           model: activeModel,
           title: aiTitle,
           console: seed?.console || null,
           sourceDescription,
+          forceRefresh,
         },
         signal,
-      ),
+      );
+    },
     enabled: Boolean(valid && detailsReady && !result.isError && aiTitle && (hasHfKey || (descriptionMode === 'ai' && allowServerToken))),
     staleTime: Infinity,
     retry: false,
@@ -468,6 +626,9 @@ export function GamePage() {
     }
   };
   if (!valid) return <EmptyState title="Endereço de jogo inválido" description="Selecione um jogo nos resultados de pesquisa."><Link to="/explore" className={button}>Voltar para explorar</Link></EmptyState>;
+  if (!sourceAvailable && !activeGame && !seed) {
+    return <EmptyState title="Fonte indisponível" description={`A fonte “${getLabel(source)}” não está carregada no servidor no momento.`}><Link to="/explore" className={button}>Voltar para explorar</Link></EmptyState>;
+  }
   if (!activeGame && !seed) {
     return result.error ? (
       <ErrorState message={result.error.message} retry={() => void result.refetch()} loading={result.isFetching} />
@@ -476,9 +637,6 @@ export function GamePage() {
         <LoadingState label="Consultando os detalhes e arquivos na fonte…" ariaLabel="Carregando detalhes do jogo" />
       </div>
     );
-  }
-  if (isCoverPending && !coverWaitExpired) {
-    return <LoadingState label="Preparando a página do jogo…" ariaLabel="Carregando detalhes do jogo" />;
   }
 
   const item: CatalogItem = {
@@ -490,15 +648,156 @@ export function GamePage() {
     size: seed?.size || null,
     downloads: seed?.downloads ?? null,
   };
-  const tone = sourceGlows[source];
+  const heroCoverSrc = useBox3d ? rawBox3dUrl : item.icon;
+  const heroBoxEntry = imageBundle.get(heroCoverSrc, 720);
+  const mergedDownloads: DownloadRow[] | null = (() => {
+    const rows: DownloadRow[] = [];
+    if (activeGame?.downloads) {
+      activeGame.downloads.forEach((file, idx) => {
+        rows.push({
+          ...file,
+          provider: file.provider ?? source,
+          provider_label: file.provider_label ?? getLabel(file.provider ?? source),
+          gameUrl: url,
+          fileIndex: idx,
+        });
+      });
+    }
+    secondaryVariants.forEach((variant, vIdx) => {
+      const qData = secondaryQueries[vIdx]?.data;
+      if (!qData?.game.downloads) return;
+      const vLabel = qData.label || variant.provider_label || getLabel(variant.provider);
+      qData.game.downloads.forEach((file, fIdx) => {
+        rows.push({
+          ...file,
+          provider: file.provider ?? variant.provider,
+          provider_label: file.provider_label ?? vLabel,
+          gameUrl: variant.url,
+          fileIndex: fIdx,
+        });
+      });
+    });
+    if (rows.length > 0) return rows;
+    return activeGame?.downloads ? [] : null;
+  })();
+
+  const providerStatuses: ProviderStatusEntry[] = (() => {
+    type Bucket = {
+      provider: Source;
+      label: string;
+      loading: boolean;
+      success: boolean;
+      fileCount: number;
+      errorMessage?: string;
+      retries: Array<() => void>;
+    };
+    const buckets = new Map<Source, Bucket>();
+    const ensure = (prov: Source, fallbackLabel?: string): Bucket => {
+      let existing = buckets.get(prov);
+      if (!existing) {
+        existing = {
+          provider: prov,
+          label: fallbackLabel || getLabel(prov),
+          loading: false,
+          success: false,
+          fileCount: 0,
+          retries: [],
+        };
+        buckets.set(prov, existing);
+      }
+      return existing;
+    };
+
+    const primaryBucket = ensure(source, result.data?.label || streamed?.label || getLabel(source));
+    if (!sourceAvailable) {
+      primaryBucket.errorMessage = 'Fonte indisponível no momento.';
+    } else if (result.isFetching || (!downloadsReady && !result.isError)) {
+      primaryBucket.loading = true;
+    } else if (result.isError) {
+      primaryBucket.errorMessage = result.error.message;
+      primaryBucket.retries.push(() => {
+        void result.refetch();
+      });
+    } else if (downloadsReady || saved?.game) {
+      primaryBucket.success = true;
+      primaryBucket.fileCount += activeGame?.downloads?.length ?? 0;
+    } else {
+      primaryBucket.loading = true;
+    }
+
+    secondaryVariants.forEach((variant, vIdx) => {
+      const q = secondaryQueries[vIdx];
+      const bucket = ensure(variant.provider, variant.provider_label || getLabel(variant.provider));
+      if (!q) return;
+      if (q.isFetching || (q.isPending && valid)) {
+        bucket.loading = true;
+      } else if (q.data) {
+        bucket.success = true;
+        bucket.label = q.data.label || bucket.label;
+        bucket.fileCount += q.data.game.downloads?.length ?? 0;
+      } else if (q.isError) {
+        if (!bucket.errorMessage) bucket.errorMessage = q.error.message;
+        bucket.retries.push(() => {
+          void q.refetch();
+        });
+      }
+    });
+
+    return Array.from(buckets.values()).map((bucket) => ({
+      provider: bucket.provider,
+      label: bucket.label,
+      state: bucket.loading ? 'loading' : bucket.success ? 'success' : 'error',
+      fileCount: bucket.fileCount,
+      errorMessage: bucket.errorMessage,
+      onRetry:
+        bucket.retries.length > 0
+          ? () => {
+              bucket.retries.forEach((fn) => fn());
+            }
+          : undefined,
+    }));
+  })();
+  const effectiveDownloadsCount = mergedDownloads?.length ?? activeGame?.downloads?.length ?? 0;
+  const tone = getThemeTokens(source);
+  const sourceLabel = getLabel(source);
   const effectiveSize = item.size || activeGame?.downloads?.find((file) => file.size)?.size || null;
   const hasDownloads = item.downloads != null && Number.isFinite(item.downloads);
   const subtitleParts = [activeGame?.publisher, activeGame?.release_date].filter(Boolean);
   const aiUnavailable = aiQuery.data?.available === false;
   const heroLume = coverTheme?.accent ?? tone.lume;
+  const hasGlobalBg = Boolean(globalBgUrl && !bgFailed);
+  const surfaceCardClass = hasGlobalBg ? 'bg-surface/90 backdrop-blur-[2px]' : 'bg-surface';
 
   return (
     <div style={scopedThemeStyle} className="space-y-4 transition-colors duration-300 sm:space-y-5">
+      {backdropHost &&
+        globalBgUrl &&
+        !bgFailed &&
+        createPortal(
+          <div
+            className="relative h-[460px] w-full sm:h-[560px] lg:h-[640px]"
+            style={{
+              maskImage: 'linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.7) 40%, rgba(0, 0, 0, 0.2) 75%, transparent 100%)',
+              WebkitMaskImage: 'linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.7) 40%, rgba(0, 0, 0, 0.2) 75%, transparent 100%)',
+            }}
+          >
+            <img
+              ref={bgImgRef}
+              src={globalBgUrl}
+              alt=""
+              loading="eager"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onLoad={() => setBgState({ url: globalBgUrl, loaded: true, failed: false })}
+              onError={() => setBgState({ url: globalBgUrl, loaded: false, failed: true })}
+              className={`size-full object-cover object-top transition-opacity duration-700 ${
+                bgLoaded ? (theme === 'dark' ? 'opacity-30' : 'opacity-20') : 'opacity-0'
+              }`}
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-canvas/35 to-canvas" />
+          </div>,
+          backdropHost,
+        )}
       <nav aria-label="Localização" className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
         <Link to="/explore" className="transition-colors hover:text-ink">Explorar</Link>
         <ChevronRight size={12} className="shrink-0 text-muted/70" />
@@ -511,12 +810,18 @@ export function GamePage() {
           </>
         )}
         <span className="inline-flex shrink-0 items-center gap-1.5">
-          <span aria-hidden="true" className={`size-1.5 rounded-full ${tone.dot}`} />
-          {sourceLabels[source]}
+          <span aria-hidden="true" className={`size-1.5 rounded-full ${!sourceAvailable ? 'bg-muted' : tone.dot}`} />
+          {!sourceAvailable ? `${sourceLabel} · fonte indisponível` : sourceLabel}
         </span>
         <ChevronRight size={12} className="shrink-0 text-muted/70" />
         <span className="min-w-0 truncate font-medium text-ink">{item.title || 'Detalhes do jogo'}</span>
       </nav>
+
+      {!sourceAvailable && (
+        <p className="rounded-xl border border-line bg-inset/60 px-3.5 py-2.5 text-xs text-muted">
+          Fonte indisponível no momento. Exibindo informações salvas na biblioteca local.
+        </p>
+      )}
 
       {result.error && (
         <>
@@ -527,8 +832,33 @@ export function GamePage() {
 
       <section
         style={{ '--lume-color': heroLume } as CSSProperties}
-        className="retro-rise retro-lume-rim relative isolate overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5 lg:p-6"
+        className={`retro-rise retro-lume-rim relative isolate overflow-hidden rounded-2xl border border-line ${surfaceCardClass} p-4 shadow-sm sm:p-5 lg:p-6`}
       >
+        {heroBannerUrl && !bannerFailed && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 -z-20 w-[60%] overflow-hidden"
+            style={{
+              maskImage: 'linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 30%, rgba(0, 0, 0, 0.85) 70%, black 100%)',
+              WebkitMaskImage: 'linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 30%, rgba(0, 0, 0, 0.85) 70%, black 100%)',
+            }}
+          >
+            <img
+              ref={bannerImgRef}
+              src={heroBannerUrl}
+              alt=""
+              loading="eager"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onLoad={() => setBannerState({ url: heroBannerUrl, loaded: true, failed: false })}
+              onError={() => setBannerState({ url: heroBannerUrl, loaded: false, failed: true })}
+              className={`size-full object-cover object-right transition-opacity duration-500 ${
+                bannerLoaded ? (theme === 'dark' ? 'opacity-30' : 'opacity-25') : 'opacity-0'
+              }`}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-surface/70 via-transparent to-surface/25" />
+          </div>
+        )}
         <div
           aria-hidden="true"
           className="retro-spectrum pointer-events-none absolute inset-x-0 top-0 h-[2px]"
@@ -548,9 +878,29 @@ export function GamePage() {
           className="retro-grain pointer-events-none absolute inset-0 -z-10"
         />
 
-        <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-3.5 sm:grid-cols-[152px_minmax(0,1fr)] sm:gap-x-6 sm:gap-y-0 lg:grid-cols-[168px_minmax(0,1fr)]">
-          <div className="row-span-1 self-start rounded-xl border border-line/80 bg-inset/80 p-1.5 shadow-sm transition-transform duration-200 hover:scale-[1.02] sm:row-span-2 sm:self-center">
-            <Artwork src={item.icon} title={item.title || 'Capa do jogo'} className="mx-auto aspect-[3/4] max-h-[124px] w-full rounded-lg bg-surface/60 sm:max-h-[224px] sm:rounded-xl" fit="contain" />
+        <div
+          className={
+            hasClearLogo
+              ? 'grid grid-cols-[116px_minmax(0,1fr)] gap-x-4 gap-y-3.5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-6 sm:gap-y-0 lg:grid-cols-[220px_minmax(0,1fr)_minmax(220px,320px)] xl:grid-cols-[244px_minmax(0,1fr)_minmax(280px,420px)]'
+              : 'grid grid-cols-[116px_minmax(0,1fr)] gap-x-4 gap-y-3.5 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-6 sm:gap-y-0 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[244px_minmax(0,1fr)]'
+          }
+        >
+          <div className="row-span-1 self-start transition-transform duration-200 hover:scale-[1.03] sm:row-span-2 sm:self-center">
+            <Artwork
+              src={heroCoverSrc}
+              resolvedSrc={heroBoxEntry.src}
+              deferLoad={heroBoxEntry.pending}
+              title={item.title || 'Capa do jogo'}
+              thumbWidth={720}
+              eager
+              transparent
+              onError={() => {
+                if (useBox3d && rawBox3dUrl) setBox3dFailedUrl(rawBox3dUrl);
+              }}
+              className="mx-auto h-[144px] w-full sm:h-[236px] lg:h-[268px] xl:h-[288px]"
+              imgClassName="drop-shadow-[0_12px_22px_rgba(0,0,0,0.45)]"
+              fit="contain"
+            />
           </div>
 
           <div className="min-w-0 self-center">
@@ -570,8 +920,8 @@ export function GamePage() {
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-inset/80 px-2.5 py-0.5 text-[11px] font-medium text-muted">
-                <span aria-hidden="true" className={`size-1.5 rounded-full ${tone.dot}`} />
-                {sourceLabels[source]}
+                <span aria-hidden="true" className={`size-1.5 rounded-full ${!sourceAvailable ? 'bg-muted' : tone.dot}`} />
+                {!sourceAvailable ? `${sourceLabel} · fonte indisponível` : sourceLabel}
               </span>
             </div>
 
@@ -615,26 +965,23 @@ export function GamePage() {
             </div>
           </div>
 
-          <div className="col-span-2 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3 sm:col-span-1 sm:mt-4 sm:pt-3.5">
-            <a
-              href="#game-files"
+          <div className="col-span-2 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3 sm:col-span-1 sm:col-start-2 sm:mt-4 sm:pt-3.5">
+            <button
+              type="button"
               aria-label="Ver arquivos"
-              onClick={(e) => {
-                e.preventDefault();
-                smoothScrollToElement(document.getElementById('game-files'), { offset: 16 });
-              }}
+              onClick={() => setFilesOpen(true)}
               className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[10px] bg-accent px-3.5 py-1.5 text-xs font-semibold text-on-accent shadow-md transition-all duration-150 hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-10 sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px]"
             >
               <ArrowDownToLine size={14} />
               Ver arquivos
-              {Boolean(activeGame?.downloads?.length) ? (
+              {effectiveDownloadsCount > 0 ? (
                 <span aria-hidden="true" className="retro-field-in rounded bg-black/15 px-1.5 py-0.2 font-mono text-[10px] tabular-nums">
-                  {activeGame?.downloads?.length}
+                  {effectiveDownloadsCount}
                 </span>
-              ) : loadingFiles ? (
+              ) : loadingFiles || anySecondaryFetching ? (
                 <LoaderCircle size={12} className="animate-spin opacity-80" aria-hidden="true" />
               ) : null}
-            </a>
+            </button>
             <button className={`${button} rounded-[10px]`} onClick={() => save(item, activeGame)} disabled={saved?.inLibrary}>
               {saved?.inLibrary ? <Check size={14} className="retro-pop" /> : <BookOpen size={14} />}
               {saved?.inLibrary ? 'Na biblioteca' : 'Adicionar à biblioteca'}
@@ -648,16 +995,38 @@ export function GamePage() {
               <Heart size={15} fill={saved?.favorite ? 'currentColor' : 'none'} className={saved?.favorite ? 'retro-pop' : ''} />
             </button>
           </div>
+
+          {clearLogoUrl && !clearLogoFailed && (
+            <div className="hidden items-center justify-center pr-6 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex xl:pr-12">
+              <img
+                ref={clearLogoImgRef}
+                src={clearLogoUrl}
+                alt={item.title || 'Clear logo do jogo'}
+                loading="eager"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onLoad={() => setClearLogoState({ url: clearLogoUrl, loaded: true, failed: false })}
+                onError={() => setClearLogoState({ url: clearLogoUrl, loaded: false, failed: true })}
+                className={`max-h-[156px] max-w-full object-contain object-center drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-opacity duration-300 xl:max-h-[184px] ${
+                  clearLogoLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            </div>
+          )}
         </div>
       </section>
 
       <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_304px]">
         <div className="min-w-0 space-y-4 sm:space-y-5">
           <SmoothHeight>
-            <ScreenshotGallery key={itemId(item)} images={activeGame?.screenshots ?? null} />
+            <ScreenshotGallery
+              key={itemId(item)}
+              images={activeGame?.screenshots ?? null}
+              resolveImage={(shotUrl) => imageBundle.get(shotUrl, 720)}
+            />
           </SmoothHeight>
           <section
-            className="retro-rise grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5"
+            className={`retro-rise grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-2xl border border-line ${surfaceCardClass} p-4 shadow-sm sm:p-5`}
             style={{ '--stagger': 1 } as CSSProperties}
           >
             <h2 className="font-display text-sm font-semibold tracking-tight text-ink sm:text-base">Sobre este jogo</h2>
@@ -795,7 +1164,10 @@ export function GamePage() {
                           <button
                             type="button"
                             disabled={aiQuery.isFetching}
-                            onClick={() => void aiQuery.refetch()}
+                            onClick={() => {
+                              forceAiRefreshRef.current = true;
+                              void aiQuery.refetch();
+                            }}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-inset/80 px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:bg-hover disabled:opacity-40"
                           >
                             <RotateCw size={12} className={aiQuery.isFetching ? 'animate-spin' : ''} aria-hidden="true" />
@@ -821,14 +1193,20 @@ export function GamePage() {
         />
       </div>
 
-      <DownloadTable
-        files={activeGame?.downloads ?? null}
-        item={item}
-        live={Boolean(result.data || streamed) && !result.isError}
-        highlightedFileIndex={parsedFileIndex}
-        loadingFiles={loadingFiles}
-        resolvingLinks={resolvingLinks}
-      />
+      <ProviderStatusBar entries={providerStatuses} />
+
+      {filesOpen && (
+        <DownloadTable
+          files={mergedDownloads}
+          item={item}
+          game={activeGame}
+          live={sourceAvailable && ((Boolean(result.data || streamed) && !result.isError) || secondaryQueries.some((q) => Boolean(q.data)))}
+          onClose={() => setFilesOpen(false)}
+          highlightedFileIndex={parsedFileIndex}
+          loadingFiles={loadingFiles && !mergedDownloads?.length}
+          providers={providerStatuses}
+        />
+      )}
     </div>
   );
 }

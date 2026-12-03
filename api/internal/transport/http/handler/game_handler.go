@@ -1,10 +1,13 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -13,6 +16,24 @@ import (
 	"retromancy/api/internal/domain"
 	"retromancy/api/internal/ports"
 )
+
+func logUpstreamFailure(logger *slog.Logger, ctx context.Context, msg string, err error, attrs ...any) {
+	if logger == nil || errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+		return
+	}
+	cause := err
+	for {
+		var appErr *domain.AppError
+		if !errors.As(cause, &appErr) || appErr == nil || appErr.Err == nil {
+			break
+		}
+		cause = appErr.Err
+	}
+	args := make([]any, 0, len(attrs)+4)
+	args = append(args, attrs...)
+	args = append(args, "error", err, "cause", cause)
+	logger.Error(msg, args...)
+}
 
 // GameHandler handles GET /api/game (both JSON and progressive SSE streaming).
 type GameHandler struct {
@@ -30,14 +51,25 @@ func NewGameHandler(service ports.GameService, logger *slog.Logger) *GameHandler
 func (h *GameHandler) Get(c *gin.Context) {
 	source := c.Query("source")
 	gameURL := c.Query("url")
+	var lbID int64
+	if rawID := strings.TrimSpace(c.Query("launchbox_id")); rawID != "" {
+		if parsed, err := strconv.ParseInt(rawID, 10, 64); err == nil && parsed > 0 {
+			lbID = parsed
+		}
+	}
+	hint := ports.GameLookupHint{
+		Title:       strings.TrimSpace(c.Query("title")),
+		Platform:    strings.TrimSpace(c.Query("platform")),
+		LaunchBoxID: lbID,
+	}
 
 	wantsStream := strings.Contains(c.GetHeader("Accept"), "text/event-stream") || c.Query("stream") == "1"
 	if !wantsStream {
-		resp, err := h.service.GetDetails(c.Request.Context(), source, gameURL)
+		resp, err := h.service.GetDetailsWithHint(c.Request.Context(), source, gameURL, hint)
 		if err != nil {
 			status, msg := domain.StatusFromError(err, "Não foi possível carregar este jogo. Tente novamente.")
-			if status >= 500 && h.logger != nil {
-				h.logger.Error("game details failed", "source", source, "error", err)
+			if status >= 500 {
+				logUpstreamFailure(h.logger, c.Request.Context(), "game details failed", err, "source", source, "url", gameURL)
 			}
 			c.JSON(status, gin.H{"error": msg})
 			return
@@ -67,13 +99,13 @@ func (h *GameHandler) Get(c *gin.Context) {
 		c.Writer.Flush()
 	}
 
-	_, err := h.service.StreamDetails(c.Request.Context(), source, gameURL, func(stage string, resp domain.GameResponse) {
+	_, err := h.service.StreamDetailsWithHint(c.Request.Context(), source, gameURL, hint, func(stage string, resp domain.GameResponse) {
 		writeEvent(stage, resp)
 	})
 	if err != nil {
 		status, msg := domain.StatusFromError(err, "Não foi possível carregar este jogo. Tente novamente.")
-		if status >= 500 && h.logger != nil {
-			h.logger.Error("game details stream failed", "source", source, "error", err)
+		if status >= 500 {
+			logUpstreamFailure(h.logger, c.Request.Context(), "game details stream failed", err, "source", source, "url", gameURL)
 		}
 		if !headersWritten {
 			c.JSON(status, gin.H{"error": msg})

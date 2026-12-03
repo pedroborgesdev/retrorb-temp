@@ -1,0 +1,163 @@
+schema_version: 1
+
+provider:
+  id: romsgames
+  label: RomsGames
+  base_url: https://www.romsgames.net
+  domain: www.romsgames.net
+  timeout_seconds: 15
+  search_budget_seconds: 18
+  headers:
+    Accept: text/html,application/xhtml+xml
+    Referer: https://www.romsgames.net/
+    User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36
+  presentation:
+    palette: teal
+    texture: dots
+
+network:
+  allow_any_public_image_host: true
+  allow_any_public_download_host: true
+
+search:
+  unpaginated: true
+  request:
+    method: GET
+    path: /search/
+    query:
+      q: "{{query}}"
+  results:
+    selector: a.shadow-lg
+    url_must_contain: -rom-
+    console_url_template: "{slug}-rom-"
+    pre_filter_before_enrich: true
+    max_items: 100
+    fields:
+      title:
+        selector: img
+        from: attribute
+        attribute: alt
+        required: true
+        transforms: [trim, collapse_whitespace]
+        fallback:
+          selector: div.text-gray-900
+          from: text
+          required: true
+          transforms: [trim, collapse_whitespace]
+      url:
+        from: attribute
+        attribute: href
+        required: true
+        transforms: [absolute_url]
+      icon:
+        selector: img
+        from: attribute
+        attribute: src
+        exclude_contains: [/image/no-cover.]
+        transforms: [absolute_url]
+  enrich:
+    max_workers: 4
+    only_if_missing: [console, size]
+    fields:
+      console:
+        from: json_ld
+        json_path: gamePlatform
+        transforms: [trim, collapse_whitespace]
+      size:
+        from: json_ld
+        json_path: fileSize
+        transforms: [trim, collapse_whitespace]
+
+details:
+  request:
+    method: GET
+    url: "{{game_url}}"
+  fields:
+    name:
+      selector: h1
+      from: text
+      required: true
+      transforms: [trim, collapse_whitespace]
+      fallback:
+        from: json_ld
+        json_path: name
+        required: true
+        transforms: [trim, collapse_whitespace]
+    description:
+      from: json_ld
+      json_path: description
+      transforms: [strip_tags]
+    publisher:
+      from: json_ld
+      json_path: publisher.name
+      fallback:
+        from: json_ld
+        json_path: publisher.0.name
+        fallback:
+          from: json_ld
+          json_path: publisher
+    regions:
+      selector: 'div.mb-4:has(img[src*="-flag."])'
+      from: text
+      transforms: [trim, collapse_whitespace]
+    icon:
+      from: json_ld
+      json_path: image
+      transforms: [absolute_url]
+    screenshots:
+      from: json_ld
+      json_path: screenshot
+      all: true
+      transforms: [absolute_url]
+    stars_rate:
+      from: json_ld
+      json_path: aggregateRating.ratingValue
+      transforms: [parse_float]
+    reviews_count:
+      from: json_ld
+      json_path: aggregateRating.ratingCount
+      transforms: [strip_commas, parse_int]
+  download_pipeline:
+    max_workers: 4
+    items:
+      from_regex:
+        pattern: "(?i)data-media-id=[\"'](\\d+)[\"']"
+        group: 1
+        var_name: media_id
+        dedupe: true
+      max_items: 50
+    per_item_steps:
+      - if_present: media_id
+        request:
+          method: POST
+          url: "{{game_url}}/?download"
+          form:
+            mediaId: "{{media_id}}"
+          headers:
+            Accept: application/json
+            Origin: "{{base_url}}"
+            Referer: "{{game_url}}/"
+            X-Requested-With: XMLHttpRequest
+        response_type: json
+        extract_fields:
+          filename:
+            from: json
+            json_path: downloadName
+            transforms: [url_unescape, trim]
+            fallback:
+              from: json
+              json_path: media.name
+              transforms: [trim]
+          type:
+            from: json
+            json_path: media.MediaResources.0.mimeType
+            fallback:
+              from: json
+              json_path: media.type
+          size:
+            from: json
+            json_path: media.size
+            transforms: [format_bytes]
+          download_url:
+            from: json
+            json_path: downloadUrl

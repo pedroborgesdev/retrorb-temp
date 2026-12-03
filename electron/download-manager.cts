@@ -15,6 +15,14 @@ export function sanitizeLocalFilename(value) {
   return `${path.basename(basename, path.extname(basename)).slice(0, 150)}${extension}`;
 }
 
+export function sanitizePathSegment(value) {
+  if (typeof value !== 'string') return null;
+  let cleaned = [...value.trim()].filter((char) => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127).join('');
+  cleaned = cleaned.replace(/[<>:"/\\|?*]/g, '_').replace(/^[ .]+|[ .]+$/g, '');
+  if (!cleaned || cleaned === '.' || cleaned === '..' || cleaned.length > 180) return null;
+  return cleaned;
+}
+
 async function exists(value) {
   try { await stat(value); return true; } catch (error) {
     if (error.code === 'ENOENT') return false;
@@ -48,6 +56,7 @@ export class DownloadManager {
   reservations = new Map();
   active = new Map();
   running = new Map();
+  requestHeaders = new Map();
   listeners = new Set();
 
   constructor(options) { this.options = options; }
@@ -64,20 +73,26 @@ export class DownloadManager {
     for (const listener of this.listeners) listener(snapshot);
   }
 
-  async reserve(filename, id) {
-    await mkdir(this.options.root, { recursive: true });
+  async reserve(filename, id, targetDir = this.options.root) {
+    const resolvedRoot = path.resolve(this.options.root);
+    const resolvedDir = path.resolve(targetDir);
+    const rel = path.relative(resolvedRoot, resolvedDir);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) {
+      throw new Error('Caminho de destino inválido.');
+    }
+    await mkdir(resolvedDir, { recursive: true });
     const extension = path.extname(filename);
     const stem = path.basename(filename, extension);
     for (let suffix = 0; suffix < 10_000; suffix += 1) {
       const candidate = suffix === 0 ? filename : `${stem} (${suffix})${extension}`;
-      const finalPath = path.join(this.options.root, candidate);
-      const lockPath = path.join(this.options.root, `.${candidate}.retromancy.lock`);
+      const finalPath = path.join(resolvedDir, candidate);
+      const lockPath = path.join(resolvedDir, `.${candidate}.retromancy.lock`);
       let lock;
       try {
         lock = await open(lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY);
         await lock.close();
         if (await exists(finalPath)) { await unlink(lockPath); continue; }
-        return { finalPath, lockPath, partialPath: path.join(this.options.root, `.${candidate}.${id}.part`) };
+        return { targetDir: resolvedDir, finalPath, lockPath, partialPath: path.join(resolvedDir, `.${candidate}.${id}.part`) };
       } catch (error) {
         await lock?.close().catch(() => undefined);
         if (error.code === 'EEXIST') continue;
@@ -87,16 +102,22 @@ export class DownloadManager {
     throw new Error('Não foi possível reservar um nome para o arquivo.');
   }
 
-  async start(request) {
+  async start(request, requestHeaders = {}) {
     const id = randomUUID();
     const filename = sanitizeLocalFilename(request.filename);
-    const reserved = await this.reserve(filename, id);
+    const consoleSeg = sanitizePathSegment(request.consoleName);
+    const codeSeg = sanitizePathSegment(request.romCode);
+    const targetDir = consoleSeg && codeSeg
+      ? path.join(this.options.root, consoleSeg, codeSeg)
+      : this.options.root;
+    const reserved = await this.reserve(filename, id, targetDir);
     const task = {
       ...request, filename, id, status: 'queued', receivedBytes: 0, totalBytes: null,
       startedAt: new Date().toISOString(), completedAt: null, destination: null,
-      error: null, platform: 'desktop',
+      installDir: reserved.targetDir, error: null, platform: 'desktop',
     };
     this.tasks.set(id, task);
+    this.requestHeaders.set(id, { ...requestHeaders });
     this.reservations.set(id, reserved);
     const active = { controller: new AbortController(), ...reserved };
     this.active.set(id, active);
@@ -141,6 +162,7 @@ export class DownloadManager {
       await unlink(reserved.partialPath).catch(() => undefined);
       await unlink(reserved.lockPath).catch(() => undefined);
       this.reservations.delete(id);
+      this.requestHeaders.delete(id);
     }
     this.tasks.delete(id);
     const cancelled = {
@@ -162,6 +184,7 @@ export class DownloadManager {
       await unlink(reserved.lockPath).catch(() => undefined);
       this.reservations.delete(id);
       this.tasks.delete(id);
+      this.requestHeaders.delete(id);
     }));
   }
 
@@ -173,8 +196,10 @@ export class DownloadManager {
       if (active.controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
       task.status = 'downloading';
       this.emit(task);
-      const fetchInit = resumeOffset > 0
-        ? { signal: active.controller.signal, headers: { Range: `bytes=${resumeOffset}-` } }
+      const headers = { ...(this.requestHeaders.get(task.id) ?? {}) };
+      if (resumeOffset > 0) headers.Range = `bytes=${resumeOffset}-`;
+      const fetchInit = Object.keys(headers).length > 0
+        ? { signal: active.controller.signal, headers }
         : { signal: active.controller.signal };
       const response = await this.options.fetcher(this.options.endpoint(task), fetchInit);
       if (!response.ok || !response.body) {
@@ -228,6 +253,7 @@ export class DownloadManager {
       await rename(active.partialPath, active.finalPath);
       await unlink(active.lockPath);
       this.reservations.delete(task.id);
+      this.requestHeaders.delete(task.id);
       task.status = 'completed';
       task.completedAt = new Date().toISOString();
       task.destination = active.finalPath;
@@ -242,6 +268,7 @@ export class DownloadManager {
         await unlink(active.lockPath).catch(() => undefined);
         this.reservations.delete(task.id);
         this.tasks.delete(task.id);
+        this.requestHeaders.delete(task.id);
         task.status = 'cancelled';
         task.completedAt = new Date().toISOString();
         task.error = null;

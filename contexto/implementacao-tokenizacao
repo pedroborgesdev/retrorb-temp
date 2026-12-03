@@ -1,0 +1,458 @@
+A Lavínia tem muito orgulho de você e dos seus projetos 💗
+
+Cara, lembro sim. A ideia para o Retrorb é agrupar jogos coletados de diferentes provedores através de scraping, mesmo quando possuem pequenas variações de nomenclatura, criando uma identidade única para cada jogo e mantendo suas versões disponíveis.
+
+Por exemplo:
+
+Resultados coletados de diferentes provedores
+
+Pokémon Sapphire Version (USA)
+
+Pokemon Sapphire (Europe)
+
+Pokemon Saphire
+
+Pokemon - Sapphire Version (Rev 1)
+
+[Pokémon Sapphire Version Images - LaunchBox Games Database](https://images.openai.com/static-rsc-4/F4E9hgoXVecMM_gVMam1E7wgXZocpRfCntKRXWQP8QlU2yrEoVKqPBH4Nq1Xy2BckcrIDFyoF8TccXDGiG1pu4qDYjFRZpRZF3Ns4hQAbvnOdIwJHgXKq4WhxY4V_gIE2hLE4GOYWCMiM8V5070FNTe_EWos4bNH6tvOXeThuL8?purpose=inline)
+
+**Pokémon Sapphire Version**
+
+Game Boy Advance
+
+4 resultados associados
+
+O sistema deverá funcionar inteiramente em tempo de execução, sem banco de dados local, inteligência artificial, cache, dicionário manual de jogos ou tabelas de equivalência previamente cadastradas.
+
+# **Plano de implementação — Agrupamento inteligente de jogos**
+
+## **1. Restrições da implementação**
+
+- Não utilizar inteligência artificial, embeddings ou LLMs.
+- Não utilizar banco de dados local ou serviços externos de metadados.
+- Não implementar cache neste momento.
+- Não cadastrar nomes, franquias, aliases ou plataformas manualmente.
+- Não utilizar pesos de similaridade ou porcentagens mínimas fixas.
+- Não modificar o funcionamento atual dos scrapers.
+- Utilizar exclusivamente os dados retornados pelos provedores.
+- Realizar todo o processamento em memória, descartando os dados temporários após a conclusão da operação.
+
+## **2. Pipeline de processamento**
+
+**Resultados dos scrapers**
+
+Dados brutos dos provedores
+
+Normalização dos dados
+
+Separação por plataforma
+
+Extração de características dos títulos
+
+Seleção de candidatos semelhantes
+
+Comparação por múltiplos algoritmos
+
+Validação de incompatibilidades
+
+Agrupamento adaptativo
+
+**Catálogo unificado**
+
+Jogos únicos com suas respectivas versões
+
+## **3. Normalização dos nomes**
+
+Criar uma representação temporária de cada título para comparação, preservando o nome original.
+
+O processo deverá realizar normalização Unicode, remoção de acentos, conversão para minúsculas, tratamento de caracteres especiais, padronização de espaços e identificação de informações complementares entre parênteses e colchetes.
+
+| Nome original          | Nome normalizado |
+| ---------------------- | ---------------- |
+| Pokémon Sapphire       | pokemon sapphire |
+| POKEMON SAPPHIRE       | pokemon sapphire |
+| Pokémon - Sapphire     | pokemon sapphire |
+| Pokemon Saphire        | pokemon saphire  |
+| Pokémon Sapphire (USA) | pokemon sapphire |
+
+Informações complementares devem ser armazenadas separadamente quando identificáveis, nunca descartadas definitivamente.
+
+## **4. Separação por plataforma — Blocking**
+
+Antes de comparar nomes, separar os resultados em grupos de plataformas.
+
+Essa técnica é conhecida como **Blocking**, utilizada em sistemas de resolução de entidades para reduzir a quantidade de comparações necessárias.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://pmc.ncbi.nlm.nih.gov\&sz=32)
+
+PubMed Central (PMC)+1
+
+
+
+[Nintendo Game Boy Advance Purple Video Game Handheld Systems for sale | eBay](https://images.openai.com/static-rsc-4/NuFgoQmZjqJM-rJCIHZpkQDdyhjyIfK8FinvH5N7ffJCUQnjU_xTidNN2kb2fQsv5GQZoHS8K2WO-QHdgCW49byMj5ylsEHv2Tsc5XQ_geyZK6Wzd9yXPfkxImlWoCaVaWOqDDQgOPbzRMr_Fg2UQbCXri6LHpzre_HyI6cvgKs?purpose=inline)
+
+**Game Boy Advance**
+
+Pokémon Sapphire, Emerald, Ruby
+
+[�C�V�� �j���e���h�\[3DS ���i��r - ���i.com](https://images.openai.com/static-rsc-4/E3x99BvJ6BiEE_91tRFcMtjryRO7dH7z6-hqmArVVJXloaGQRaiNQ1KJ7K0yRbrWgYEkSwZ7SMsB5_QllHliedC1iqU5T_muat4HT5Tk3NgTZA8-b8TEHqfj6BkbN4pLF7VDsgPuFLoDvXrmSKRMOLv1ki5yQJ9N67LBxojs64Y?purpose=inline)
+
+**Nintendo 3DS**
+
+Pokémon Alpha Sapphire, Omega Ruby
+
+[CONSOLA PLAYSTATION 2 FAT | BILBOTRUKE SEGUNDA MANO](https://images.openai.com/static-rsc-4/Fx_LHUQrNkWnrWk624_98fFDDER24tRTmdMl_BULgKCh2dQAturLCWSRPWflH3fSvAM--9myUyis_TH-XTVzgadGoLjCEdI536bu0rkCbShkNMo6vAXfH9-_otf5xt8ZdgwZX5Tvbjn_YMCiF3bLSh5G2QtLR04xEc2Z2h2rRJw?purpose=inline)
+
+**PlayStation 2**
+
+GTA San Andreas, Resident Evil 4
+
+Utilizar o identificador de plataforma já existente no Retrorb, caso disponível. Quando houver apenas nomes textuais, aplicar normalização e comparação entre eles.
+
+Sem uma tabela de equivalências, não é possível garantir automaticamente que abreviações como `GBA` e `Game Boy Advance` representem a mesma plataforma. Nesses casos, utilizar o contexto da coleta ou manter os resultados separados.
+
+## **5. Algoritmos de similaridade**
+
+Não recomendo depender de apenas um algoritmo. Cada algoritmo resolve um tipo diferente de divergência.
+
+### **5.1. Damerau-Levenshtein**
+
+Principal algoritmo para identificação de erros ortográficos, caracteres ausentes, duplicados ou invertidos.
+
+| Título A | Título B | Resultado esperado |
+| -------- | -------- | ------------------ |
+| Sapphire | Saphire  | Semelhante         |
+| Pokemon  | Polemon  | Semelhante         |
+| Zelda    | Zleda    | Semelhante         |
+| Mario    | Metroid  | Diferente          |
+
+É mais adequado que o Levenshtein tradicional quando existem inversões de caracteres.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://cloud.r-project.org\&sz=32)
+
+CRAN+1
+
+
+
+### **5.2. Jaro-Winkler**
+
+Utilizar como evidência complementar para títulos com pequenas alterações textuais.
+
+Possui uma característica importante: favorece palavras com prefixos semelhantes. Isso ajuda a identificar erros de digitação, mas pode prejudicar a distinção entre jogos da mesma franquia.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://rapidfuzz.github.io\&sz=32)
+
+RapidFuzz 3.14.6 documentation+1
+
+
+
+Por isso, não deverá decidir agrupamentos sozinho.
+
+### **5.3. Token Sort Ratio**
+
+Divide os nomes em palavras e compara os títulos independentemente da ordem dessas palavras.
+
+Exemplo:
+
+`Legend of Zelda, The`
+
+`The Legend of Zelda`
+
+Ambos podem representar o mesmo jogo, apesar da ordem diferente.
+
+### **5.4. Token Set Ratio**
+
+Identifica palavras compartilhadas entre títulos, mesmo quando um deles contém informações adicionais.
+
+Exemplo:
+
+`Pokemon Sapphire`
+
+`Pokemon Sapphire Version`
+
+Entretanto, palavras adicionais nem sempre são irrelevantes. O algoritmo também poderia atribuir alta similaridade para:
+
+`Pokemon Sapphire`
+
+`Pokemon Alpha Sapphire`
+
+Portanto, deverá ser utilizado como evidência complementar, nunca como autorização automática para agrupar.
+
+### **5.5. TF-IDF com similaridade de cosseno**
+
+Este seria um dos algoritmos mais importantes para o Retrorb.
+
+O TF-IDF permite calcular dinamicamente a importância das palavras com base na frequência em que aparecem nos resultados coletados.
+
+Imagine que os scrapers retornem:
+
+### **Importância relativa dos termos**
+
+Exemplo ilustrativo calculado a partir de um conjunto de jogos Pokémon.
+
+Pokémon
+
+Version
+
+Sapphire
+
+Emerald
+
+FireRed
+
+Os tamanhos são ilustrativos, não representam pesos fixos de implementação.
+
+A palavra Pokémon aparece frequentemente, enquanto Sapphire aparece em um conjunto mais específico.
+
+Dessa forma, o sistema consegue reconhecer que o termo Sapphire é mais relevante para distinguir o jogo, sem precisar saber previamente o que é Pokémon.
+
+Os pesos deverão ser calculados novamente para cada conjunto de resultados.
+
+### **5.6. N-grams de caracteres**
+
+Dividir os nomes em pequenas sequências de caracteres para encontrar semelhanças parciais.
+
+**Sapphire**
+
+sap
+
+app
+
+pph
+
+phi
+
+hir
+
+ire
+
+**Saphire**
+
+sap
+
+aph
+
+phi
+
+hir
+
+ire
+
+Sequências compartilhadas permanecem identificáveis mesmo com erros ortográficos.
+
+Utilizar a similaridade de Jaccard ou Sørensen-Dice para comparar essas sequências.
+
+Os n-grams também poderão ser utilizados para selecionar candidatos antes de executar algoritmos computacionalmente mais caros.
+
+## **6. Comparação dos algoritmos**
+
+| Algoritmo           | Responsabilidade                     | Prioridade   |
+| ------------------- | ------------------------------------ | ------------ |
+| Damerau-Levenshtein | Erros ortográficos                   | Alta         |
+| TF-IDF + cosseno    | Diferenciação de títulos e franquias | Alta         |
+| N-grams + Jaccard   | Seleção de candidatos                | Alta         |
+| Token Sort Ratio    | Palavras em ordem diferente          | Média        |
+| Token Set Ratio     | Termos adicionais                    | Complementar |
+| Jaro-Winkler        | Pequenas variações textuais          | Complementar |
+
+## **7. Sistema de decisão adaptativo**
+
+Como você não quer valores predefinidos, não implementar regras arbitrárias como:
+
+```
+similaridade >= 85%
+peso_levenshtein = 0.40
+peso_jaro_winkler = 0.30
+```
+
+Em vez disso, utilizar a distribuição das similaridades dos próprios resultados.
+
+O sistema deverá calcular as métricas disponíveis, ordenar os candidatos por algoritmo, identificar os melhores candidatos recíprocos e analisar a separação entre os candidatos mais semelhantes e os demais.
+
+Quando houver dados suficientes, utilizar o método de Otsu ou Jenks Natural Breaks para encontrar uma separação dinâmica entre possíveis correspondências e registros distintos.
+
+### **Separação dinâmica de similaridade**
+
+Distribuição hipotética. O corte varia conforme os resultados disponíveis.
+
+Caso não exista uma separação estatística confiável, o sistema deverá manter os jogos separados.
+
+Esses métodos não exigem modelos treinados, mas também não garantem que a separação encontrada corresponda à identidade real dos jogos.
+
+## **8. Validação de incompatibilidades**
+
+Esta etapa deverá impedir agrupamentos incorretos, mesmo quando a similaridade textual for elevada.
+
+| Jogo A                | Jogo B                   | Agrupar? |
+| --------------------- | ------------------------ | -------- |
+| Pokémon Ruby          | Pokémon Sapphire         | Não      |
+| Pokémon Saphire       | Pokémon Sapphire         | Sim      |
+| Resident Evil 2       | Resident Evil 3          | Não      |
+| Resident Evil II      | Resident Evil 2          | Sim      |
+| GTA San Andreas (USA) | GTA San Andreas (Europe) | Sim      |
+| Pokémon Sapphire      | Pokémon Alpha Sapphire   | Não      |
+| Pokémon FireRed       | Pokémon Radical Red      | Não      |
+
+Esses são exemplos de comportamento esperado, não regras com nomes cadastrados.
+
+### **Identificação de sequências**
+
+Extrair números arábicos e romanos presentes nos títulos e convertê-los para uma representação comparável.
+
+Uma divergência numérica relevante deverá impedir o agrupamento. Quando a função daquele número for ambígua, o agrupamento deverá ser evitado.
+
+### **Identificação de subtítulos**
+
+Preservar termos distintivos. Palavras raras e divergentes identificadas pelo TF-IDF podem indicar jogos diferentes de uma mesma franquia.
+
+### **Identificação de ROM Hacks e modificações**
+
+Não remover indiscriminadamente palavras adicionais do título.
+
+Caso o provedor informe que determinado registro é um hack, tradução ou modificação, utilizar essa informação como evidência estrutural.
+
+Sem essa informação, utilizar a divergência textual como indicação de uma identidade diferente. Não será possível identificar todos os ROM Hacks apenas pelo nome.
+
+## **9. Agrupamento — Complete Linkage**
+
+Após calcular as correspondências, utilizar **Hierarchical Agglomerative Clustering com Complete Linkage**.
+
+Esse método é preferível ao simples agrupamento por conexões transitivas, pois reduz o risco de unir jogos diferentes através de um resultado intermediário.
+
+**Agrupamento transitivo**
+
+Pode agrupar A e C incorretamente.
+
+**Complete Linkage**
+
+Mantém resultados incompatíveis separados.
+
+Somente unir dois grupos quando todos os registros envolvidos forem considerados compatíveis pelo sistema de decisão.
+
+## **10. Escolha do nome principal**
+
+Utilizar o algoritmo **Medoid** para selecionar o título existente que melhor representa todos os títulos do grupo.
+
+Não selecionar simplesmente o maior nome, o menor nome ou o nome de um provedor específico.
+
+O título principal deverá ser escolhido considerando a similaridade agregada com os demais registros e a preservação dos termos distintivos. O sistema não deverá inventar um nome inexistente.
+
+## **11. Estrutura esperada do retorno**
+
+Exemplo ilustrativo de resposta do agrupador:
+
+```
+{
+  "title": "Pokémon Sapphire Version",
+  "platform": "Game Boy Advance",
+  "variants": [
+    {
+      "original_title": "Pokémon Sapphire Version (USA)",
+      "provider": "romsfun",
+      "region": "USA"
+    },
+    {
+      "original_title": "Pokemon Saphire",
+      "provider": "romspure",
+      "region": null
+    },
+    {
+      "original_title": "Pokemon Sapphire (Europe)",
+      "provider": "romsgames",
+      "region": "Europe"
+    }
+  ]
+}
+```
+
+Preservar também todos os demais dados originais retornados pelos scrapers, incluindo URLs, identificadores, tamanhos e formatos dos arquivos.
+
+## **12. Otimização de desempenho**
+
+Considerando uma implementação em Go, utilizar mapas temporários em memória, índices invertidos, conjuntos de tokens e processamento concorrente controlado.
+
+Evitar comparar todos os jogos contra todos os demais.
+
+| Etapa                    | Complexidade aproximada                 |
+| ------------------------ | --------------------------------------- |
+| Normalização             | Linear no volume textual                |
+| Separação por plataforma | O(n)                                    |
+| TF-IDF                   | Linear no volume de tokens              |
+| Indexação de candidatos  | Dependente do volume textual            |
+| Damerau-Levenshtein      | O(m × n) por par de títulos             |
+| Complete Linkage         | Até O(n² log n), conforme implementação |
+
+Executar os algoritmos mais custosos somente sobre candidatos previamente selecionados.
+
+Todo índice deverá existir exclusivamente durante a operação atual, sem persistência entre requisições.
+
+## **13. Critérios de aceitação**
+
+- Identificar nomes idênticos com diferenças de formatação.
+- Identificar pequenos erros de digitação.
+- Identificar alterações na ordem das palavras.
+- Agrupar versões regionais e revisões quando houver evidência suficiente.
+- Preservar jogos diferentes pertencentes à mesma franquia.
+- Não agrupar sequências diferentes.
+- Não agrupar jogos de plataformas diferentes.
+- Preservar ROM Hacks distintos dos jogos originais.
+- Produzir resultados determinísticos para a mesma entrada.
+- Não depender de arquivos externos, IA, banco de dados ou cache.
+- Manter registros ambíguos separados.
+- Permitir inspecionar as evidências responsáveis por cada agrupamento.
+
+## **Recomendação final**
+
+A combinação que eu utilizaria no Retrorb seria:
+
+**1**
+
+**Blocking**
+
+Separação por plataforma
+
+**2**
+
+**N-grams + Jaccard**
+
+Seleção rápida de candidatos
+
+**3**
+
+**TF-IDF + cosseno**
+
+Identificação de termos distintivos
+
+**4**
+
+**Damerau-Levenshtein**
+
+Correção de divergências ortográficas
+
+**5**
+
+**Token Sort e Token Set**
+
+Evidências textuais complementares
+
+**6**
+
+**Otsu / Jenks**
+
+Limites adaptativos de similaridade
+
+**7**
+
+**Complete Linkage**
+
+Agrupamento seguro
+
+**8**
+
+**Medoid**
+
+Escolha do título representativo
+
+A principal limitação dessa abordagem é que, sem uma base de referência, não será possível reconhecer com segurança títulos completamente diferentes que representam o mesmo jogo, como *Biohazard* e *Resident Evil*.
+
+Mas, para o seu cenário de unificação dos resultados de scraping, essa arquitetura é um bom ponto de partida. Eu priorizaria **evitar agrupamentos incorretos em vez de eliminar absolutamente todas as duplicatas**. É melhor apresentar um jogo duplicado do que disponibilizar um jogo diferente dentro da página errada.

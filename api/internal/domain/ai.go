@@ -8,6 +8,7 @@ type DescribeRequest struct {
 	Title             *string `json:"title"`
 	Console           *string `json:"console"`
 	SourceDescription *string `json:"source_description"`
+	ForceRefresh      bool    `json:"force_refresh,omitempty"`
 }
 
 // DescribeResponse matches the frontend aiDescriptionResponseSchema discriminated union.

@@ -145,7 +145,29 @@ func BuildHeaders(base map[string]string, overrides ...string) map[string]string
 
 // SanitizeResultURL validates provider result links against expectedHost and provider rules.
 func SanitizeResultURL(rawURL, expectedHost, providerName string) bool {
-	if rawURL == "" {
+	if !validateBaseResultURL(rawURL, expectedHost) {
+		return false
+	}
+	if providerName == "romsgames" {
+		parsed, err := url.Parse(rawURL)
+		return err == nil && strings.Contains(parsed.Path, "-rom-")
+	}
+	return true
+}
+
+// SanitizeProviderResultURL validates result links using expectedHost and optional ResultURLValidator on prov.
+func SanitizeProviderResultURL(rawURL, expectedHost string, prov ports.Provider) bool {
+	if !validateBaseResultURL(rawURL, expectedHost) {
+		return false
+	}
+	if validator, ok := prov.(ports.ResultURLValidator); ok {
+		return validator.ValidateResultURL(rawURL)
+	}
+	return true
+}
+
+func validateBaseResultURL(rawURL, expectedHost string) bool {
+	if rawURL == "" || expectedHost == "" {
 		return false
 	}
 	decoded, err := url.PathUnescape(rawURL)
@@ -164,13 +186,27 @@ func SanitizeResultURL(rawURL, expectedHost, providerName string) bool {
 	if err != nil {
 		return false
 	}
-	if parsed.Scheme != "https" || parsed.Hostname() != expectedHost || parsed.User != nil || parsed.Port() != "" {
-		return false
+	return parsed.Scheme == "https" && parsed.Hostname() == expectedHost && parsed.User == nil && parsed.Port() == ""
+}
+
+// ExtractConsoleSlugAndGamePath extracts the normalized console slug from mapping.Consult.URL and lowercased game path.
+func ExtractConsoleSlugAndGamePath(gameURL, consultURL string) (consoleSlug, lowerGamePath string, ok bool) {
+	categoryParsed, err := url.Parse(consultURL)
+	if err != nil {
+		return "", "", false
 	}
-	if providerName == "romsgames" {
-		return strings.Contains(parsed.Path, "-rom-")
+	gameParsed, err := url.Parse(gameURL)
+	if err != nil {
+		return "", "", false
 	}
-	return true
+	catPath, _ := url.PathUnescape(categoryParsed.Path)
+	gamePath, _ := url.PathUnescape(gameParsed.Path)
+	catSegments := strings.Split(strings.Trim(catPath, "/"), "/")
+	if len(catSegments) == 0 || catSegments[len(catSegments)-1] == "" {
+		return "", "", false
+	}
+	slug := strings.ToLower(strings.ReplaceAll(catSegments[len(catSegments)-1], "+", "-"))
+	return slug, strings.ToLower(strings.Trim(gamePath, "/")), true
 }
 
 // CleanSliceNil ensures empty string slices serialize cleanly or nil stays nil.
@@ -198,9 +234,24 @@ func ValidatePage(page int) error {
 	return nil
 }
 
-// CloneGameDetails copies a GameDetails value and its mutable Downloads slice so progressive
+// CloneGameDetails copies a GameDetails value and its mutable slices so progressive
 // callbacks never race with concurrent workers updating download links.
 func CloneGameDetails(d domain.GameDetails) domain.GameDetails {
+	if d.Regions != nil {
+		copied := make([]string, len(d.Regions))
+		copy(copied, d.Regions)
+		d.Regions = copied
+	}
+	if d.Screenshots != nil {
+		copied := make([]string, len(d.Screenshots))
+		copy(copied, d.Screenshots)
+		d.Screenshots = copied
+	}
+	if d.Genres != nil {
+		copied := make([]string, len(d.Genres))
+		copy(copied, d.Genres)
+		d.Genres = copied
+	}
 	if d.Downloads != nil {
 		copied := make([]domain.DownloadDetails, len(d.Downloads))
 		copy(copied, d.Downloads)

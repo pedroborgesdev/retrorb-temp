@@ -93,19 +93,75 @@ func TestDecode_RejectsCorruptTamperedAndUnsupportedCodes(t *testing.T) {
 		t.Fatal("expected CRC rejection for tampered code")
 	}
 
-	// Future version bits (bits 6..7 != 0) with valid CRC must still be rejected
-	packet := []byte{0x40, 0x00, 0x11, 0x22, 'a', 'b', 'c'}
+	// Future version bits (bits 6..7 == 0xC0) with valid CRC must still be rejected
+	packet := []byte{0xC0, 0x00, 0x11, 0x22, 'a', 'b', 'c'}
 	crc := uint16(crc32.ChecksumIEEE(packet) & 0xFFFF)
 	packet = append(packet, byte(crc>>8), byte(crc))
-	v2 := Prefix + base64.RawURLEncoding.EncodeToString(packet)
-	if _, err := Decode(v2); err == nil {
+	future := Prefix + base64.RawURLEncoding.EncodeToString(packet)
+	if _, err := Decode(future); err == nil {
 		t.Fatal("expected unsupported version error")
 	}
 
 	var _ = binary.MaxVarintLen64
-	for _, bad := range []string{"", "RO2-abc", "RO1-!", Prefix + strings.Repeat("A", 600)} {
+	for _, bad := range []string{"", "RO3-abc", "RO2-abc", "RO1-!", Prefix + strings.Repeat("A", 600)} {
 		if _, err := Decode(bad); err == nil {
 			t.Errorf("expected Decode(%q) to fail", bad)
 		}
+	}
+}
+
+func TestEncodeDecode_V2RegisteredAndDynamicProviders(t *testing.T) {
+	// 1. Zero-config dynamic 5th+ provider encodes using V2 format under unified RO1- prefix
+	dynURL := "https://vault.example.org/games/snes/chrono-trigger?rev=1"
+	dynCode, err := Encode("customvault", dynURL, 1, "Chrono Trigger (USA).zip")
+	if err != nil {
+		t.Fatalf("dynamic Encode() failed: %v", err)
+	}
+	if !strings.HasPrefix(dynCode, Prefix) {
+		t.Fatalf("expected unified %s prefix for dynamic provider, got %s", Prefix, dynCode)
+	}
+	dynDecoded, err := Decode(dynCode)
+	if err != nil {
+		t.Fatalf("dynamic Decode() failed: %v", err)
+	}
+	if dynDecoded.Source != "customvault" || dynDecoded.GameURL != dynURL || dynDecoded.FileIndex != 1 || !dynDecoded.HasFile {
+		t.Fatalf("dynamic round-trip mismatch: %+v", dynDecoded)
+	}
+
+	// 2. Registered compact 5th+ provider (prefix/suffix stripped + 1-byte ID) under unified RO1- prefix
+	spec, ok := RegisterProviderSpec("fifthsrc", "roms.fifth.example", "fifth.example", "library/", ".html")
+	if !ok || spec.ID < 4 {
+		t.Fatalf("expected valid spec ID >= 4, got ok=%v spec=%+v", ok, spec)
+	}
+	regURL := "https://roms.fifth.example/library/game-boy-advance/metroid-fusion.html"
+	regCode, err := Encode("fifthsrc", regURL, 0, "Metroid Fusion.zip")
+	if err != nil {
+		t.Fatalf("registered V2 Encode() failed: %v", err)
+	}
+	if !strings.HasPrefix(regCode, Prefix) {
+		t.Fatalf("expected unified %s prefix for 5th provider, got %s", Prefix, regCode)
+	}
+	regDecoded, err := Decode(regCode)
+	if err != nil {
+		t.Fatalf("registered V2 Decode() failed: %v", err)
+	}
+	if regDecoded.Source != "fifthsrc" || regDecoded.GameURL != regURL || regDecoded.FileIndex != 0 {
+		t.Fatalf("registered V2 round-trip mismatch: %+v", regDecoded)
+	}
+
+	// 3. Backward compatibility: legacy RO2- codes with version bits 0 still decode cleanly.
+	rawV2Body := base64.RawURLEncoding.DecodeString
+	rawBytes, err := rawV2Body(strings.TrimPrefix(dynCode, Prefix))
+	if err != nil {
+		t.Fatalf("decode dynCode body: %v", err)
+	}
+	legacyPacket := append([]byte(nil), rawBytes[:len(rawBytes)-2]...)
+	legacyPacket[0] &^= flagVersionMask
+	legacyCRC := uint16(crc32.ChecksumIEEE(legacyPacket) & 0xFFFF)
+	legacyPacket = append(legacyPacket, byte(legacyCRC>>8), byte(legacyCRC))
+	legacyRO2 := PrefixV2 + base64.RawURLEncoding.EncodeToString(legacyPacket)
+	legacyDecoded, err := Decode(legacyRO2)
+	if err != nil || legacyDecoded.Source != "customvault" || legacyDecoded.GameURL != dynURL {
+		t.Fatalf("expected legacy RO2- code to remain decodable, got %+v err=%v", legacyDecoded, err)
 	}
 }
