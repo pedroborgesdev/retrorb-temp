@@ -17,6 +17,9 @@ type Config struct {
 	LaunchBoxDataDir    string
 	CacheDir            string
 	ROMSDir             string
+	AntivirusDBDir      string
+	QuarantineDir       string
+	EmulatorsDir        string
 }
 
 const (
@@ -54,6 +57,7 @@ func loadFromDotEnvPaths(paths []string) Config {
 		rawHosts = defaultTrustedHost
 	}
 
+	romsDir := resolveROMSDir(getEnv("RETROMANCY_ROMS_DIR"))
 	return Config{
 		APIPort:             port,
 		CORSOrigins:         splitCSV(rawOrigins),
@@ -63,7 +67,10 @@ func loadFromDotEnvPaths(paths []string) Config {
 		ProviderManifestDir: resolveProviderManifestDir(getEnv("PROVIDER_MANIFEST_DIR")),
 		LaunchBoxDataDir:    resolveLaunchBoxDataDir(getEnv("LAUNCHBOX_DATA_DIR")),
 		CacheDir:            resolveCacheDir(getEnv("RETROMANCY_CACHE_DIR")),
-		ROMSDir:             resolveROMSDir(getEnv("RETROMANCY_ROMS_DIR")),
+		ROMSDir:             romsDir,
+		AntivirusDBDir:      resolveAntivirusDBDir(getEnv("RETROMANCY_ANTIVIRUS_DB_DIR")),
+		QuarantineDir:       resolveQuarantineDir(getEnv("RETROMANCY_QUARANTINE_DIR"), romsDir),
+		EmulatorsDir:        resolveEmulatorsDir(getEnv("RETROMANCY_EMULATORS_DIR"), romsDir),
 	}
 }
 
@@ -208,4 +215,34 @@ func resolveROMSDir(override string) string {
 		return abs
 	}
 	return candidate
+}
+
+func resolveAntivirusDBDir(override string) string {
+	if override != "" {
+		return override
+	}
+	if info, err := os.Stat(filepath.Join("cmd", "server")); err == nil && info.IsDir() {
+		return filepath.Join("data", "antivirus")
+	}
+	return filepath.Join("api", "data", "antivirus")
+}
+
+func resolveQuarantineDir(override, romsDir string) string {
+	if override != "" {
+		if abs, err := filepath.Abs(override); err == nil {
+			return abs
+		}
+		return override
+	}
+	return filepath.Join(romsDir, ".quarantine")
+}
+
+func resolveEmulatorsDir(override, romsDir string) string {
+	if override != "" {
+		if abs, err := filepath.Abs(override); err == nil {
+			return abs
+		}
+		return override
+	}
+	return filepath.Join(filepath.Dir(romsDir), "emulators")
 }

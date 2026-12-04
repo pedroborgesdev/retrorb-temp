@@ -15,8 +15,9 @@ function localAPIHeaders(headers: HeadersInit = {}): Headers {
   return result;
 }
 
-export function apiUrl(path: string, params: Record<string, string>): string {
-  return `${base}${path}?${new URLSearchParams(params)}`;
+export function apiUrl(path: string, params: Record<string, string> = {}): string {
+  const qs = new URLSearchParams(params).toString();
+  return qs ? `${base}${path}?${qs}` : `${base}${path}`;
 }
 
 /** The only HTTP boundary used by the renderer. Components never fetch. */
@@ -178,6 +179,28 @@ export function postJson<T>(
     path,
     {
       method: 'POST',
+      signal: options.signal,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+      body: JSON.stringify(payload),
+    },
+    schema,
+  );
+}
+
+export function putJson<T>(
+  path: string,
+  payload: unknown,
+  schema: z.ZodType<T>,
+  options: { signal?: AbortSignal; headers?: Record<string, string> } = {},
+): Promise<T> {
+  return executeJsonRequest(
+    path,
+    {
+      method: 'PUT',
       signal: options.signal,
       headers: {
         Accept: 'application/json',

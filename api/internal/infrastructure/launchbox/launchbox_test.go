@@ -370,6 +370,9 @@ func TestEnricher_GameDetailsPreservesDownloadsAndFallbacksPerField(t *testing.T
 	if enrichedSM.Name == nil || *enrichedSM.Name != "Super Mario 64" {
 		t.Fatalf("expected LaunchBox Name, got %v", enrichedSM.Name)
 	}
+	if enrichedSM.OriginalIcon == nil || *enrichedSM.OriginalIcon != smIcon {
+		t.Fatalf("expected OriginalIcon preserved as %q, got %v", smIcon, enrichedSM.OriginalIcon)
+	}
 	if enrichedSM.Description == nil || *enrichedSM.Description != "Classic 3D platformer starring Mario." {
 		t.Fatalf("expected LaunchBox Description, got %v", enrichedSM.Description)
 	}
@@ -519,5 +522,42 @@ func TestPickBox3DFromGrouped_PrefersEnglishRegions(t *testing.T) {
 	})
 	if got == nil || *got != BuildImageURL("eu.png") {
 		t.Fatalf("expected Europe Box - 3D over France/Japan, got %v", got)
+	}
+}
+
+func TestEnricher_ResolveGameMedia(t *testing.T) {
+	dir := buildTestLaunchBoxDir(t)
+	enricher := NewEnricher(dir, nil, nil)
+	defer enricher.Close()
+
+	matched := enricher.ResolveGameMedia(context.Background(), ports.GameLookupHint{
+		Title:    "Super Mario 64",
+		Platform: "Nintendo 64",
+	})
+	if !matched.Found || matched.LaunchBoxID == nil || *matched.LaunchBoxID != 101 {
+		t.Fatalf("expected LaunchBox match for Super Mario 64, got %+v", matched)
+	}
+	if matched.Box3D == nil || *matched.Box3D != BuildImageURL("Nintendo 64/Box - 3D/sm64-3d-na.png") {
+		t.Fatalf("expected North America Box - 3D URL, got %v", matched.Box3D)
+	}
+	if matched.ClearLogo == nil || *matched.ClearLogo != BuildImageURL("Nintendo 64/Clear Logo/sm64-logo.png") {
+		t.Fatalf("expected Clear Logo URL, got %v", matched.ClearLogo)
+	}
+	if matched.Banner == nil || *matched.Banner != BuildImageURL("Nintendo 64/Banner/sm64-banner-na.png") {
+		t.Fatalf("expected North America Banner URL, got %v", matched.Banner)
+	}
+	if matched.Background == nil || *matched.Background != BuildImageURL("Nintendo 64/Fanart - Background/bg-01.jpg") {
+		t.Fatalf("expected Background URL, got %v", matched.Background)
+	}
+	if len(matched.Screenshots) != 2 {
+		t.Fatalf("expected 2 screenshots, got %d (%v)", len(matched.Screenshots), matched.Screenshots)
+	}
+
+	unmatched := enricher.ResolveGameMedia(context.Background(), ports.GameLookupHint{
+		Title:    "Nonexistent Game Title XYZ",
+		Platform: "Nintendo 64",
+	})
+	if unmatched.Found {
+		t.Fatalf("expected Found == false for unmatched game, got %+v", unmatched)
 	}
 }

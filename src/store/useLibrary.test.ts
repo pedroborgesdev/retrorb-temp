@@ -20,7 +20,7 @@ describe('useLibrary non-destructive hydration and provider reconciliation', () 
     });
   });
 
-  it('preserva biblioteca, favoritos, histórico e preferências de fontes dinâmicas desconhecidas no build', () => {
+  it('preserva biblioteca, histórico e preferências de fontes dinâmicas desconhecidas no build', () => {
     const saved = {
       entries: [
         {
@@ -79,7 +79,6 @@ describe('useLibrary non-destructive hydration and provider reconciliation', () 
     const hydrated = hydrateLibraryState(saved, useLibrary.getState());
     expect(hydrated.entries).toHaveLength(1);
     expect(hydrated.entries[0].source).toBe('example_roms');
-    expect(hydrated.entries[0].favorite).toBe(true);
     expect(hydrated.handoffs).toHaveLength(1);
     expect(hydrated.handoffs[0].source).toBe('example_roms');
     expect(hydrated.recents).toEqual(['chrono trigger']);

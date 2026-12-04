@@ -6,7 +6,12 @@ import {
   extractCoverAccent,
   extractDominantColorFromPixels,
   hexToRgb,
+  isLaunchBoxImageUrl,
+  parseAccentHex,
   peekCoverAccent,
+  peekGameAccent,
+  pickOriginalCoverUrl,
+  rememberGameAccent,
 } from './dominantColor';
 
 function makeImageBuffer(
@@ -111,5 +116,69 @@ describe('peekCoverAccent e deduplicação em voo', () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
     await expect(extractCoverAccent('https://example.com/green-cover.jpg')).resolves.toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('identifica imagens do LaunchBox e escolhe sempre a capa original não-LaunchBox', () => {
+    expect(isLaunchBoxImageUrl('https://images.launchbox-app.com/box-front.jpg')).toBe(true);
+    expect(isLaunchBoxImageUrl('https://romsfun.com/wp-content/uploads/mario.jpg')).toBe(false);
+
+    expect(
+      pickOriginalCoverUrl(
+        'https://images.launchbox-app.com/lb-cover.jpg',
+        'https://romsfun.com/wp-content/uploads/mario.jpg',
+        'https://vimm.net/image.php?id=1',
+      ),
+    ).toBe('https://romsfun.com/wp-content/uploads/mario.jpg');
+
+    expect(
+      pickOriginalCoverUrl(
+        'https://images.launchbox-app.com/lb-icon.jpg',
+        'https://images.launchbox-app.com/lb-box3d.png',
+      ),
+    ).toBeNull();
+  });
+
+  it('persiste e reidrata a cor de destaque do jogo via localStorage', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    });
+
+    try {
+      expect(parseAccentHex('#d93a2f')).toEqual({ r: 217, g: 58, b: 47 });
+      expect(parseAccentHex('invalid')).toBeNull();
+
+      rememberGameAccent(
+        {
+          source: 'romsfun',
+          url: 'https://romsfun.com/roms/game-boy-advance/pokemon-firered-version.html',
+          title: 'Pokémon FireRed Version',
+          console: 'Game Boy Advance',
+        },
+        { r: 217, g: 58, b: 47 },
+      );
+
+      // Simula recarregamento em memória mantendo apenas o localStorage persistido.
+      clearCoverAccentCacheForTests({ keepStorage: true });
+
+      expect(
+        peekGameAccent({
+          source: 'romsfun',
+          url: 'https://romsfun.com/roms/game-boy-advance/pokemon-firered-version.html',
+        }),
+      ).toEqual({ hit: true, color: { r: 217, g: 58, b: 47 } });
+
+      expect(
+        peekGameAccent({
+          title: 'Pokémon FireRed Version',
+          console: 'Game Boy Advance',
+        }),
+      ).toEqual({ hit: true, color: { r: 217, g: 58, b: 47 } });
+    } finally {
+      clearCoverAccentCacheForTests();
+      vi.unstubAllGlobals();
+    }
   });
 });

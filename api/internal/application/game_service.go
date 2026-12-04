@@ -255,6 +255,15 @@ func applyCachedEnrichment(provider domain.GameDetails, tpl domain.GameDetails) 
 	if tpl.Publisher != nil && strings.TrimSpace(*tpl.Publisher) != "" {
 		out.Publisher = tpl.Publisher
 	}
+	if provider.Icon != nil {
+		orig := strings.TrimSpace(*provider.Icon)
+		if orig != "" && !strings.HasPrefix(strings.ToLower(orig), "https://images.launchbox-app.com/") {
+			out.OriginalIcon = &orig
+		}
+	}
+	if out.OriginalIcon == nil && tpl.OriginalIcon != nil && strings.TrimSpace(*tpl.OriginalIcon) != "" {
+		out.OriginalIcon = tpl.OriginalIcon
+	}
 	if tpl.Icon != nil && strings.TrimSpace(*tpl.Icon) != "" {
 		out.Icon = tpl.Icon
 	}

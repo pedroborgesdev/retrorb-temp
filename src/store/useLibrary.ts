@@ -15,7 +15,7 @@ import { mergeEnabledSources } from '../config/providers';
 import { itemId } from '../lib/format';
 
 const entrySchema = searchResultSchema.extend({
-  source: sourceSchema, id: z.string(), addedAt: z.string(), favorite: z.boolean(), inLibrary: z.boolean(), game: gameSchema.optional(),
+  source: sourceSchema, id: z.string(), addedAt: z.string(), favorite: z.boolean().optional(), inLibrary: z.boolean(), game: gameSchema.optional(),
 });
 export type LibraryEntry = z.infer<typeof entrySchema>;
 
@@ -86,7 +86,6 @@ export type LibraryState = z.infer<typeof savedSchema> & {
   setPreferences: (preferences: Partial<Preferences>) => void;
   reconcileProviders: (providers: readonly ProviderDescriptor[]) => void;
   save: (item: CatalogItem, game?: Game) => void;
-  toggleFavorite: (item: CatalogItem, game?: Game) => void;
   remove: (id: string) => void;
 };
 
@@ -126,7 +125,7 @@ export function hydrateLibraryState(saved: unknown, current: LibraryState): Libr
 }
 
 function entry(item: CatalogItem, game?: Game): LibraryEntry {
-  return { ...item, id: itemId(item), addedAt: new Date().toISOString(), favorite: false, inLibrary: false, ...(game ? { game } : {}) };
+  return { ...item, id: itemId(item), addedAt: new Date().toISOString(), inLibrary: false, ...(game ? { game } : {}) };
 }
 
 export const useLibrary = create<LibraryState>()(persist((set) => ({
@@ -162,13 +161,7 @@ export const useLibrary = create<LibraryState>()(persist((set) => ({
     const updated = { ...entry(item), ...old, ...item, ...(game ? { game } : {}), inLibrary: true };
     return { entries: [updated, ...s.entries.filter((e) => e.id !== updated.id)], notice: 'Jogo salvo na biblioteca.' };
   }),
-  toggleFavorite: (item, game) => set((s) => {
-    const old = s.entries.find((e) => e.id === itemId(item));
-    const updated = { ...entry(item), ...old, ...item, ...(game ? { game } : {}), favorite: !old?.favorite };
-    const rest = s.entries.filter((e) => e.id !== updated.id);
-    return { entries: updated.favorite || updated.inLibrary ? [updated, ...rest] : rest };
-  }),
-  remove: (id) => set((s) => ({ entries: s.entries.flatMap((e) => e.id !== id ? [e] : e.favorite ? [{ ...e, inLibrary: false }] : []), notice: 'Jogo removido da biblioteca.' })),
+  remove: (id) => set((s) => ({ entries: s.entries.filter((e) => e.id !== id), notice: 'Jogo removido da biblioteca.' })),
 }), {
   name: 'retromancy-v1',
   version: 2,

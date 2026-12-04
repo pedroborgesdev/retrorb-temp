@@ -1,12 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowDownToLine, Check, Copy, FileArchive, LoaderCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { downloadsApi } from '../api/downloads';
-import { desktopApi } from '../api/desktop';
 import { libraryApi } from '../api/library';
 import { useProviders } from '../hooks/useProviders';
 import { useLibrary } from '../store/useLibrary';
-import { setPendingInstallMetadata, useDownloads } from '../store/useDownloads';
+import { useDownloads } from '../store/useDownloads';
 import { isDownloadAvailable } from '../lib/format';
 import type { CatalogItem, Download, Game, Source } from '../types/contracts';
 import { button, iconButton, Modal } from './ui';
@@ -113,62 +111,22 @@ export function DownloadTable({
       const targetTitle = item.title ?? game?.name ?? 'Jogo sem título';
       const targetSize = file.size ?? item.size ?? null;
 
-      if (desktopApi.available) {
-        const prep = await libraryApi.prepareInstall({
-          source: targetSource,
-          game_url: targetUrl,
-          file_index: targetFileIndex,
-          filename: targetFilename,
-          console: item.console,
-          code: file.code ?? null,
-        });
-        const result = await downloadsApi.start({
-          source: targetSource,
-          gameUrl: targetUrl,
-          fileIndex: targetFileIndex,
-          title: targetTitle,
-          icon: item.icon,
-          filename: prep.filename,
-          size: targetSize,
-          consoleName: prep.console,
-          romCode: prep.code,
-        });
-        if (result.mode === 'desktop') {
-          setPendingInstallMetadata(result.task.id, {
-            code: prep.code,
-            console: prep.console,
-            source: targetSource,
-            source_label: file.provider_label ?? getLabel(targetSource),
-            game_url: targetUrl,
-            file_index: targetFileIndex,
-            title: targetTitle,
-            icon: item.icon,
-            filename: prep.filename,
-            size_label: targetSize,
-            downloads: item.downloads,
-            game,
-          });
-          record(result.task);
-          navigate('/downloads');
-        }
-      } else {
-        const task = await libraryApi.startDownload({
-          code: file.code ?? undefined,
-          console: item.console,
-          source: targetSource,
-          source_label: file.provider_label ?? getLabel(targetSource),
-          game_url: targetUrl,
-          file_index: targetFileIndex,
-          title: targetTitle,
-          icon: item.icon,
-          filename: targetFilename,
-          size_label: targetSize,
-          downloads: item.downloads,
-          game,
-        });
-        record(task);
-        navigate('/downloads');
-      }
+      const task = await libraryApi.startDownload({
+        code: file.code ?? undefined,
+        console: item.console,
+        source: targetSource,
+        source_label: file.provider_label ?? getLabel(targetSource),
+        game_url: targetUrl,
+        file_index: targetFileIndex,
+        title: targetTitle,
+        icon: item.icon,
+        filename: targetFilename,
+        size_label: targetSize,
+        downloads: item.downloads,
+        game,
+      });
+      record(task);
+      navigate('/downloads');
     }
     catch (error) { notify(error instanceof Error ? error.message : 'Não foi possível iniciar o download.'); }
     finally { setPending(null); }
@@ -234,7 +192,7 @@ export function DownloadTable({
           {[0, 1, 2].map((idx) => (
             <div
               key={idx}
-              className="grid gap-2.5 px-4 py-3.5 min-[700px]:grid-cols-[minmax(0,1fr)_104px_184px] min-[700px]:items-center min-[700px]:gap-3 min-[700px]:px-5"
+              className="grid gap-2.5 px-4 py-3.5 min-[700px]:grid-cols-[minmax(0,1fr)_88px_104px_164px] min-[700px]:items-center min-[700px]:gap-3 min-[700px]:px-5"
             >
               <div className="flex items-center gap-3">
                 <div className="size-7 shrink-0 rounded-lg bg-hover" />
@@ -243,10 +201,13 @@ export function DownloadTable({
                   <div className="h-2.5 w-20 rounded-full bg-hover min-[700px]:hidden" />
                 </div>
               </div>
-              <div className="hidden px-4 min-[700px]:block">
+              <div className="hidden justify-center min-[700px]:flex">
+                <div className="h-5 w-12 rounded-md bg-hover" />
+              </div>
+              <div className="hidden justify-end min-[700px]:flex">
                 <div className="h-3.5 w-16 rounded-full bg-hover" />
               </div>
-              <div className="flex justify-end min-[700px]:px-4">
+              <div className="flex justify-end">
                 <div className="h-8 w-24 rounded-[10px] bg-hover sm:h-9" />
               </div>
             </div>
@@ -263,10 +224,11 @@ export function DownloadTable({
         </div>
       ) : (
         <div role="table" className="flex min-h-0 flex-1 flex-col" aria-label={`Arquivos disponíveis em ${activeGroup.label}`}>
-          <div role="row" className="hidden shrink-0 grid-cols-[minmax(0,1fr)_104px_184px] border-b border-line/80 bg-inset/25 text-[11px] font-semibold text-muted min-[700px]:grid">
-            <span role="columnheader" className="px-5 py-2.5">Arquivo</span>
-            <span role="columnheader" className="px-4 py-2.5">Tamanho</span>
-            <span role="columnheader" className="px-4 py-2.5 text-right">Download</span>
+          <div role="row" className="hidden shrink-0 grid-cols-[minmax(0,1fr)_88px_104px_164px] items-center gap-3 overflow-y-hidden border-b border-line/80 bg-inset/25 px-5 py-2.5 text-[11px] font-semibold text-muted [scrollbar-gutter:stable] min-[700px]:grid">
+            <span role="columnheader">Arquivo</span>
+            <span role="columnheader" className="text-center">Formato</span>
+            <span role="columnheader" className="text-right">Tamanho</span>
+            <span role="columnheader" className="text-right">Download</span>
           </div>
           <div role="rowgroup" className="min-h-0 flex-1 divide-y divide-line/70 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
             {activeGroup.files.map(({ file, originalIndex }, visibleIndex) => {
@@ -274,12 +236,13 @@ export function DownloadTable({
               const isHighlighted = highlightedFileIndex === originalIndex;
               const isRowResolving = !isAvailable && activeLoading;
               const rowSource: Source = file.provider ?? item.source;
+              const formatLabel = file.type?.trim().replace(/^\./, '').toUpperCase() || null;
               return (
                 <div
                   role="row"
                   key={`${rowSource}:${file.fileIndex ?? originalIndex}:${file.filename ?? 'file'}:${originalIndex}`}
                   style={{ '--stagger': visibleIndex } as CSSProperties}
-                  className={`retro-file-enter grid gap-2.5 px-4 py-3 transition-colors duration-150 min-[700px]:grid-cols-[minmax(0,1fr)_104px_184px] min-[700px]:items-center min-[700px]:gap-3 min-[700px]:px-5 min-[700px]:py-3.5 ${
+                  className={`retro-file-enter grid gap-2.5 px-4 py-3 transition-colors duration-150 min-[700px]:grid-cols-[minmax(0,1fr)_88px_104px_164px] min-[700px]:items-center min-[700px]:gap-3 min-[700px]:px-5 min-[700px]:py-3.5 ${
                     isHighlighted ? 'bg-accent/10 ring-1 ring-inset ring-accent/40' : 'hover:bg-hover/60'
                   }`}
                 >
@@ -297,12 +260,29 @@ export function DownloadTable({
                         )}
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[10px] text-muted min-[700px]:hidden">
+                        {formatLabel && (
+                          <span className="rounded border border-line bg-inset px-1.5 py-0.5 font-semibold uppercase text-ink">
+                            {formatLabel}
+                          </span>
+                        )}
                         <span className="rounded border border-line bg-inset px-1.5 py-0.5">Tamanho: {file.size || '—'}</span>
                       </div>
                     </div>
                   </div>
-                  <span role="cell" className="hidden whitespace-nowrap px-4 font-mono text-xs tabular-nums text-muted min-[700px]:block">{file.size || '—'}</span>
-                  <div role="cell" className="flex items-center justify-end gap-1.5 min-[700px]:px-4">
+                  <div role="cell" className="hidden min-w-0 justify-center min-[700px]:flex">
+                    {formatLabel ? (
+                      <span
+                        title={formatLabel}
+                        className="inline-flex max-w-full truncate rounded-md border border-line bg-inset px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-ink"
+                      >
+                        {formatLabel}
+                      </span>
+                    ) : (
+                      <span className="font-mono text-xs text-muted">—</span>
+                    )}
+                  </div>
+                  <span role="cell" title={file.size || undefined} className="hidden min-w-0 truncate text-right font-mono text-xs tabular-nums text-muted min-[700px]:block">{file.size || '—'}</span>
+                  <div role="cell" className="flex items-center justify-end gap-1.5">
                     {file.code && (
                       <button
                         type="button"

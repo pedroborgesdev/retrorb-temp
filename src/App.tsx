@@ -11,6 +11,7 @@ import { LibraryPage } from './pages/LibraryPage';
 import { DownloadsPage } from './pages/DownloadsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SourcesPage } from './pages/SourcesPage';
+import { RetroArchPage } from './pages/RetroArchPage';
 
 const queryClient = new QueryClient();
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -23,5 +24,5 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 export default function App() {
-  return <ErrorBoundary><QueryClientProvider client={queryClient}><HashRouter><Routes><Route element={<AppShell />}><Route index element={<HomePage />} /><Route path="explore" element={<ExplorePage />} /><Route path="consoles" element={<ConsolesPage />} /><Route path="sources" element={<SourcesPage />} /><Route path="game" element={<GamePage />} /><Route path="library" element={<LibraryPage />} /><Route path="library/game/:code" element={<InstalledGamePage />} /><Route path="favorites" element={<LibraryPage favorites />} /><Route path="downloads" element={<DownloadsPage />} /><Route path="settings" element={<SettingsPage />} /><Route path="*" element={<HomePage />} /></Route></Routes></HashRouter></QueryClientProvider></ErrorBoundary>;
+  return <ErrorBoundary><QueryClientProvider client={queryClient}><HashRouter><Routes><Route element={<AppShell />}><Route index element={<HomePage />} /><Route path="explore" element={<ExplorePage />} /><Route path="consoles" element={<ConsolesPage />} /><Route path="sources" element={<SourcesPage />} /><Route path="game" element={<GamePage />} /><Route path="library" element={<LibraryPage />} /><Route path="library/game/:code" element={<InstalledGamePage />} /><Route path="downloads" element={<DownloadsPage />} /><Route path="retroarch" element={<RetroArchPage />} /><Route path="settings" element={<SettingsPage />} /><Route path="*" element={<HomePage />} /></Route></Routes></HashRouter></QueryClientProvider></ErrorBoundary>;
 }

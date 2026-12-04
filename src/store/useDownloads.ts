@@ -30,6 +30,8 @@ interface DownloadState {
   initialize: () => Promise<() => void>;
   record: (task: DownloadTask) => void;
   syncServerTasks: (serverTasks: DownloadTask[]) => void;
+  pause: (id: string) => Promise<void>;
+  resume: (id: string) => Promise<void>;
   cancel: (id: string) => Promise<void>;
   retry: (id: string) => Promise<void>;
 }
@@ -68,6 +70,20 @@ export function createDownloadsStore(adapter: DownloadsAdapter) {
       });
       return unsubscribe;
     },
+    pause: async (id) => {
+      const value = await libraryApi.pauseDownload(id);
+      const parsed = downloadTaskSchema.safeParse(value);
+      if (parsed.success) set((state) => ({ tasks: applyTask(state.tasks, parsed.data) }));
+    },
+    resume: async (id) => {
+      const target = get().tasks.find((t) => t.id === id);
+      const value =
+        target?.platform === 'web' && id.startsWith('srv-')
+          ? await libraryApi.resumeDownload(id)
+          : await adapter.retry(id);
+      const parsed = downloadTaskSchema.safeParse(value);
+      if (parsed.success) set((state) => ({ tasks: applyTask(state.tasks, parsed.data) }));
+    },
     cancel: async (id) => {
       const target = get().tasks.find((t) => t.id === id);
       if (target?.platform === 'web' && id.startsWith('srv-')) {
@@ -80,7 +96,11 @@ export function createDownloadsStore(adapter: DownloadsAdapter) {
       set((state) => ({ tasks: state.tasks.filter((current) => current.id !== id) }));
     },
     retry: async (id) => {
-      const value = await adapter.retry(id);
+      const target = get().tasks.find((t) => t.id === id);
+      const value =
+        target?.platform === 'web' && id.startsWith('srv-')
+          ? await libraryApi.retryDownload(id)
+          : await adapter.retry(id);
       const parsed = downloadTaskSchema.safeParse(value);
       if (parsed.success) set((state) => ({ tasks: applyTask(state.tasks, parsed.data) }));
     },

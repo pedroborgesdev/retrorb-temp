@@ -269,7 +269,7 @@ export function SettingsPage() {
             </Setting>
           </>
         )}
-        {category === 'Sobre' && <><Setting title="RetroOrb" description="Um lugar para encontrar, organizar e redescobrir seus jogos retrô."><span className="text-xs text-muted">v0.1.0</span></Setting><Setting title="Seus dados" description="Biblioteca, favoritos e preferências ficam no armazenamento local deste perfil. Limpar os dados do navegador remove essa coleção."><Info size={17} className="text-muted" /></Setting><Setting title="Fontes independentes" description="Metadados e disponibilidade dos arquivos são fornecidos pelos respectivos provedores. Acesse apenas conteúdo autorizado."><span className="text-[10px] text-muted">{providers.length} {providers.length === 1 ? 'integração' : 'integrações'}</span></Setting></>}
+        {category === 'Sobre' && <><Setting title="RetroOrb" description="Um lugar para encontrar, organizar e redescobrir seus jogos retrô."><span className="text-xs text-muted">v0.1.0</span></Setting><Setting title="Seus dados" description="Biblioteca e preferências ficam no armazenamento local deste perfil. Limpar os dados do navegador remove essa coleção."><Info size={17} className="text-muted" /></Setting><Setting title="Fontes independentes" description="Metadados e disponibilidade dos arquivos são fornecidos pelos respectivos provedores. Acesse apenas conteúdo autorizado."><span className="text-[10px] text-muted">{providers.length} {providers.length === 1 ? 'integração' : 'integrações'}</span></Setting></>}
         </div>
         </div>
       </section>

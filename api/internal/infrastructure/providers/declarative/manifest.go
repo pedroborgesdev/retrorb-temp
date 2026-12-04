@@ -207,11 +207,27 @@ type DetailsSpec struct {
 // DownloadPipelineSpec declares multi-step HTML/AJAX download discovery and link resolution.
 type DownloadPipelineSpec struct {
 	PageSteps          []PipelineStepSpec   `yaml:"page_steps"`
+	Formats            *FormatVariantsSpec  `yaml:"formats"`
 	Items              *CollectionSpec      `yaml:"items"`
 	InitialItem        map[string]FieldSpec `yaml:"initial_item"`
 	BeforeResolveSteps []PipelineStepSpec   `yaml:"before_resolve_steps"`
 	PerItemSteps       []PipelineStepSpec   `yaml:"per_item_steps"`
 	MaxWorkers         int                  `yaml:"max_workers"`
+}
+
+// FormatVariantsSpec declares how to discover selectable download formats (e.g. .wua/.wux/.rvz)
+// from a page control such as a <select> dropdown and expand each base download item accordingly.
+type FormatVariantsSpec struct {
+	Selector                 string               `yaml:"selector"`
+	Label                    FieldSpec            `yaml:"label"`
+	Value                    FieldSpec            `yaml:"value"`
+	ExcludeValues            []string             `yaml:"exclude_values"`
+	QueryParam               string               `yaml:"query_param"`
+	FormParam                string               `yaml:"form_param"`
+	OmitParamValues          []string             `yaml:"omit_param_values"`
+	SizeByValue              map[string]FieldSpec `yaml:"size_by_value"`
+	AvailableByValue         map[string]FieldSpec `yaml:"available_by_value"`
+	ReplaceFilenameExtension bool                 `yaml:"replace_filename_extension"`
 }
 
 // PipelineStepSpec defines one conditional HTTP/extraction step inside a download pipeline.

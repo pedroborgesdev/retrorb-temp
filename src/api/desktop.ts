@@ -10,6 +10,7 @@ declare global {
     desktop?: {
       windowAction: (action: WindowAction) => void;
       openExternal: (url: string) => Promise<void>;
+      openLocalPath?: (targetPath: string) => Promise<void>;
       downloadStart: (request: DesktopDownloadRequest) => Promise<DownloadTask>;
       downloadCancel: (id: string) => Promise<DownloadTask>;
       downloadRetry?: (id: string) => Promise<DownloadTask>;
@@ -21,7 +22,12 @@ declare global {
 
 export const desktopApi = {
   get available() { return typeof window !== 'undefined' && Boolean(window.desktop); },
+  get canOpenLocalPath() { return typeof window !== 'undefined' && Boolean(window.desktop?.openLocalPath); },
   windowAction: (action: WindowAction) => window.desktop?.windowAction(action),
+  openLocalPath(targetPath: string) {
+    if (!window.desktop?.openLocalPath) throw new Error('Abertura local disponível apenas no aplicativo desktop.');
+    return window.desktop.openLocalPath(targetPath);
+  },
   startDownload(request: DownloadRequest) {
     if (!window.desktop) throw new Error('Downloads locais só estão disponíveis no aplicativo.');
     const captchaApiKey = useLibrary.getState().preferences.captchaApiKey.trim();

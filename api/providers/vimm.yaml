@@ -210,6 +210,46 @@ details:
         - absolute_url
   download_pipeline:
     max_workers: 1
+    # Alguns consoles no Vimm (ex.: Wii U .wua/.wux, GameCube/Wii .rvz/.wbfs) oferecem
+    # formatos alternativos em <select id="dl_format">, enquanto allMedia.GoodTitle
+    # mantém o nome base do dump. Este bloco coleta os formatos disponíveis e expande
+    # cada item com seu respectivo tamanho, extensão e parâmetro ?alt=.
+    formats:
+      selector: select#dl_format option
+      label:
+        from: text
+        transforms: [trim, collapse_whitespace]
+      value:
+        from: attribute
+        attribute: value
+        transforms: [trim]
+      exclude_values: ["-1", ""]
+      query_param: alt
+      omit_param_values: ["0"]
+      replace_filename_extension: true
+      available_by_value:
+        "0":
+          from: json
+          json_path: Zipped
+        "1":
+          from: json
+          json_path: AltZipped
+        "2":
+          from: json
+          json_path: AltZipped2
+      size_by_value:
+        "0":
+          from: json
+          json_path: ZippedText
+          transforms: [trim, collapse_whitespace]
+        "1":
+          from: json
+          json_path: AltZippedText
+          transforms: [trim, collapse_whitespace]
+        "2":
+          from: json
+          json_path: AltZipped2Text
+          transforms: [trim, collapse_whitespace]
     items:
       from_json:
         pattern: "(?s)\\ballMedia\\s*=\\s*(\\[.*?\\])\\s*;"

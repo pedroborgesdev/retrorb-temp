@@ -432,10 +432,21 @@ Ordem de execução:
 
 1. GET da página do jogo e extração de `details.vars`/`details.fields`.
 2. `page_steps`, sequenciais.
-3. Coleta de `items` ou `initial_item`.
+3. Coleta de `items` ou `initial_item` (expandindo variantes em `download_pipeline.formats`, quando declarado).
 4. `before_resolve_steps`, sequenciais e compartilhados.
 5. `per_item_steps`, concorrentes conforme `max_workers`.
-6. Preparação do GET/POST final usado pelo serviço de download.
+6. Preparação do GET/POST final usado pelo serviço de download (anexando eventuais `query_param`/`form_param` do formato selecionado).
+
+### Formatos disponíveis (`download_pipeline.formats`)
+
+Quando a página oferece formatos selecionáveis para o mesmo arquivo (por exemplo, `<select id="dl_format">` com `.wua`/`.wux` ou `.rvz`/`.iso`), declare `download_pipeline.formats`:
+
+- `selector`: seletor CSS das opções (ex.: `select#dl_format option`).
+- `label` e `value`: `FieldSpec` para o rótulo do formato exibido (`WUA`, `WUX`) e o valor enviado na requisição (`0`, `1`).
+- `exclude_values`: lista opcional de valores ignorados (ex.: `["-1", ""]`).
+- `query_param` / `form_param` e `omit_param_values`: parâmetro injetado na URL/form final de cada variante (omitindo o valor padrão quando o site não o envia).
+- `size_by_value` e `available_by_value`: mapas `valor -> FieldSpec` para ler tamanho e disponibilidade específicos de cada formato (tratando ausência, `"0"` ou `"false"` como indisponível).
+- `replace_filename_extension`: quando `true`, ajusta a extensão exibida de `filename` para corresponder ao formato selecionado.
 
 Cada grupo aceita até 8 passos. Requests de passo suportam GET ou POST `application/x-www-form-urlencoded`; não há body JSON arbitrário nem multipart.
 

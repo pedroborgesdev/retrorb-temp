@@ -78,4 +78,23 @@ describe('GameCollection animateLayout', () => {
     expect(html).toContain('retro-rise');
     expect(html).toContain('--stagger:0');
   });
+
+  it('redireciona jogos instalados para a biblioteca sem exibir a tag Instalado', () => {
+    const items: CatalogItem[] = [
+      {
+        source: 'romsfun',
+        title: 'Downhill Domination',
+        url: 'https://romsfun.com/roms/playstation-2/downhill-domination.html',
+        icon: 'https://images.launchbox-app.com/downhill-cover.jpg',
+        console: 'PlayStation 2',
+        size: '2.12 G',
+        downloads: 1000,
+        installedCode: 'RO1-testdownhill',
+      },
+    ];
+
+    const html = renderCollection(items, false);
+    expect(html).toContain('href="/library/game/RO1-testdownhill"');
+    expect(html).not.toContain('Instalado');
+  });
 });

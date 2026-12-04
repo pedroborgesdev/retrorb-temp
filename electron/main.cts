@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, net, shell } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DownloadManager } from './download-manager.cjs';
@@ -85,6 +86,43 @@ app.whenReady().then(() => {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error('URL inválida.');
     await shell.openExternal(url.href);
+  });
+  ipcMain.handle('shell:open-local', async (event, value: unknown) => {
+    if (!trustedSender(event) || typeof value !== 'string' || !value.trim() || value.includes('\x00')) {
+      throw new Error('Caminho inválido.');
+    }
+    const romsRoot = path.resolve(app.getAppPath(), 'ROMS');
+    const target = path.resolve(value);
+    const withinRoot = (root: string, candidate: string) =>
+      candidate === root || candidate.startsWith(root + path.sep);
+    const isInsideRoms = (candidate: string) => {
+      if (!withinRoot(romsRoot, candidate)) return false;
+      if (!fs.existsSync(romsRoot) || !fs.existsSync(candidate)) return true;
+      try {
+        return withinRoot(fs.realpathSync(romsRoot), fs.realpathSync(candidate));
+      } catch {
+        return false;
+      }
+    };
+    if (!isInsideRoms(target)) throw new Error('Caminho inválido.');
+
+    if (fs.existsSync(target)) {
+      if (fs.statSync(target).isDirectory()) {
+        const err = await shell.openPath(target);
+        if (err) throw new Error(err);
+        return;
+      }
+      shell.showItemInFolder(target);
+      return;
+    }
+
+    const parent = path.dirname(target);
+    if (fs.existsSync(parent) && isInsideRoms(parent)) {
+      const err = await shell.openPath(parent);
+      if (err) throw new Error(err);
+      return;
+    }
+    throw new Error('Arquivo ou pasta não encontrado no disco.');
   });
   ipcMain.handle('download:start', async (event, value: unknown) => {
     if (!trustedSender(event) || !downloads || !validDownloadRequest(value)) throw new Error('Pedido de download inválido.');

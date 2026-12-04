@@ -162,7 +162,7 @@ func TestRealYAMLManifest_RomsPurePipelineAndEnrich(t *testing.T) {
 	</body></html>`
 	dlPageHTML := `<html><body>
 	  <a href="/download/pokemon-platinum-12345/1">
-	    <span class="break-words">Pokemon Platinum (USA).nds</span>
+	    <span class="font-semibold break-words">Pokemon Platinum (USA).nds</span>
 	    <span class="truncate">NDS</span>
 	    <span class="shrink-0 font-semibold">48.36 MB</span>
 	  </a>
@@ -574,5 +574,98 @@ func TestRealYAMLManifest_VimmSearchAndConsoleBrowse(t *testing.T) {
 	}
 	if lastPage.HasNext || len(requests) != 1 || !strings.Contains(requests[0], "page=10") {
 		t.Fatalf("expected page 10 to be the final popularity page, requests=%v page=%+v", requests, lastPage)
+	}
+}
+
+func TestRealYAMLManifest_VimmMultiFormatSelector(t *testing.T) {
+	m := loadRealManifestByID(t, "vimm")
+
+	// Case A: Wii U page (e.g. vault/128044) with <select id="dl_format"> listing .wua (0) and .wux (1),
+	// where GoodTitle ends in .wux and only alt=0 (.wua) is available (AltZipped == "0").
+	// Case B: Both .wua (alt=0) and .wux (alt=1) are available with distinct sizes.
+	pageSingleFormat := `<html><body>
+	  <h2><canvas data-v="TWFyaW8gS2FydCA4IChVU0Ep"></canvas></h2>
+	  <select id="dl_format">
+	    <option value="0">.wua</option>
+	    <option value="1">.wux</option>
+	    <option value="-1">?</option>
+	  </select>
+	  <form id="dl-form" action="//dl3.vimm.net/" method="POST">
+	    <input type="hidden" name="token" value="tok_wiiu==">
+	  </form>
+	  <script>let allMedia=[{"ID":128044,"GoodTitle":"TWFyaW8gS2FydCA4IChVU0EpLnd1eA==","Zipped":"2500000","AltZipped":"0","ZippedText":"2.38 GB","AltZippedText":"0 KB"}];</script>
+	</body></html>`
+
+	pageDualFormat := `<html><body>
+	  <h2><canvas data-v="TWFyaW8gS2FydCA4IChVU0Ep"></canvas></h2>
+	  <select id="dl_format">
+	    <option value="0">.wua</option>
+	    <option value="1">.wux</option>
+	    <option value="-1">?</option>
+	  </select>
+	  <form id="dl-form" action="//dl3.vimm.net/" method="POST">
+	    <input type="hidden" name="token" value="tok_dual==">
+	  </form>
+	  <script>let allMedia=[{"ID":128055,"GoodTitle":"TWFyaW8gS2FydCA4IChVU0EpLnd1eA==","Zipped":"2500000","AltZipped":"18000000","ZippedText":"2.38 GB","AltZippedText":"17.1 GB"}];</script>
+	</body></html>`
+
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		switch r.URL.Path {
+		case "/vault/128044":
+			_, _ = w.Write([]byte(pageSingleFormat))
+		case "/vault/128055":
+			_, _ = w.Write([]byte(pageDualFormat))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	runner := newLocalTLSRunner(t, server, []string{m.Provider.Domain}, m.Provider.Headers)
+	prov, err := NewProviderWithRunner(m, runner)
+	if err != nil {
+		t.Fatalf("NewProviderWithRunner(vimm) = %v", err)
+	}
+	ctx := session.WithCaptchaAPIKey(context.Background(), "test-only-key")
+
+	detailsA, err := prov.Details(ctx, "https://vimm.net/vault/128044")
+	if err != nil {
+		t.Fatalf("Details(single format wiiu) = %v", err)
+	}
+	if len(detailsA.Downloads) != 1 {
+		t.Fatalf("expected 1 download when AltZipped=0, got %+v", detailsA.Downloads)
+	}
+	dlA := detailsA.Downloads[0]
+	if dlA.Filename == nil || *dlA.Filename != "Mario Kart 8 (USA).wua" || dlA.Type == nil || *dlA.Type != "WUA" || dlA.Size == nil || *dlA.Size != "2.38 GB" {
+		t.Fatalf("unexpected formatted single Vimm download: %+v", dlA)
+	}
+	if dlA.DownloadURL == nil || *dlA.DownloadURL != "https://dl3.vimm.net/?mediaId=128044&token=tok_wiiu%3D%3D" {
+		t.Fatalf("expected default alt=0 omitted from URL, got %v", dlA.DownloadURL)
+	}
+
+	detailsB, err := prov.Details(ctx, "https://vimm.net/vault/128055")
+	if err != nil {
+		t.Fatalf("Details(dual format wiiu) = %v", err)
+	}
+	if len(detailsB.Downloads) != 2 {
+		t.Fatalf("expected 2 downloads when both Zipped and AltZipped > 0, got %+v", detailsB.Downloads)
+	}
+	if *detailsB.Downloads[0].Type != "WUA" || *detailsB.Downloads[0].Filename != "Mario Kart 8 (USA).wua" || *detailsB.Downloads[0].Size != "2.38 GB" {
+		t.Fatalf("unexpected primary format row: %+v", detailsB.Downloads[0])
+	}
+	if *detailsB.Downloads[1].Type != "WUX" || *detailsB.Downloads[1].Filename != "Mario Kart 8 (USA).wux" || *detailsB.Downloads[1].Size != "17.1 GB" {
+		t.Fatalf("unexpected secondary format row: %+v", detailsB.Downloads[1])
+	}
+	if detailsB.Downloads[1].DownloadURL == nil || !strings.Contains(*detailsB.Downloads[1].DownloadURL, "alt=1") {
+		t.Fatalf("expected alt=1 query param on secondary format URL, got %v", detailsB.Downloads[1].DownloadURL)
+	}
+
+	resAlt, err := prov.ResolveDownload(ctx, "https://vimm.net/vault/128055", 1, nil)
+	if err != nil {
+		t.Fatalf("ResolveDownload(dual index 1) = %v", err)
+	}
+	if !strings.Contains(resAlt.URL, "alt=1") || resAlt.Filename != "Mario Kart 8 (USA).wux" {
+		t.Fatalf("unexpected ResolveDownload for alt=1 format: %+v", resAlt)
 	}
 }

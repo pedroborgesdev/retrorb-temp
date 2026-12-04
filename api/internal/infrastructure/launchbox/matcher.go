@@ -298,6 +298,12 @@ func (e *Enricher) EnrichGameDetails(ctx context.Context, details domain.GameDet
 		pub := strings.TrimSpace(*detail.Publisher)
 		details.Publisher = &pub
 	}
+	if details.OriginalIcon == nil && details.Icon != nil {
+		orig := strings.TrimSpace(*details.Icon)
+		if orig != "" && !isLaunchBoxImageURL(orig) {
+			details.OriginalIcon = &orig
+		}
+	}
 	if cover := pickBestCoverFromGrouped(detail.ImagesByType); cover != nil {
 		details.Icon = cover
 	}
@@ -347,6 +353,39 @@ func (e *Enricher) EnrichGameDetails(ctx context.Context, details domain.GameDet
 	details.MetadataSource = &src
 
 	return details
+}
+
+// GameMedia summarizes LaunchBox artwork URLs resolved for hover preloading without touching provider pages.
+type GameMedia struct {
+	Found       bool     `json:"found"`
+	LaunchBoxID *int64   `json:"launchbox_id,omitempty"`
+	Icon        *string  `json:"icon,omitempty"`
+	Box3D       *string  `json:"box_3d,omitempty"`
+	ClearLogo   *string  `json:"clear_logo,omitempty"`
+	Banner      *string  `json:"banner,omitempty"`
+	Background  *string  `json:"background,omitempty"`
+	Screenshots []string `json:"screenshots,omitempty"`
+}
+
+// ResolveGameMedia queries the local LaunchBox SQLite database using the exact same artwork selection rules as EnrichGameDetails.
+func (e *Enricher) ResolveGameMedia(ctx context.Context, hint ports.GameLookupHint) GameMedia {
+	if !e.IsReady() || (hint.LaunchBoxID <= 0 && strings.TrimSpace(hint.Title) == "") {
+		return GameMedia{Found: false}
+	}
+	details := e.EnrichGameDetails(ctx, domain.GameDetails{}, hint)
+	if details.LaunchBoxID == nil || *details.LaunchBoxID <= 0 {
+		return GameMedia{Found: false}
+	}
+	return GameMedia{
+		Found:       true,
+		LaunchBoxID: details.LaunchBoxID,
+		Icon:        details.Icon,
+		Box3D:       details.Box3D,
+		ClearLogo:   details.ClearLogo,
+		Banner:      details.Banner,
+		Background:  details.Background,
+		Screenshots: details.Screenshots,
+	}
 }
 
 func (e *Enricher) resolvePlatformName(ctx context.Context, rawPlatform string) string {
@@ -760,4 +799,10 @@ func collectLaunchBoxRegions(detail GameDetail) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func isLaunchBoxImageURL(raw string) bool {
+	lower := strings.ToLower(strings.TrimSpace(raw))
+	return strings.HasPrefix(lower, strings.ToLower(ImageBaseURL)) ||
+		strings.HasPrefix(lower, "http://images.launchbox-app.com/")
 }

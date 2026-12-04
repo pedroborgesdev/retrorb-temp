@@ -1,3 +1,4 @@
+import { pickOriginalCoverUrl } from './dominantColor';
 import { safeUrl } from './format';
 import type { CatalogItem, GroupedGame, Source } from '../types/contracts';
 
@@ -6,6 +7,7 @@ export interface StabilizedGroupEntry {
   readonly title: string | null;
   readonly url: string | null;
   readonly icon: string | null;
+  readonly originalIcon: string | null;
   readonly console: string | null;
   readonly size: string | null;
   readonly downloads: number | null;
@@ -97,11 +99,13 @@ export function stabilizeGroupedGames(
 
     const firstValid = group.variants.find((variant) => safeUrl(variant.url)) ?? group.variants[0];
     const incomingMetaSource = group.metadata_source.provider === 'launchbox' ? 'launchbox' : group.metadata_source.provider;
+    const incomingOriginalIcon = pickOriginalCoverUrl(...group.variants.map((v) => v.icon), group.icon);
     const incoming: StabilizedGroupEntry = {
       source: firstValid?.provider ?? group.metadata_source.provider,
       title: group.title || null,
       url: firstValid?.url ?? null,
       icon: group.icon ?? firstValid?.icon ?? null,
+      originalIcon: incomingOriginalIcon,
       console: group.platform ?? firstValid?.console ?? null,
       size: group.size ?? firstValid?.size ?? null,
       downloads: group.downloads ?? firstValid?.downloads ?? null,
@@ -119,6 +123,7 @@ export function stabilizeGroupedGames(
           title: upgradeToLaunchBox ? (incoming.title ?? previous.title) : (previous.title ?? incoming.title),
           url: previous.url ?? incoming.url,
           icon: upgradeToLaunchBox ? (incoming.icon ?? previous.icon) : (previous.icon ?? incoming.icon),
+          originalIcon: previous.originalIcon ?? incoming.originalIcon,
           console: previous.console ?? incoming.console,
           size: previous.size ?? incoming.size,
           downloads: previous.downloads ?? incoming.downloads,
@@ -142,6 +147,7 @@ export function stabilizeGroupedGames(
       title: merged.title,
       url: merged.url,
       icon: merged.icon,
+      originalIcon: merged.originalIcon,
       console: merged.console,
       size: merged.size,
       downloads: merged.downloads,

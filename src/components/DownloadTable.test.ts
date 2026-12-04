@@ -74,9 +74,11 @@ describe('DownloadTable', () => {
     expect(html.match(/role="tab"/g)).toHaveLength(3);
     expect(html).not.toContain('Verificando links');
     expect(html).toContain('Pokemon Sapphire (USA).zip');
-    expect(html).not.toContain('>Formato<');
+    expect(html).toContain('>Formato<');
+    expect(html).toContain('>ZIP<');
     expect(html).not.toContain('>Provedor<');
     expect(html).toContain('aria-label="Copiar código da ROM Pokemon Sapphire (USA).zip"');
     expect(html).not.toContain('>Código<');
+    expect(html).toContain('truncate text-right font-mono');
   });
 });

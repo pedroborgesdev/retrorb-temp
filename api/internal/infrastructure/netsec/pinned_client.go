@@ -448,7 +448,7 @@ func NewPinnedTransport(pinnedIP, serverName string, responseHeaderTimeout time.
 }
 
 func newPooledPinnedTransport(pinnedIP, serverName string) http.RoundTripper {
-	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 15 * time.Second}
 	return &http.Transport{
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 			return dialer.DialContext(ctx, network, net.JoinHostPort(pinnedIP, "443"))
@@ -458,13 +458,27 @@ func newPooledPinnedTransport(pinnedIP, serverName string) http.RoundTripper {
 			MinVersion: tls.VersionTLS12,
 		},
 		ForceAttemptHTTP2:     true,
-		MaxIdleConns:          32,
+		MaxIdleConns:          100,
 		MaxIdleConnsPerHost:   16,
 		MaxConnsPerHost:       16,
 		IdleConnTimeout:       90 * time.Second,
-		ResponseHeaderTimeout: 60 * time.Second,
+		ResponseHeaderTimeout: 20 * time.Second,
 		DisableCompression:    true,
 	}
+}
+
+// ResetConnections closes idle pooled transports and clears DNS/transport caches so
+// subsequent requests dial fresh sockets on the active network interface.
+func (d *PinnedDownloader) ResetConnections() {
+	d.mu.Lock()
+	for k, tr := range d.transports {
+		closeTransport(tr)
+		delete(d.transports, k)
+	}
+	if d.dnsCache != nil {
+		clear(d.dnsCache)
+	}
+	d.mu.Unlock()
 }
 
 func (d *PinnedDownloader) resolvePublicAddresses(ctx context.Context, hostname string) ([]string, error) {
@@ -549,12 +563,56 @@ func (p *pinnedBody) Close() error {
 	return err
 }
 
+// RemoteHTTPStatusError exposes non-2xx upstream status codes and optional Retry-After delays
+// to adaptive download callers while preserving user-safe AppError boundaries.
+type RemoteHTTPStatusError struct {
+	StatusCode int
+	RetryAfter time.Duration
+}
+
+func (e *RemoteHTTPStatusError) Error() string {
+	return fmt.Sprintf("upstream HTTP %d", e.StatusCode)
+}
+
+func parseRetryAfter(raw string) time.Duration {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 0
+	}
+	if secs, err := strconv.Atoi(trimmed); err == nil {
+		if secs <= 0 {
+			return 0
+		}
+		return time.Duration(secs) * time.Second
+	}
+	if when, err := http.ParseTime(trimmed); err == nil {
+		d := time.Until(when)
+		if d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
 // OpenPinned opens targetURL via DNS-pinned hops, forwarding cookies/Referer/Range and blocking HTML/SSRF.
 func (d *PinnedDownloader) OpenPinned(
 	ctx context.Context,
 	targetURL string,
 	opts ports.OpenPinnedOptions,
 ) (io.ReadCloser, int, http.Header, error) {
+	stream, err := d.OpenPinnedDetailed(ctx, targetURL, opts)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	return stream.Body, stream.Status, stream.Headers, nil
+}
+
+// OpenPinnedDetailed opens targetURL via DNS-pinned hops and returns the final URL and accumulated cookies.
+func (d *PinnedDownloader) OpenPinnedDetailed(
+	ctx context.Context,
+	targetURL string,
+	opts ports.OpenPinnedOptions,
+) (domain.PinnedStream, error) {
 	userAgent := strings.TrimSpace(opts.UserAgent)
 	if userAgent == "" {
 		userAgent = BrowserUserAgent
@@ -575,6 +633,14 @@ func (d *PinnedDownloader) OpenPinned(
 	}
 
 	jar, _ := cookiejar.New(nil)
+	var collectedCookies []*http.Cookie
+	if len(opts.Cookies) > 0 {
+		if initParsed, parseErr := url.Parse(targetURL); parseErr == nil && initParsed.Hostname() != "" {
+			jar.SetCookies(initParsed, opts.Cookies)
+			collectedCookies = append(collectedCookies, opts.Cookies...)
+		}
+	}
+
 	enforceAllowedHosts := len(opts.AllowedHosts) > 0
 	var allowedHostSet map[string]struct{}
 	if enforceAllowedHosts {
@@ -584,19 +650,19 @@ func (d *PinnedDownloader) OpenPinned(
 	for redirectCount := 0; redirectCount <= maxRedirects; redirectCount++ {
 		normalizedURL, err := NormalizeDownloadURL(currentURL)
 		if err != nil {
-			return nil, 0, nil, err
+			return domain.PinnedStream{}, err
 		}
 		parsed, err := url.Parse(normalizedURL)
 		if err != nil || parsed.Hostname() == "" {
-			return nil, 0, nil, domain.BadRequest("URL de download inválida.")
+			return domain.PinnedStream{}, domain.BadRequest("URL de download inválida.")
 		}
 		hostname := parsed.Hostname()
 		if enforceAllowedHosts && !IsAllowedHost(hostname, allowedHostSet) {
-			return nil, 0, nil, domain.BadRequest("URL de download com destino não permitido.")
+			return domain.PinnedStream{}, domain.BadRequest("URL de download com destino não permitido.")
 		}
 		addrs, err := d.resolvePublicAddresses(ctx, hostname)
 		if err != nil {
-			return nil, 0, nil, err
+			return domain.PinnedStream{}, err
 		}
 		validatedURL := normalizedURL
 		pinnedIP := addrs[0]
@@ -607,7 +673,7 @@ func (d *PinnedDownloader) OpenPinned(
 		}
 		req, err := http.NewRequestWithContext(ctx, currentMethod, validatedURL, bodyReader)
 		if err != nil {
-			return nil, 0, nil, domain.BadGateway("Não foi possível iniciar o download remoto.", err)
+			return domain.PinnedStream{}, domain.BadGateway("Não foi possível iniciar o download remoto.", err)
 		}
 		req.Host = hostname
 		req.Header.Set("Accept", "application/octet-stream,application/zip,application/x-7z-compressed,*/*")
@@ -622,9 +688,20 @@ func (d *PinnedDownloader) OpenPinned(
 				req.Header.Set("Origin", refParsed.Scheme+"://"+refParsed.Host)
 			}
 		}
-		if opts.RangeStart != nil && *opts.RangeStart > 0 {
-			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", *opts.RangeStart))
+
+		rangeHeader := ""
+		if opts.RangeStart != nil && opts.RangeEnd != nil && *opts.RangeStart >= 0 && *opts.RangeEnd >= *opts.RangeStart {
+			rangeHeader = fmt.Sprintf("bytes=%d-%d", *opts.RangeStart, *opts.RangeEnd)
+		} else if opts.RangeStart != nil && *opts.RangeStart > 0 {
+			rangeHeader = fmt.Sprintf("bytes=%d-", *opts.RangeStart)
 		}
+		if rangeHeader != "" {
+			req.Header.Set("Range", rangeHeader)
+			if ifRange := strings.TrimSpace(opts.IfRange); ifRange != "" {
+				req.Header.Set("If-Range", ifRange)
+			}
+		}
+
 		for _, cookie := range jar.Cookies(req.URL) {
 			req.AddCookie(cookie)
 		}
@@ -642,10 +719,11 @@ func (d *PinnedDownloader) OpenPinned(
 			if !d.usePool {
 				closeTransport(transport)
 			}
-			return nil, 0, nil, domain.BadGateway("Não foi possível iniciar o download remoto.", err)
+			return domain.PinnedStream{}, domain.BadGateway("Não foi possível iniciar o download remoto.", err)
 		}
 		if cookies := resp.Cookies(); len(cookies) > 0 {
 			jar.SetCookies(req.URL, cookies)
+			collectedCookies = append(collectedCookies, cookies...)
 		}
 
 		if isRedirectStatus(resp.StatusCode) {
@@ -655,11 +733,11 @@ func (d *PinnedDownloader) OpenPinned(
 				closeTransport(transport)
 			}
 			if location == "" || redirectCount >= maxRedirects {
-				return nil, 0, nil, domain.BadGateway("O servidor de download excedeu o limite de redirecionamentos.", nil)
+				return domain.PinnedStream{}, domain.BadGateway("O servidor de download excedeu o limite de redirecionamentos.", nil)
 			}
 			nextRef, parseErr := url.Parse(location)
 			if parseErr != nil {
-				return nil, 0, nil, domain.BadRequest("URL de download inválida.")
+				return domain.PinnedStream{}, domain.BadRequest("URL de download inválida.")
 			}
 			currentURL = parsed.ResolveReference(nextRef).String()
 			if (resp.StatusCode == http.StatusMovedPermanently ||
@@ -676,14 +754,19 @@ func (d *PinnedDownloader) OpenPinned(
 			if !d.usePool {
 				closeTransport(transport)
 			}
-			return nil, 0, nil, domain.NewAppError(http.StatusRequestedRangeNotSatisfiable, "O trecho solicitado não é mais válido no servidor remoto.", nil)
+			return domain.PinnedStream{}, domain.NewAppError(http.StatusRequestedRangeNotSatisfiable, "O trecho solicitado não é mais válido no servidor remoto.", nil)
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))
 			_ = resp.Body.Close()
 			if !d.usePool {
 				closeTransport(transport)
 			}
-			return nil, 0, nil, domain.BadGateway(fmt.Sprintf("O servidor remoto recusou o download (HTTP %d).", resp.StatusCode), nil)
+			statusErr := &RemoteHTTPStatusError{
+				StatusCode: resp.StatusCode,
+				RetryAfter: retryAfter,
+			}
+			return domain.PinnedStream{}, domain.BadGateway(fmt.Sprintf("O servidor remoto recusou o download (HTTP %d).", resp.StatusCode), statusErr)
 		}
 
 		contentType := strings.ToLower(strings.TrimSpace(strings.SplitN(resp.Header.Get("Content-Type"), ";", 2)[0]))
@@ -692,7 +775,7 @@ func (d *PinnedDownloader) OpenPinned(
 			if !d.usePool {
 				closeTransport(transport)
 			}
-			return nil, 0, nil, domain.BadGateway("O download remoto retornou uma página HTML em vez do arquivo.", nil)
+			return domain.PinnedStream{}, domain.BadGateway("O download remoto retornou uma página HTML em vez do arquivo.", nil)
 		}
 
 		var cleanup func()
@@ -703,10 +786,16 @@ func (d *PinnedDownloader) OpenPinned(
 			ReadCloser: resp.Body,
 			cleanup:    cleanup,
 		}
-		return wrapped, resp.StatusCode, resp.Header.Clone(), nil
+		return domain.PinnedStream{
+			Status:  resp.StatusCode,
+			Headers: resp.Header.Clone(),
+			Body:    wrapped,
+			URL:     validatedURL,
+			Cookies: collectedCookies,
+		}, nil
 	}
 
-	return nil, 0, nil, domain.BadGateway("O servidor de download excedeu o limite de redirecionamentos.", nil)
+	return domain.PinnedStream{}, domain.BadGateway("O servidor de download excedeu o limite de redirecionamentos.", nil)
 }
 
 func isRedirectStatus(status int) bool {

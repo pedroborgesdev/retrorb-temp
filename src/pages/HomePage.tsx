@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react';
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Compass, Gamepad2, Heart, LayoutGrid, Search } from 'lucide-react';
+import { useMemo, type CSSProperties } from 'react';
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Compass, Gamepad2, LayoutGrid, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLibrary } from '../store/useLibrary';
+import { manifestToCatalogItem, useInstalledGames } from '../hooks/useInstalledGames';
 import { button, LoadingState } from '../components/ui';
 import { GameCollection } from '../components/GameCollection';
 import { useConsoles } from '../hooks/useCatalog';
@@ -11,6 +12,7 @@ import { ColorPanel } from '../components/ColorPanel';
 import { ConsoleCard, type ConsoleCardAccent } from '../components/ConsoleCard';
 import { HorizontalShelf } from '../components/HorizontalShelf';
 import { SectionHeader } from '../components/SectionHeader';
+import type { CatalogItem } from '../types/contracts';
 
 const shelfLink = 'inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
 const featuredConsoleNames = [
@@ -31,9 +33,33 @@ export function HomePage() {
   const entries = useLibrary((s) => s.entries);
   const recents = useLibrary((s) => s.recents);
   const enabledSources = useLibrary((s) => s.preferences.enabledSources);
+  const { data: installedData } = useInstalledGames();
   const activeEnabledSourcesCount = enabledSources.filter((source) => isOperational(source)).length;
-  const library = entries.filter((entry) => entry.inLibrary).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
-  const favorites = entries.filter((entry) => entry.favorite);
+  const recentItems = useMemo(() => {
+    const installedGames = installedData?.games ?? [];
+    const seenSourceUrls = new Set<string>();
+    const combined: Array<{ item: CatalogItem; sortAt: string }> = [];
+
+    for (const manifest of installedGames) {
+      if (manifest.game_url) {
+        seenSourceUrls.add(`${manifest.source}\0${manifest.game_url}`);
+      }
+      combined.push({
+        item: manifestToCatalogItem(manifest),
+        sortAt: manifest.installed_at || manifest.updated_at || '',
+      });
+    }
+
+    for (const entry of entries) {
+      if (!entry.inLibrary) continue;
+      if (entry.url && seenSourceUrls.has(`${entry.source}\0${entry.url}`)) continue;
+      combined.push({ item: entry, sortAt: entry.addedAt });
+    }
+
+    combined.sort((a, b) => b.sortAt.localeCompare(a.sortAt));
+    return combined.map((entry) => entry.item);
+  }, [entries, installedData?.games]);
+  const libraryCount = installedData?.games.length ?? recentItems.length;
   const consoles = consoleCatalog.data?.consoles ?? [];
   const preferredConsoles = featuredConsoleNames.flatMap((name) => {
     const entry = consoles.find((consoleEntry) => consoleEntry.name === name);
@@ -60,12 +86,7 @@ export function HomePage() {
           <span aria-hidden="true" className="text-line">·</span>
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-orange sm:size-2" />
-            <strong className="font-mono font-semibold tabular-nums text-ink">{library.length}</strong> <span className="hidden sm:inline">na biblioteca</span><span className="sm:hidden">salvos</span>
-          </span>
-          <span aria-hidden="true" className="text-line">·</span>
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-coral sm:size-2" />
-            <strong className="font-mono font-semibold tabular-nums text-ink">{favorites.length}</strong> fav
+            <strong className="font-mono font-semibold tabular-nums text-ink">{libraryCount}</strong> <span className="hidden sm:inline">na biblioteca</span><span className="sm:hidden">salvos</span>
           </span>
           <span aria-hidden="true" className="hidden text-line sm:inline">·</span>
           <span className="hidden items-center gap-1.5 sm:inline-flex">
@@ -214,7 +235,7 @@ export function HomePage() {
         </section>
       )}
 
-      <section aria-label="Acesso rápido" className="grid grid-cols-3 gap-2 sm:gap-3">
+      <section aria-label="Acesso rápido" className="grid grid-cols-2 gap-2 sm:gap-3">
         <Link
           to="/library"
           aria-label="Abrir biblioteca"
@@ -228,7 +249,7 @@ export function HomePage() {
             <span className="flex items-center justify-center gap-1.5 text-xs font-medium sm:justify-start sm:text-sm">
               Biblioteca
               <span className="rounded-md border border-accent/35 bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink">
-                {library.length}
+                {libraryCount}
               </span>
             </span>
             <span className="mt-0.5 hidden text-xs text-muted sm:block">Seus jogos salvos em um só lugar</span>
@@ -237,30 +258,9 @@ export function HomePage() {
         </Link>
 
         <Link
-          to="/favorites"
-          aria-label="Abrir favoritos"
-          style={{ '--stagger': 3 } as CSSProperties}
-          className="retro-rise retro-sheen group flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-line bg-surface p-2.5 text-center transition-all duration-200 ease-out hover:border-brand-coral/60 hover:bg-hover hover:shadow-lg active:scale-[0.98] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-row sm:gap-3.5 sm:p-3.5 sm:text-left"
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-coral text-brand-ink shadow-sm transition-transform duration-200 group-hover:scale-105 sm:size-10">
-            <Heart size={17} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center justify-center gap-1.5 text-xs font-medium sm:justify-start sm:text-sm">
-              Favoritos
-              <span className="rounded-md border border-brand-coral/35 bg-brand-coral/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink">
-                {favorites.length}
-              </span>
-            </span>
-            <span className="mt-0.5 hidden text-xs text-muted sm:block">Os clássicos que você destacou</span>
-          </span>
-          <ArrowRight size={15} className="hidden text-muted transition-all duration-150 group-hover:translate-x-1 group-hover:text-brand-coral sm:block" />
-        </Link>
-
-        <Link
           to="/downloads"
           aria-label="Abrir downloads"
-          style={{ '--stagger': 4 } as CSSProperties}
+          style={{ '--stagger': 3 } as CSSProperties}
           className="retro-rise retro-sheen group flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-line bg-surface p-2.5 text-center transition-all duration-200 ease-out hover:border-brand-orange/60 hover:bg-hover hover:shadow-lg active:scale-[0.98] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-row sm:gap-3.5 sm:p-3.5 sm:text-left"
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-orange text-brand-ink shadow-sm transition-transform duration-200 group-hover:scale-105 sm:size-10">
@@ -274,20 +274,13 @@ export function HomePage() {
         </Link>
       </section>
 
-      {library.length > 0 && (
+      {recentItems.length > 0 && (
         <section>
           <SectionHeader
             title="Adicionados recentemente"
             action={<Link to="/library" className={shelfLink}>Ver biblioteca<ArrowRight size={14} /></Link>}
           />
-          <GameCollection items={library.slice(0, 6)} />
-        </section>
-      )}
-
-      {favorites.length > 0 && (
-        <section>
-          <SectionHeader title="Seus favoritos" action={<Link to="/favorites" className={shelfLink}>Ver todos<ArrowRight size={14} /></Link>} />
-          <GameCollection items={favorites.slice(0, 6)} />
+          <GameCollection items={recentItems.slice(0, 6)} />
         </section>
       )}
 

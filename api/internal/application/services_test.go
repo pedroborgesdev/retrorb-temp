@@ -1063,4 +1063,15 @@ func TestLocalCache_SearchGameMetaWithoutDownloadsAndAI(t *testing.T) {
 	if aiClient.calls.Load() != 2 {
 		t.Fatalf("expected ForceRefresh=true to invoke AI again, got %d", aiClient.calls.Load())
 	}
+
+	// Cached entry is served offline/without API token (using fallback key regardless of model param).
+	aiNoToken := NewAIService(&fakeCachedAIClient{}, "").WithCache(localCache)
+	requestedModel := "other/model"
+	cachedResp, err := aiNoToken.DescribeGame(ctx, domain.DescribeRequest{Title: &title, Model: &requestedModel})
+	if err != nil {
+		t.Fatalf("expected cached AI response without token, got err: %v", err)
+	}
+	if !cachedResp.Available || cachedResp.Description == nil {
+		t.Fatalf("expected available cached AI description, got %+v", cachedResp)
+	}
 }

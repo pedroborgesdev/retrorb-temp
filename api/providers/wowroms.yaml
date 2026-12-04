@@ -150,6 +150,18 @@ details:
         label_exact: File Name
         value_selector: b
         transforms: [trim, collapse_whitespace]
+      type:
+        from: labeled_value
+        row_selector: li
+        label_selector: span
+        label_exact: File Name
+        value_selector: b
+        transforms:
+          - trim
+          - regex:
+              pattern: "(?i)\\.([a-z0-9]{1,8})$"
+              group: 1
+          - uppercase
       size:
         from: labeled_value
         row_selector: li
@@ -193,5 +205,14 @@ details:
           download_url:
             from: json
             json_path: link
+          type:
+            from: json
+            json_path: link
+            transforms:
+              - trim
+              - regex:
+                  pattern: "(?i)\\.([a-z0-9]{1,8})(?:[?#].*)?$"
+                  group: 1
+              - uppercase
         extract_form_selector: form#submitForm
         set_probe_referer: "{{download_page_url}}"

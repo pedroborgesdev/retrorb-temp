@@ -265,6 +265,68 @@
   pointer-events: none;
 }
 
+.retro-library-sidebar-slot {
+  --library-sidebar-w: 224px;
+  width: var(--library-sidebar-w);
+}
+
+@media (min-width: 1024px) {
+  .retro-library-sidebar-slot {
+    --library-sidebar-w: 244px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .retro-library-sidebar-slot {
+    --library-sidebar-w: 264px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .retro-library-sidebar-slot {
+    --library-sidebar-w: 292px;
+  }
+}
+
+@keyframes retro-library-sidebar-in {
+  0% {
+    width: 0;
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    width: var(--library-sidebar-w);
+    opacity: 1;
+  }
+}
+
+@keyframes retro-library-sidebar-out {
+  0% {
+    width: var(--library-sidebar-w);
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.85;
+  }
+  100% {
+    width: 0;
+    opacity: 0;
+  }
+}
+
+.retro-library-sidebar-enter {
+  animation: retro-library-sidebar-in 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  will-change: width, opacity;
+}
+
+.retro-library-sidebar-exit {
+  animation: retro-library-sidebar-out 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: width, opacity;
+  pointer-events: none;
+}
+
 .retro-rise {
   animation: retro-rise 440ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   animation-delay: calc(50ms + min(var(--stagger, 0), 10) * 55ms);
@@ -445,6 +507,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .retro-library-sidebar-enter,
+  .retro-library-sidebar-exit,
   .retro-file-enter,
   .retro-count-tick,
   .retro-dot-in,

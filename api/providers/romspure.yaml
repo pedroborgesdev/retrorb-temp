@@ -253,13 +253,36 @@ details:
           from: text
           transforms: [trim, collapse_whitespace]
         type:
-          selector: '[class*="truncate"]'
+          selector: '[class*="break-words"]'
           from: text
-          transforms: [trim, collapse_whitespace]
+          transforms:
+            - trim
+            - collapse_whitespace
+            - regex:
+                pattern: "(?i)\\.([a-z0-9]{1,8})$"
+                group: 1
+            - uppercase
+          fallback:
+            selector: '[class*="truncate"]'
+            from: text
+            transforms: [trim, collapse_whitespace]
         size:
-          selector: '[class*="font-semibold"]'
+          selector: '[class*="shrink-0"][class*="font-semibold"]'
           from: text
-          transforms: [trim, collapse_whitespace]
+          transforms:
+            - trim
+            - collapse_whitespace
+            - regex:
+                pattern: "(?i)(\\d+(?:[.,]\\d+)?\\s*(?:[KMGT]i?B?|\\bB))\\b"
+                group: 1
+          fallback:
+            from: text
+            transforms:
+              - trim
+              - collapse_whitespace
+              - regex:
+                  pattern: "(?i)(\\d+(?:[.,]\\d+)?\\s*(?:[KMGT]i?B?|\\bB))\\b"
+                  group: 1
     before_resolve_steps:
       - if_present: post_id
         request:
@@ -299,3 +322,12 @@ details:
           download_url:
             from: json
             json_path: data.url
+          type:
+            from: json
+            json_path: data.url
+            transforms:
+              - trim
+              - regex:
+                  pattern: "(?i)\\.([a-z0-9]{1,8})(?:[?#].*)?$"
+                  group: 1
+              - uppercase

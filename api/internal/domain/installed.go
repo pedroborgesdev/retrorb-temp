@@ -19,8 +19,9 @@ type InstalledImageRef struct {
 
 // InstalledImages groups all artwork assets and their local cache references saved in retrorb.json.
 type InstalledImages struct {
-	Icon        *InstalledImageRef  `json:"icon,omitempty"`
-	Box3D       *InstalledImageRef  `json:"box_3d,omitempty"`
+	Icon         *InstalledImageRef  `json:"icon,omitempty"`
+	OriginalIcon *InstalledImageRef  `json:"original_icon,omitempty"`
+	Box3D        *InstalledImageRef  `json:"box_3d,omitempty"`
 	Banner      *InstalledImageRef  `json:"banner,omitempty"`
 	Background  *InstalledImageRef  `json:"background,omitempty"`
 	ClearLogo   *InstalledImageRef  `json:"clear_logo,omitempty"`
@@ -31,6 +32,9 @@ type InstalledImages struct {
 type InstalledMetadata struct {
 	Name           *string  `json:"name,omitempty"`
 	Description    *string  `json:"description,omitempty"`
+	AIDescription  *string  `json:"ai_description,omitempty"`
+	AIModel        *string  `json:"ai_model,omitempty"`
+	AccentColor    *string  `json:"accent_color,omitempty"`
 	ReleaseDate    *string  `json:"release_date,omitempty"`
 	ReviewsCount   *int     `json:"reviews_count,omitempty"`
 	StarsRate      *float64 `json:"stars_rate,omitempty"`
@@ -62,8 +66,11 @@ type InstalledGameManifest struct {
 	InstallDir    string            `json:"install_dir"`
 	PrimaryFile   string            `json:"primary_file"`
 	Files         []InstalledFile   `json:"files"`
-	Metadata      InstalledMetadata `json:"metadata"`
-	Images        InstalledImages   `json:"images"`
+	Metadata               InstalledMetadata `json:"metadata"`
+	Images                 InstalledImages   `json:"images"`
+	Antivirus              *AntivirusReport  `json:"antivirus,omitempty"`
+	ActiveEmulationProfile string            `json:"active_emulation_profile,omitempty"`
+	EmulationEngine        string            `json:"emulation_engine,omitempty"`
 }
 
 // InstallPrepareRequest resolves canonical console name and unique RO1- code prior to downloading.
@@ -126,8 +133,14 @@ type ServerDownloadTask struct {
 	CompletedAt   *string `json:"completedAt"`
 	Destination   *string `json:"destination"`
 	Error         *string `json:"error"`
-	Platform      string  `json:"platform"`
-	RomCode       *string `json:"romCode,omitempty"`
-	ConsoleName   *string `json:"consoleName,omitempty"`
-	InstallDir    *string `json:"installDir,omitempty"`
+	Platform          string           `json:"platform"`
+	RomCode           *string          `json:"romCode,omitempty"`
+	ConsoleName       *string          `json:"consoleName,omitempty"`
+	InstallDir        *string          `json:"installDir,omitempty"`
+	SpeedBytesPerSec  *float64         `json:"speedBytesPerSec,omitempty"`
+	ActiveConnections *int             `json:"activeConnections,omitempty"`
+	Segmented         *bool            `json:"segmented,omitempty"`
+	Resumed           *bool            `json:"resumed,omitempty"`
+	SHA256            *string          `json:"sha256,omitempty"`
+	Antivirus         *AntivirusReport `json:"antivirus,omitempty"`
 }

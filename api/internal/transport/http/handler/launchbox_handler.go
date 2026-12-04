@@ -3,10 +3,13 @@ package handler
 import (
 	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"retromancy/api/internal/infrastructure/launchbox"
+	"retromancy/api/internal/ports"
 )
 
 // LaunchBoxHandler exposes status and manual refresh endpoints for the offline LaunchBox metadata database.
@@ -83,4 +86,33 @@ func (h *LaunchBoxHandler) Refresh(c *gin.Context) {
 		h.onRefresh()
 	}
 	c.JSON(http.StatusOK, res)
+}
+
+// Media resolves LaunchBox artwork URLs for a game hint without scraping provider pages.
+func (h *LaunchBoxHandler) Media(c *gin.Context) {
+	if h.enricher == nil || !h.enricher.IsReady() {
+		c.JSON(http.StatusOK, launchbox.GameMedia{Found: false})
+		return
+	}
+
+	var lbID int64
+	if rawID := strings.TrimSpace(c.Query("launchbox_id")); rawID != "" {
+		if parsed, err := strconv.ParseInt(rawID, 10, 64); err == nil && parsed > 0 {
+			lbID = parsed
+		}
+	}
+
+	hint := ports.GameLookupHint{
+		Title:       strings.TrimSpace(c.Query("title")),
+		Platform:    strings.TrimSpace(c.Query("platform")),
+		LaunchBoxID: lbID,
+	}
+	if hint.LaunchBoxID <= 0 && hint.Title == "" {
+		c.JSON(http.StatusOK, launchbox.GameMedia{Found: false})
+		return
+	}
+
+	media := h.enricher.ResolveGameMedia(c.Request.Context(), hint)
+	c.Header("Cache-Control", "private, max-age=600")
+	c.JSON(http.StatusOK, media)
 }

@@ -106,3 +106,129 @@ func (h *InstalledHandler) CancelDownload(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, task)
 }
+
+// PauseDownload pauses an active backend-managed download while keeping partial files for resume.
+func (h *InstalledHandler) PauseDownload(c *gin.Context) {
+	id := c.Param("id")
+	task, err := h.service.PauseDownload(id)
+	if err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível pausar este download.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, task)
+}
+
+// ResumeDownload resumes a paused or failed backend-managed download task.
+func (h *InstalledHandler) ResumeDownload(c *gin.Context) {
+	id := c.Param("id")
+	task, err := h.service.ResumeDownload(c.Request.Context(), id)
+	if err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível retomar este download.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusAccepted, task)
+}
+
+// RetryDownload resumes or retries a failed backend-managed download task.
+func (h *InstalledHandler) RetryDownload(c *gin.Context) {
+	id := c.Param("id")
+	task, err := h.service.RetryDownload(c.Request.Context(), id)
+	if err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível retomar este download.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusAccepted, task)
+}
+
+// AntivirusStatus returns the local antivirus engine metadata and quarantine directory status.
+func (h *InstalledHandler) AntivirusStatus(c *gin.Context) {
+	c.JSON(http.StatusOK, h.service.AntivirusStatus())
+}
+
+// Rescan triggers a manual antivirus verification on an installed game's primary file.
+func (h *InstalledHandler) Rescan(c *gin.Context) {
+	code := c.Param("code")
+	manifest, err := h.service.RescanInstalled(c.Request.Context(), code)
+	if err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível verificar este jogo.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, manifest)
+}
+
+// KeepRisky restores a quarantined file to its ROMS folder after the user explicitly accepts responsibility.
+func (h *InstalledHandler) KeepRisky(c *gin.Context) {
+	code := c.Param("code")
+	var req struct {
+		AcceptRisk bool `json:"accept_risk"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Confirmação de responsabilidade inválida."})
+		return
+	}
+	manifest, err := h.service.KeepRiskyInstalled(c.Request.Context(), code, req.AcceptRisk)
+	if err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível restaurar o arquivo.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, manifest)
+}
+
+// Discard removes a quarantined/risky game and cleans up its ROMS/<Console>/<Code>/ directory.
+func (h *InstalledHandler) Discard(c *gin.Context) {
+	code := c.Param("code")
+	if err := h.service.DiscardQuarantinedInstalled(c.Request.Context(), code); err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível remover o arquivo.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
+}
+
+// Uninstall permanently removes an installed game's directory and cleans up empty console directories.
+func (h *InstalledHandler) Uninstall(c *gin.Context) {
+	code := c.Param("code")
+	keepSaves := c.Query("keep_saves") == "true" || c.Query("keep_saves") == "1"
+	if err := h.service.UninstallInstalledWithOptions(c.Request.Context(), code, keepSaves); err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível desinstalar o jogo.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "deleted", "keep_saves": keepSaves})
+}
+
+// OpenFolder opens the installed game's folder in the host operating system's file manager.
+func (h *InstalledHandler) OpenFolder(c *gin.Context) {
+	code := c.Param("code")
+	folder, err := h.service.OpenInstalledFolder(c.Request.Context(), code)
+	if err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível abrir o local do arquivo.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "opened", "path": folder})
+}
+
+// SaveAccent persists a validated dominant accent hex color (#rrggbb) in the installed game's retrorb.json.
+func (h *InstalledHandler) SaveAccent(c *gin.Context) {
+	code := c.Param("code")
+	var req struct {
+		AccentColor string `json:"accent_color"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Cor de destaque inválida."})
+		return
+	}
+	manifest, err := h.service.SaveInstalledAccent(c.Request.Context(), code, req.AccentColor)
+	if err != nil {
+		status, msg := domain.StatusFromError(err, "Não foi possível salvar a cor do jogo.")
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, manifest)
+}

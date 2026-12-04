@@ -8,13 +8,17 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"retromancy/api/internal/application"
 	"retromancy/api/internal/config"
+	"retromancy/api/internal/infrastructure/antivirus"
 	"retromancy/api/internal/infrastructure/cache"
 	"retromancy/api/internal/infrastructure/catalog"
+	"retromancy/api/internal/infrastructure/downloader"
+	"retromancy/api/internal/infrastructure/emulation"
 	"retromancy/api/internal/infrastructure/huggingface"
 	"retromancy/api/internal/infrastructure/launchbox"
 	"retromancy/api/internal/infrastructure/netsec"
@@ -76,7 +80,7 @@ func buildAppWithCleanup(cfg config.Config, logger *slog.Logger) (http.Handler, 
 			romcode.RegisterProviderSpec(prov.ID(), host, prov.Domain(), pathPrefix, pathSuffix)
 		}
 	}
-	downloader := netsec.NewPinnedDownloader(netsec.SystemResolver{})
+	pinnedClient := netsec.NewPinnedDownloader(netsec.SystemResolver{})
 	hfClient := huggingface.NewClient(nil)
 	lbEnricher := launchbox.NewEnricher(cfg.LaunchBoxDataDir, catalogRepo, logger)
 	localCache, cacheErr := cache.Open(cfg.CacheDir, 0)
@@ -93,7 +97,7 @@ func buildAppWithCleanup(cfg config.Config, logger *slog.Logger) (http.Handler, 
 		WithLogger(logger).
 		WithMetadataEnricher(lbEnricher).
 		WithCache(localCache)
-	gameSvc := application.NewGameService(registry, downloader).
+	gameSvc := application.NewGameService(registry, pinnedClient).
 		WithMetadataEnricher(lbEnricher).
 		WithCache(localCache)
 	onProviderReload := func() {
@@ -102,8 +106,12 @@ func buildAppWithCleanup(cfg config.Config, logger *slog.Logger) (http.Handler, 
 			_ = localCache.DeleteNamespace(context.Background(), "search", "game_meta")
 		}
 	}
+	var installedSvc *application.InstalledLibraryService
 	onLaunchBoxRefresh := func() {
 		gameSvc.ClearCache()
+		if installedSvc != nil {
+			installedSvc.ResetEnrichmentCache()
+		}
 		if localCache != nil {
 			_ = localCache.DeleteNamespace(context.Background(), "game_meta")
 		}
@@ -117,11 +125,33 @@ func buildAppWithCleanup(cfg config.Config, logger *slog.Logger) (http.Handler, 
 		declSet.SourceFiles,
 		onProviderReload,
 	)
-	downloadSvc := application.NewDownloadService(registry, downloader)
+	downloadSvc := application.NewDownloadService(registry, pinnedClient)
+	dlEngine := downloader.NewAdaptiveEngine(downloader.ConfigFromEnv(), pinnedClient, logger)
 	romCodeSvc := application.NewRomCodeService(registry, gameSvc, downloadSvc)
-	imageSvc := application.NewImageService(downloader).WithCache(localCache)
+	imageSvc := application.NewImageService(pinnedClient).WithCache(localCache)
 	aiSvc := application.NewAIService(hfClient, cfg.HFToken).WithCache(localCache)
-	installedSvc := application.NewInstalledLibraryService(cfg.ROMSDir, catalogRepo, registry, downloadSvc, localCache)
+	avMgr := antivirus.NewManager(antivirus.NewDefaultEngine(cfg.AntivirusDBDir), cfg.QuarantineDir, localCache, logger)
+	installedSvc = application.NewInstalledLibraryService(cfg.ROMSDir, catalogRepo, registry, downloadSvc, localCache).
+		WithDownloadEngine(dlEngine).
+		WithAntivirus(avMgr).
+		WithMetadataEnricher(lbEnricher).
+		WithPreservedSavesDir(filepath.Join(cfg.EmulatorsDir, "retroarch", "preserved-saves"))
+
+	emulationMgr, emuErr := emulation.NewEmulationManager(
+		cfg.EmulatorsDir,
+		installedSvc,
+		dlEngine,
+		&http.Client{Timeout: 30 * time.Second},
+		avMgr,
+		logger,
+	)
+	if emuErr != nil && logger != nil {
+		logger.Warn("failed to initialize emulation manager", "dir", cfg.EmulatorsDir, "error", emuErr)
+	}
+	var emulationHandler *handler.EmulationHandler
+	if emulationMgr != nil {
+		emulationHandler = handler.NewEmulationHandler(emulationMgr)
+	}
 
 	// 4. Transport layer
 	router := httptransport.NewRouter(httptransport.RouterDeps{
@@ -138,10 +168,14 @@ func buildAppWithCleanup(cfg config.Config, logger *slog.Logger) (http.Handler, 
 		LaunchBox: handler.NewLaunchBoxHandler(lbEnricher, onLaunchBoxRefresh, logger),
 		Cache:     handler.NewCacheHandler(localCache, gameSvc.ClearCache, logger),
 		Installed: handler.NewInstalledHandler(installedSvc),
+		Emulation: emulationHandler,
 	})
 
 	cleanup := func() error {
 		var firstErr error
+		if err := avMgr.Close(); err != nil && firstErr == nil {
+			firstErr = err
+		}
 		if err := lbEnricher.Close(); err != nil && firstErr == nil {
 			firstErr = err
 		}

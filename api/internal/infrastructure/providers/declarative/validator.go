@@ -559,6 +559,11 @@ func validateDownloadPipelineSpec(file string, p DownloadPipelineSpec) error {
 			return err
 		}
 	}
+	if p.Formats != nil {
+		if err := validateFormatVariantsSpec(file, "details.download_pipeline.formats", *p.Formats); err != nil {
+			return err
+		}
+	}
 	if p.Items != nil {
 		if err := validateCollectionSpec(file, "details.download_pipeline.items", *p.Items, MaxDownloadItems, downloadFields, false); err != nil {
 			return err
@@ -594,6 +599,60 @@ func validateDownloadPipelineSpec(file string, p DownloadPipelineSpec) error {
 	}
 	for i, step := range p.PerItemSteps {
 		if err := validatePipelineStepSpec(file, fmt.Sprintf("details.download_pipeline.per_item_steps[%d]", i), step, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateFormatVariantsSpec(file, prefix string, f FormatVariantsSpec) error {
+	if strings.TrimSpace(f.Selector) == "" {
+		return validationErr(file, prefix+".selector", "is required")
+	}
+	if err := validateCSSSelector(f.Selector); err != nil {
+		return validationErr(file, prefix+".selector", err.Error())
+	}
+	if err := validateFieldSpec(file, prefix+".label", f.Label, fieldKindText, true); err != nil {
+		return err
+	}
+	if err := validateFieldSpec(file, prefix+".value", f.Value, fieldKindText, true); err != nil {
+		return err
+	}
+	for i, val := range f.ExcludeValues {
+		if hasControlChars(val) {
+			return validationErr(file, fmt.Sprintf("%s.exclude_values[%d]", prefix, i), "contains control characters")
+		}
+	}
+	for i, val := range f.OmitParamValues {
+		if hasControlChars(val) {
+			return validationErr(file, fmt.Sprintf("%s.omit_param_values[%d]", prefix, i), "contains control characters")
+		}
+	}
+	if f.QueryParam != "" && !queryParamRegex.MatchString(f.QueryParam) {
+		return validationErr(file, prefix+".query_param", "invalid query parameter name")
+	}
+	if f.FormParam != "" && !queryParamRegex.MatchString(f.FormParam) {
+		return validationErr(file, prefix+".form_param", "invalid form parameter name")
+	}
+	if len(f.SizeByValue) > MaxQueryParams {
+		return validationErr(file, prefix+".size_by_value", fmt.Sprintf("must have at most %d entries", MaxQueryParams))
+	}
+	for k, spec := range f.SizeByValue {
+		if k == "" || hasControlChars(k) {
+			return validationErr(file, prefix+".size_by_value."+k, "invalid format value key")
+		}
+		if err := validateFieldSpec(file, prefix+".size_by_value."+k, spec, fieldKindText, true); err != nil {
+			return err
+		}
+	}
+	if len(f.AvailableByValue) > MaxQueryParams {
+		return validationErr(file, prefix+".available_by_value", fmt.Sprintf("must have at most %d entries", MaxQueryParams))
+	}
+	for k, spec := range f.AvailableByValue {
+		if k == "" || hasControlChars(k) {
+			return validationErr(file, prefix+".available_by_value."+k, "invalid format value key")
+		}
+		if err := validateFieldSpec(file, prefix+".available_by_value."+k, spec, fieldKindText, true); err != nil {
 			return err
 		}
 	}

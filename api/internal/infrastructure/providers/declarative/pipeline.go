@@ -19,10 +19,17 @@ import (
 )
 
 type pipelineItem struct {
-	download domain.DownloadDetails
-	vars     map[string]string
-	hasForm  bool
-	referer  string
+	download   domain.DownloadDetails
+	vars       map[string]string
+	hasForm    bool
+	referer    string
+	extraQuery map[string]string
+	extraForm  map[string]string
+}
+
+type extractedFormatVariant struct {
+	Label string
+	Value string
 }
 
 func executeDetailsWithPipeline(
@@ -192,6 +199,9 @@ func executeDetailsWithPipeline(
 	}
 
 	if len(pipe.PerItemSteps) == 0 {
+		for i := range items {
+			applyFormatParamsToItem(&items[i], dlHosts, p.manifest.Network.AllowAnyPublicDownloadHost)
+		}
 		details.Downloads = snapshotPipelineDownloads(items, false)
 		return details, nil
 	}
@@ -296,6 +306,8 @@ func executeDetailsWithPipeline(
 				}
 			}
 		}
+
+		applyFormatParamsToItem(&itemState, dlHosts, p.manifest.Network.AllowAnyPublicDownloadHost)
 
 		mu.Lock()
 		items[i] = itemState
@@ -499,6 +511,7 @@ func collectPipelineItems(
 	budget *docBudget,
 ) []pipelineItem {
 	var items []pipelineItem
+	formats := extractFormatVariants(pipe.Formats, doc, htmlBody, pageURL, pageVars, budget)
 
 	if pipe.Items != nil {
 		col := *pipe.Items
@@ -554,7 +567,13 @@ func collectPipelineItems(
 				if !extractRequiredStepVars(itemCtx, col.Vars, itemVars) {
 					continue
 				}
-				items = append(items, pipelineItem{download: dl, vars: itemVars})
+				expanded := expandPipelineItemFormats(pipe.Formats, formats, itemCtx, dl, itemVars)
+				for _, expItem := range expanded {
+					if len(items) >= maxItems {
+						break
+					}
+					items = append(items, expItem)
+				}
 			}
 			return items
 		}
@@ -615,10 +634,13 @@ func collectPipelineItems(
 				} else if opt == "" && (col.URLMustContain != "" || len(col.URLMustContainAny) > 0) {
 					return true
 				}
-				items = append(items, pipelineItem{
-					download: dl,
-					vars:     itemVars,
-				})
+				expanded := expandPipelineItemFormats(pipe.Formats, formats, selCtx, dl, itemVars)
+				for _, expItem := range expanded {
+					if len(items) >= maxItems {
+						return false
+					}
+					items = append(items, expItem)
+				}
 				return true
 			})
 		}
@@ -628,14 +650,199 @@ func collectPipelineItems(
 		ctx := newHTMLExtractContext(doc, htmlBody, pageURL, pageVars, budget)
 		dl, keep, err := extractDownloadItem(ctx, pipe.InitialItem, dlHosts, allowAnyDownloadHost)
 		if err == nil && keep && (dl.Filename != nil || dl.Size != nil || dl.DownloadURL != nil || pageVars["ajax_url"] != "" || pageVars["download_page_url"] != "") {
-			items = append(items, pipelineItem{
-				download: dl,
-				vars:     map[string]string{},
-			})
+			items = append(items, expandPipelineItemFormats(pipe.Formats, formats, ctx, dl, map[string]string{})...)
 		}
 	}
 
 	return items
+}
+
+func extractFormatVariants(
+	spec *FormatVariantsSpec,
+	doc *goquery.Document,
+	htmlBody string,
+	pageURL *url.URL,
+	pageVars map[string]string,
+	budget *docBudget,
+) []extractedFormatVariant {
+	if spec == nil || doc == nil || strings.TrimSpace(spec.Selector) == "" {
+		return nil
+	}
+	excluded := make(map[string]struct{}, len(spec.ExcludeValues))
+	for _, ex := range spec.ExcludeValues {
+		excluded[strings.TrimSpace(ex)] = struct{}{}
+	}
+	ctxBase := newHTMLExtractContext(doc, htmlBody, pageURL, pageVars, budget)
+	seen := make(map[string]struct{})
+	var out []extractedFormatVariant
+
+	doc.Find(spec.Selector).Each(func(_ int, sel *goquery.Selection) {
+		selCtx := ctxBase.withRoot(sel)
+		val, okVal, _ := extractSingleStringCtx(selCtx, spec.Value)
+		lbl, okLbl, _ := extractSingleStringCtx(selCtx, spec.Label)
+		val = strings.TrimSpace(val)
+		lbl = strings.TrimSpace(lbl)
+		if !okVal || !okLbl || lbl == "" {
+			return
+		}
+		if _, skip := excluded[val]; skip {
+			return
+		}
+		if _, dup := seen[val]; dup {
+			return
+		}
+		seen[val] = struct{}{}
+		out = append(out, extractedFormatVariant{Label: lbl, Value: val})
+	})
+	return out
+}
+
+func expandPipelineItemFormats(
+	spec *FormatVariantsSpec,
+	formats []extractedFormatVariant,
+	itemCtx *extractContext,
+	baseDL domain.DownloadDetails,
+	baseVars map[string]string,
+) []pipelineItem {
+	if spec == nil || len(formats) == 0 {
+		return []pipelineItem{{download: baseDL, vars: baseVars}}
+	}
+
+	omitSet := make(map[string]struct{}, len(spec.OmitParamValues))
+	for _, v := range spec.OmitParamValues {
+		omitSet[strings.TrimSpace(v)] = struct{}{}
+	}
+
+	out := make([]pipelineItem, 0, len(formats))
+	for _, fmtOpt := range formats {
+		if availSpec, hasAvail := spec.AvailableByValue[fmtOpt.Value]; hasAvail && itemCtx != nil {
+			rawAvail, found, err := extractSingleStringCtx(itemCtx, availSpec)
+			trimmed := strings.TrimSpace(rawAvail)
+			if err != nil || !found || trimmed == "" || trimmed == "0" || strings.EqualFold(trimmed, "false") {
+				continue
+			}
+		}
+
+		dlCopy := cloneDownloadDetails(baseDL)
+		varsCopy := make(map[string]string, len(baseVars)+2)
+		maps.Copy(varsCopy, baseVars)
+		varsCopy["format_value"] = fmtOpt.Value
+		varsCopy["format_label"] = fmtOpt.Label
+
+		cleanType := normalizeFormatLabel(fmtOpt.Label)
+		if cleanType != "" {
+			dlCopy.Type = &cleanType
+			if spec.ReplaceFilenameExtension && dlCopy.Filename != nil && *dlCopy.Filename != "" {
+				updatedName := replaceFilenameExtension(*dlCopy.Filename, cleanType)
+				dlCopy.Filename = &updatedName
+			}
+		}
+
+		if sizeSpec, hasSize := spec.SizeByValue[fmtOpt.Value]; hasSize && itemCtx != nil {
+			if rawSize, found, err := extractSingleStringCtx(itemCtx, sizeSpec); err == nil && found {
+				trimmed := strings.TrimSpace(rawSize)
+				if trimmed != "" && !strings.EqualFold(trimmed, "0 KB") && !strings.EqualFold(trimmed, "0 B") {
+					dlCopy.Size = &trimmed
+				}
+			}
+		}
+
+		var extraQuery map[string]string
+		var extraForm map[string]string
+		if _, omit := omitSet[fmtOpt.Value]; !omit {
+			if spec.QueryParam != "" {
+				extraQuery = map[string]string{spec.QueryParam: fmtOpt.Value}
+			}
+			if spec.FormParam != "" {
+				extraForm = map[string]string{spec.FormParam: fmtOpt.Value}
+			}
+		}
+
+		out = append(out, pipelineItem{
+			download:   dlCopy,
+			vars:       varsCopy,
+			extraQuery: extraQuery,
+			extraForm:  extraForm,
+		})
+	}
+
+	if len(out) == 0 {
+		return []pipelineItem{{download: baseDL, vars: baseVars}}
+	}
+	return out
+}
+
+func normalizeFormatLabel(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	trimmed = strings.TrimPrefix(trimmed, ".")
+	return strings.ToUpper(strings.TrimSpace(trimmed))
+}
+
+func replaceFilenameExtension(filename, normalizedExt string) string {
+	ext := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(normalizedExt, ".")))
+	if ext == "" {
+		return filename
+	}
+	dot := strings.LastIndexByte(filename, '.')
+	slash := strings.LastIndexAny(filename, "/\\")
+	if dot > slash && dot > 0 {
+		return filename[:dot] + "." + ext
+	}
+	return filename + "." + ext
+}
+
+func cloneDownloadDetails(in domain.DownloadDetails) domain.DownloadDetails {
+	out := in
+	if in.Filename != nil {
+		v := *in.Filename
+		out.Filename = &v
+	}
+	if in.Type != nil {
+		v := *in.Type
+		out.Type = &v
+	}
+	if in.Size != nil {
+		v := *in.Size
+		out.Size = &v
+	}
+	if in.DownloadURL != nil {
+		v := *in.DownloadURL
+		out.DownloadURL = &v
+	}
+	if len(in.ProbeFormData) > 0 {
+		out.ProbeFormData = maps.Clone(in.ProbeFormData)
+	}
+	return out
+}
+
+func applyFormatParamsToItem(item *pipelineItem, dlHosts map[string]struct{}, allowAnyDownloadHost bool) {
+	if item == nil {
+		return
+	}
+	if len(item.extraQuery) > 0 && item.download.DownloadURL != nil {
+		if target, err := url.Parse(*item.download.DownloadURL); err == nil {
+			query := target.Query()
+			for key, value := range item.extraQuery {
+				query.Set(key, value)
+			}
+			target.RawQuery = query.Encode()
+			if safeURL, err := validateFieldURL(target.String(), dlHosts, allowAnyDownloadHost); err == nil {
+				item.download.DownloadURL = &safeURL
+			}
+		}
+	}
+	if len(item.extraForm) > 0 {
+		if item.download.ProbeFormData == nil {
+			item.download.ProbeFormData = make(map[string]string, len(item.extraForm))
+		}
+		for key, value := range item.extraForm {
+			item.download.ProbeFormData[key] = value
+		}
+		item.hasForm = true
+		if item.download.ProbeMethod == "" {
+			item.download.ProbeMethod = http.MethodPost
+		}
+	}
 }
 
 func snapshotPipelineDownloads(items []pipelineItem, onlyWithData bool) []domain.DownloadDetails {

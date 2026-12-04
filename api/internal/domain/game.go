@@ -20,12 +20,16 @@ type DownloadDetails struct {
 type GameDetails struct {
 	Name           *string           `json:"name"`
 	Description    *string           `json:"description"`
+	AIDescription  *string           `json:"ai_description,omitempty"`
+	AIModel        *string           `json:"ai_model,omitempty"`
+	AccentColor    *string           `json:"accent_color,omitempty"`
 	ReleaseDate    *string           `json:"release_date"`
 	ReviewsCount   *int              `json:"reviews_count"`
 	StarsRate      *float64          `json:"stars_rate"`
 	Publisher      *string           `json:"publisher"`
 	Regions        []string          `json:"regions"`
 	Icon           *string           `json:"icon"`
+	OriginalIcon   *string           `json:"original_icon,omitempty"`
 	Box3D          *string           `json:"box_3d,omitempty"`
 	Banner         *string           `json:"banner,omitempty"`
 	Background     *string           `json:"background,omitempty"`

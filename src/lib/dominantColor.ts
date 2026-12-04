@@ -17,8 +17,11 @@ export interface CoverAccentTheme {
 const SAMPLE_SIZE = 48;
 const HUE_BUCKETS = 24;
 const FETCH_TIMEOUT_MS = 2500;
+const STORAGE_KEY = 'retromancy-cover-accent-v1';
+const MAX_STORED_ENTRIES = 300;
 const coverColorCache = new Map<string, RgbColor | null>();
 const inFlightRequests = new Map<string, Promise<RgbColor | null>>();
+let storageHydrated = false;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -231,12 +234,123 @@ async function decodeImagePixels(blob: Blob): Promise<Uint8ClampedArray | null> 
   }
 }
 
+export function parseAccentHex(hex: string | null | undefined): RgbColor | null {
+  if (typeof hex !== 'string') return null;
+  const trimmed = hex.trim();
+  if (!/^#[0-9a-f]{6}$/i.test(trimmed)) return null;
+  return hexToRgb(trimmed);
+}
+
+export interface GameAccentIdentity {
+  source?: string | null;
+  url?: string | null;
+  title?: string | null;
+  console?: string | null;
+}
+
+function setMemoryAccent(key: string, color: RgbColor | null): void {
+  if (coverColorCache.has(key)) {
+    coverColorCache.delete(key);
+  } else if (coverColorCache.size >= MAX_STORED_ENTRIES) {
+    const oldest = coverColorCache.keys().next().value;
+    if (oldest !== undefined) coverColorCache.delete(oldest);
+  }
+  coverColorCache.set(key, color);
+}
+
+function hydrateStoredColors(): void {
+  if (storageHydrated) return;
+  storageHydrated = true;
+  try {
+    const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    if (!storage) return;
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof val !== 'string') continue;
+      const rgb = parseAccentHex(val);
+      if (rgb) {
+        setMemoryAccent(key, rgb);
+      }
+    }
+  } catch {
+    // Ignore unavailable or malformed storage.
+  }
+}
+
+function persistStoredColors(): void {
+  try {
+    const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    if (!storage) return;
+    const out: Record<string, string> = {};
+    for (const [key, val] of coverColorCache) {
+      if (val) {
+        out[key] = rgbToHex(val);
+      }
+    }
+    storage.setItem(STORAGE_KEY, JSON.stringify(out));
+  } catch {
+    // Ignore quota / unavailable storage.
+  }
+}
+
+function storeCoverAccent(key: string, color: RgbColor | null): void {
+  setMemoryAccent(key, color);
+  if (color) {
+    persistStoredColors();
+  }
+}
+
+function buildGameSourceKey(identity: GameAccentIdentity): string | null {
+  const source = (identity.source ?? '').trim().toLowerCase();
+  const url = (identity.url ?? '').trim();
+  if (!source || !url) return null;
+  return `game:${source}|${url}`;
+}
+
+function buildGameTitleKey(identity: GameAccentIdentity): string | null {
+  const title = (identity.title ?? '').trim().toLowerCase();
+  if (!title) return null;
+  const consoleName = (identity.console ?? '').trim().toLowerCase();
+  return `title:${consoleName}|${title}`;
+}
+
+export function rememberGameAccent(identity: GameAccentIdentity, color: RgbColor | null): void {
+  if (!color) return;
+  hydrateStoredColors();
+  let changed = false;
+  for (const key of [buildGameSourceKey(identity), buildGameTitleKey(identity)]) {
+    if (!key) continue;
+    const prev = coverColorCache.get(key);
+    if (prev && prev.r === color.r && prev.g === color.g && prev.b === color.b) continue;
+    setMemoryAccent(key, color);
+    changed = true;
+  }
+  if (changed) {
+    persistStoredColors();
+  }
+}
+
+export function peekGameAccent(identity: GameAccentIdentity): { hit: boolean; color: RgbColor | null } {
+  hydrateStoredColors();
+  for (const key of [buildGameSourceKey(identity), buildGameTitleKey(identity)]) {
+    if (!key) continue;
+    if (coverColorCache.has(key)) {
+      return { hit: true, color: coverColorCache.get(key) ?? null };
+    }
+  }
+  return { hit: false, color: null };
+}
+
 /**
  * Reads cached dominant cover color synchronously without triggering a network request.
  */
 export function peekCoverAccent(
   imageUrl: string | null | undefined,
 ): { hit: boolean; color: RgbColor | null } {
+  hydrateStoredColors();
   const normalized = safeUrl(imageUrl);
   if (!normalized || !coverColorCache.has(normalized)) {
     return { hit: false, color: null };
@@ -280,7 +394,7 @@ async function fetchAndExtractCoverAccent(normalizedUrl: string): Promise<RgbCol
     if (!pixels) return null;
 
     const dominant = extractDominantColorFromPixels(pixels, SAMPLE_SIZE, SAMPLE_SIZE);
-    coverColorCache.set(normalizedUrl, dominant);
+    storeCoverAccent(normalizedUrl, dominant);
     return dominant;
   } catch {
     return null;
@@ -293,6 +407,7 @@ export async function extractCoverAccent(
   imageUrl: string,
   signal?: AbortSignal,
 ): Promise<RgbColor | null> {
+  hydrateStoredColors();
   const normalized = safeUrl(imageUrl);
   if (!normalized || signal?.aborted) return null;
 
@@ -311,26 +426,58 @@ export async function extractCoverAccent(
   return raceWithSignal(sharedPromise, signal);
 }
 
+export function isLaunchBoxImageUrl(url: string | null | undefined): boolean {
+  const normalized = safeUrl(url);
+  if (!normalized) return false;
+  try {
+    return new URL(normalized).hostname.toLowerCase() === 'images.launchbox-app.com';
+  } catch {
+    return false;
+  }
+}
+
+export function pickOriginalCoverUrl(...candidates: Array<string | null | undefined>): string | null {
+  for (const candidate of candidates) {
+    const normalized = safeUrl(candidate);
+    if (normalized && !isLaunchBoxImageUrl(normalized)) {
+      return normalized;
+    }
+  }
+  return null;
+}
+
 /**
  * Warms the dominant cover color cache ahead of navigation (e.g. on card hover or focus).
  */
 export function prefetchCoverAccent(imageUrl: string | null | undefined): void {
+  hydrateStoredColors();
   const normalized = safeUrl(imageUrl);
-  if (!normalized || coverColorCache.has(normalized) || inFlightRequests.has(normalized)) {
+  if (!normalized || isLaunchBoxImageUrl(normalized) || coverColorCache.has(normalized) || inFlightRequests.has(normalized)) {
     return;
   }
   void extractCoverAccent(normalized);
 }
 
-export function clearCoverAccentCacheForTests(): void {
+export function clearCoverAccentCacheForTests(options?: { keepStorage?: boolean }): void {
   coverColorCache.clear();
   inFlightRequests.clear();
+  storageHydrated = false;
+  if (!options?.keepStorage) {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage unavailable in tests.
+    }
+  }
 }
 
 export async function extractCoverAccentFromDataUrl(
   imageUrl: string,
   dataUrl: string,
 ): Promise<RgbColor | null> {
+  hydrateStoredColors();
   const normalized = safeUrl(imageUrl);
   if (!normalized || !dataUrl) return null;
 
@@ -352,7 +499,7 @@ export async function extractCoverAccentFromDataUrl(
     if (!pixels) return null;
 
     const dominant = extractDominantColorFromPixels(pixels, SAMPLE_SIZE, SAMPLE_SIZE);
-    coverColorCache.set(normalized, dominant);
+    storeCoverAccent(normalized, dominant);
     return dominant;
   } catch {
     return null;

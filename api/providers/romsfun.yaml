@@ -198,9 +198,19 @@ details:
             from: text
             transforms: [trim, collapse_whitespace]
         type:
-          selector: td:nth-child(2)
+          selector: td:nth-child(1) a
           from: text
-          transforms: [trim, collapse_whitespace]
+          transforms:
+            - trim
+            - collapse_whitespace
+            - regex:
+                pattern: "(?i)\\.([a-z0-9]{1,8})$"
+                group: 1
+            - uppercase
+          fallback:
+            selector: td:nth-child(2)
+            from: text
+            transforms: [trim, collapse_whitespace]
         size:
           selector: td:nth-child(3)
           from: text
@@ -244,6 +254,15 @@ details:
           download_url:
             from: json
             json_path: data.download_url
+          type:
+            from: json
+            json_path: data.download_url
+            transforms:
+              - trim
+              - regex:
+                  pattern: "(?i)\\.([a-z0-9]{1,8})(?:[?#].*)?$"
+                  group: 1
+              - uppercase
       - if_present: fallback_download_url
         if_missing: [download_url]
         extract_fields:

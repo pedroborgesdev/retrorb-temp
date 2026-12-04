@@ -161,7 +161,36 @@ export const downloadRequestSchema = z.object({
   romCode: z.string().nullable().optional(),
 });
 export type DownloadRequest = z.infer<typeof downloadRequestSchema>;
-export const downloadStatusSchema = z.enum(['queued', 'downloading', 'completed', 'cancelled', 'failed']);
+export const antivirusStatusSchema = z.enum([
+  'pending',
+  'scanning',
+  'clean',
+  'infected',
+  'quarantined',
+  'accepted_risk',
+  'inconclusive',
+  'error',
+]);
+export type AntivirusStatus = z.infer<typeof antivirusStatusSchema>;
+
+export const antivirusReportSchema = z.object({
+  status: antivirusStatusSchema,
+  threat_name: z.string().nullable().optional(),
+  engine: z.string().optional(),
+  engine_version: z.string().optional(),
+  database_version: z.string().optional(),
+  sha256: z.string().optional(),
+  scan_duration_ms: z.number().nonnegative().optional(),
+  scan_complete: z.boolean().optional(),
+  scanned_at: z.string().nullable().optional(),
+  quarantine_id: z.string().nullable().optional(),
+  original_path: z.string().nullable().optional(),
+  quarantined_path: z.string().nullable().optional(),
+  error: z.string().nullable().optional(),
+});
+export type AntivirusReport = z.infer<typeof antivirusReportSchema>;
+
+export const downloadStatusSchema = z.enum(['queued', 'downloading', 'paused', 'scanning', 'completed', 'cancelled', 'failed']);
 export type DownloadStatus = z.infer<typeof downloadStatusSchema>;
 export const downloadTaskSchema = downloadRequestSchema.extend({
   id: z.string(),
@@ -174,12 +203,23 @@ export const downloadTaskSchema = downloadRequestSchema.extend({
   installDir: z.string().nullable().optional(),
   error: z.string().nullable(),
   platform: z.enum(['desktop', 'web']),
+  speedBytesPerSec: z.number().finite().nonnegative().nullable().optional(),
+  activeConnections: z.number().int().nonnegative().nullable().optional(),
+  segmented: z.boolean().nullable().optional(),
+  resumed: z.boolean().nullable().optional(),
+  sha256: z.string().nullable().optional(),
+  antivirus: antivirusReportSchema.nullable().optional(),
 });
 export type DownloadTask = z.infer<typeof downloadTaskSchema>;
 export const gameSchema = z.object({
-  name: text, description: text, release_date: text, reviews_count: number,
+  name: text, description: text,
+  ai_description: z.string().nullable().optional(),
+  ai_model: z.string().nullable().optional(),
+  accent_color: z.string().nullable().optional(),
+  release_date: text, reviews_count: number,
   stars_rate: number, publisher: text, regions: z.array(z.string()).nullable(),
-  icon: text, screenshots: z.array(z.string()).nullable(), downloads: z.array(downloadSchema).nullable(),
+  icon: text, original_icon: z.string().nullable().optional(),
+  screenshots: z.array(z.string()).nullable(), downloads: z.array(downloadSchema).nullable(),
   box_3d: z.string().nullable().optional(),
   banner: z.string().nullable().optional(),
   background: z.string().nullable().optional(),
@@ -205,6 +245,7 @@ export type CatalogItem = SearchResult & {
   groupKey?: string;
   groupedVariants?: GroupedVariant[];
   canonicalQuery?: string;
+  originalIcon?: string | null;
   launchboxId?: number | null;
   starsRate?: number | null;
   reviewsCount?: number | null;
@@ -232,6 +273,7 @@ export type InstalledImageRef = z.infer<typeof installedImageRefSchema>;
 
 export const installedImagesSchema = z.object({
   icon: installedImageRefSchema.nullable().optional(),
+  original_icon: installedImageRefSchema.nullable().optional(),
   box_3d: installedImageRefSchema.nullable().optional(),
   banner: installedImageRefSchema.nullable().optional(),
   background: installedImageRefSchema.nullable().optional(),
@@ -243,6 +285,9 @@ export type InstalledImages = z.infer<typeof installedImagesSchema>;
 export const installedMetadataSchema = z.object({
   name: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
+  ai_description: z.string().nullable().optional(),
+  ai_model: z.string().nullable().optional(),
+  accent_color: z.string().nullable().optional(),
   release_date: z.string().nullable().optional(),
   reviews_count: z.number().int().nonnegative().nullable().optional(),
   stars_rate: z.number().finite().nonnegative().nullable().optional(),
@@ -276,6 +321,9 @@ export const installedGameManifestSchema = z.object({
   files: z.array(installedFileSchema),
   metadata: installedMetadataSchema,
   images: installedImagesSchema,
+  antivirus: antivirusReportSchema.nullable().optional(),
+  active_emulation_profile: z.string().optional(),
+  emulation_engine: z.string().optional(),
 });
 export type InstalledGameManifest = z.infer<typeof installedGameManifestSchema>;
 

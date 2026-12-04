@@ -93,13 +93,27 @@ type ImageProxyService interface {
 
 // InstalledLibraryService manages ROMS/<Console>/<RO1>/ installation folders, retrorb.json manifests, and server-side downloads.
 type InstalledLibraryService interface {
+	ROMSDir() string
 	PrepareInstall(ctx context.Context, req domain.InstallPrepareRequest) (domain.InstallPrepareResponse, error)
 	RegisterInstalled(ctx context.Context, req domain.RegisterInstalledRequest) (domain.InstalledGameManifest, error)
 	ListInstalled(ctx context.Context) (domain.InstalledGamesResponse, error)
 	GetInstalled(ctx context.Context, code string) (domain.InstalledGameManifest, error)
+	FindInstalledGame(code string) (gameDir string, manifest domain.InstalledGameManifest, err error)
+	SaveInstalledAccent(ctx context.Context, code, accentColor string) (domain.InstalledGameManifest, error)
+	SetActiveEmulationProfile(ctx context.Context, code, engine, profileID string) (domain.InstalledGameManifest, error)
+	RescanInstalled(ctx context.Context, code string) (domain.InstalledGameManifest, error)
+	KeepRiskyInstalled(ctx context.Context, code string, acceptRisk bool) (domain.InstalledGameManifest, error)
+	DiscardQuarantinedInstalled(ctx context.Context, code string) error
+	UninstallInstalled(ctx context.Context, code string) error
+	UninstallInstalledWithOptions(ctx context.Context, code string, preserveSaves bool) error
+	OpenInstalledFolder(ctx context.Context, code string) (string, error)
+	AntivirusStatus() domain.AntivirusEngineStatus
 	StartDownload(ctx context.Context, req domain.RegisterInstalledRequest) (domain.ServerDownloadTask, error)
 	ListDownloads() []domain.ServerDownloadTask
+	PauseDownload(id string) (domain.ServerDownloadTask, error)
+	ResumeDownload(ctx context.Context, id string) (domain.ServerDownloadTask, error)
 	CancelDownload(id string) (domain.ServerDownloadTask, error)
+	RetryDownload(ctx context.Context, id string) (domain.ServerDownloadTask, error)
 }
 
 // AIClient abstracts the upstream Hugging Face inference adapter.

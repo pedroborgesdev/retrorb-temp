@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, UNSAFE_LocationContext, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, Compass, Gamepad2, Heart, Home, Layers3, PanelLeftClose, PanelLeftOpen, Maximize2, Minus, Search, Settings2, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, Compass, Cpu, Gamepad2, Home, Layers3, PanelLeftClose, PanelLeftOpen, Maximize2, Minus, Search, Settings2, X } from 'lucide-react';
 import { desktopApi } from '../api/desktop';
 import { catalogApi, isRomCode } from '../api/catalog';
 import { libraryApi } from '../api/library';
@@ -12,8 +12,18 @@ import { themeVariables } from '../lib/colors';
 import { cancelSmoothScroll, smoothScrollToTop } from '../lib/scroll';
 import { ConsoleNavigation } from './ConsoleNavigation';
 import { takePendingInstallMetadata, useDownloads } from '../store/useDownloads';
-import { INSTALLED_GAMES_QUERY_KEY, manifestToGame, mergeLibraryItems, useInstalledGames } from '../hooks/useInstalledGames';
+import { INSTALLED_GAMES_QUERY_KEY, manifestToGame, useInstalledGames } from '../hooks/useInstalledGames';
 import { useProviders } from '../hooks/useProviders';
+import { LibrarySidebar } from './LibrarySidebar';
+import {
+  canAnimateLibrarySidebar,
+  isLibraryPathname,
+  LIBRARY_SIDEBAR_ENTER_MS,
+  LIBRARY_SIDEBAR_EXIT_MS,
+  PAGE_EXIT_MS,
+  resolveShellTransition,
+  routeKeyFromLocation,
+} from '../lib/routeTransition';
 
 function TitleBar() {
   return <div className="relative flex h-9 shrink-0 select-none items-center justify-between border-b border-line bg-sidebar text-muted">
@@ -37,8 +47,7 @@ function TitleBar() {
 function Sidebar({ libraryCount }: { libraryCount: number }) {
   const [expanded, setExpanded] = useState(true);
   const { providers } = useProviders();
-  const favoritesCount = useLibrary((s) => s.entries.filter((e) => e.favorite).length);
-  const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading').length);
+  const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading' || t.status === 'scanning').length);
   const discoverLinks = [
     { to: '/', label: 'Início', icon: Home, count: 0 },
     { to: '/explore', label: 'Explorar', icon: Compass, count: 0 },
@@ -47,8 +56,8 @@ function Sidebar({ libraryCount }: { libraryCount: number }) {
   ];
   const collectionLinks = [
     { to: '/library', label: 'Biblioteca', icon: BookOpen, count: libraryCount },
-    { to: '/favorites', label: 'Favoritos', icon: Heart, count: favoritesCount },
     { to: '/downloads', label: 'Downloads', icon: ArrowDownToLine, count: activeDownloads, pulse: true },
+    { to: '/retroarch', label: 'RetroArch', icon: Cpu, count: 0 },
   ];
   const labelClass = expanded ? 'hidden min-[1280px]:block' : 'hidden';
   const renderLink = ({ to, label, icon: Icon, count, pulse }: { to: string; label: string; icon: typeof Home; count: number; pulse?: boolean }) => (
@@ -109,7 +118,7 @@ function Sidebar({ libraryCount }: { libraryCount: number }) {
 }
 
 function MobileBottomNav({ libraryCount }: { libraryCount: number }) {
-  const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading').length);
+  const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading' || t.status === 'scanning').length);
   const items = [
     { to: '/', label: 'Início', icon: Home },
     { to: '/explore', label: 'Explorar', icon: Compass },
@@ -171,8 +180,7 @@ function Header() {
   const selected = params.get('source');
   const addRecent = useLibrary((s) => s.addRecent);
   const notify = useLibrary((s) => s.setNotice);
-  const favoritesCount = useLibrary((s) => s.entries.filter((e) => e.favorite).length);
-  const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading').length);
+  const activeDownloads = useDownloads((s) => s.tasks.filter((t) => t.status === 'queued' || t.status === 'downloading' || t.status === 'scanning').length);
   useEffect(() => { setValue(urlQuery); }, [urlQuery, location.pathname, location.search]);
   useEffect(() => () => { codeAbort.current?.abort(); }, []);
   useEffect(() => {
@@ -219,12 +227,11 @@ function Header() {
       )}
     </form>
     <div className="flex shrink-0 items-center gap-0.5 md:hidden">
+      <NavLink to="/retroarch" aria-label="RetroArch" title="RetroArch" className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
+        <Cpu size={16} />
+      </NavLink>
       <NavLink to="/sources" aria-label="Fontes" title="Fontes" className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
         <Layers3 size={16} />
-      </NavLink>
-      <NavLink to="/favorites" aria-label="Favoritos" title="Favoritos" className={({ isActive }) => `${iconButton} relative size-8 sm:size-8 ${isActive ? 'bg-brand-coral/15 text-brand-coral' : ''}`}>
-        <Heart size={16} />
-        {favoritesCount > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand-coral" />}
       </NavLink>
       <NavLink to="/settings" aria-label="Configurações" title="Configurações" className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
         <Settings2 size={16} />
@@ -241,26 +248,84 @@ function Header() {
   </header>;
 }
 
-function AnimatedOutlet({ mainRef }: { mainRef: RefObject<HTMLElement | null> }) {
+function AnimatedShellContent({
+  mainRef,
+  density,
+}: {
+  mainRef: RefObject<HTMLElement | null>;
+  density: 'compact' | 'comfortable';
+}) {
   const location = useLocation();
   const liveLocationContext = useContext(UNSAFE_LocationContext);
   const currentOutlet = useOutlet();
-  const routeKey = location.pathname === '/game' ? `${location.pathname}${location.search}` : location.pathname;
+  const routeKey = routeKeyFromLocation(location.pathname, location.search);
 
   const [displayedKey, setDisplayedKey] = useState(routeKey);
+  const [sidebarDismissedForKey, setSidebarDismissedForKey] = useState<string | null>(null);
+  const [sidebarEntered, setSidebarEntered] = useState(
+    () =>
+      !isLibraryPathname(routeKey.split('?')[0]) ||
+      typeof window === 'undefined' ||
+      !canAnimateLibrarySidebar(),
+  );
   const settledRef = useRef({ outlet: currentOutlet, locationContext: liveLocationContext });
+  const latestRouteKeyRef = useRef(routeKey);
+  latestRouteKeyRef.current = routeKey;
   const prevExploreSearchRef = useRef(location.search);
 
-  const isExiting = routeKey !== displayedKey;
-  if (!isExiting) {
+  const transition = resolveShellTransition({
+    displayedKey,
+    routeKey,
+    sidebarDismissedForKey,
+    sidebarEntered,
+    canAnimateSidebar: canAnimateLibrarySidebar(),
+  });
+
+  if (!transition.routeChanged) {
     settledRef.current = { outlet: currentOutlet, locationContext: liveLocationContext };
   }
 
   useEffect(() => {
-    if (!isExiting) return;
-    const timer = setTimeout(() => setDisplayedKey(routeKey), 160);
+    if (transition.phase !== 'sidebar-entering') return;
+    const timer = setTimeout(() => {
+      setSidebarEntered(true);
+      const latestKey = latestRouteKeyRef.current;
+      if (isLibraryPathname(latestKey.split('?')[0])) {
+        setDisplayedKey(latestKey);
+      }
+    }, LIBRARY_SIDEBAR_ENTER_MS);
     return () => clearTimeout(timer);
-  }, [isExiting, routeKey]);
+  }, [transition.phase]);
+
+  useEffect(() => {
+    if (transition.phase !== 'sidebar-exiting') return;
+    const timer = setTimeout(() => setSidebarDismissedForKey(displayedKey), LIBRARY_SIDEBAR_EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [transition.phase, displayedKey]);
+
+  useEffect(() => {
+    if (transition.phase !== 'page-exiting') return;
+    const delay = transition.showOutlet ? PAGE_EXIT_MS : 0;
+    const timer = setTimeout(() => {
+      const enteringLibrary =
+        !isLibraryPathname(displayedKey.split('?')[0]) &&
+        isLibraryPathname(routeKey.split('?')[0]);
+      setDisplayedKey(routeKey);
+      setSidebarDismissedForKey(null);
+      if (enteringLibrary && canAnimateLibrarySidebar()) {
+        setSidebarEntered(false);
+      } else if (!isLibraryPathname(routeKey.split('?')[0])) {
+        setSidebarEntered(true);
+      }
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [transition.phase, transition.showOutlet, displayedKey, routeKey]);
+
+  useEffect(() => {
+    if (transition.phase === 'idle' && sidebarDismissedForKey !== null) {
+      setSidebarDismissedForKey(null);
+    }
+  }, [transition.phase, sidebarDismissedForKey]);
 
   useLayoutEffect(() => {
     cancelSmoothScroll(mainRef.current);
@@ -268,22 +333,50 @@ function AnimatedOutlet({ mainRef }: { mainRef: RefObject<HTMLElement | null> })
   }, [displayedKey, mainRef]);
 
   useEffect(() => {
-    if (!isExiting && location.pathname === '/explore' && prevExploreSearchRef.current !== location.search) {
+    if (!transition.routeChanged && location.pathname === '/explore' && prevExploreSearchRef.current !== location.search) {
       prevExploreSearchRef.current = location.search;
       smoothScrollToTop(mainRef.current);
-    } else if (!isExiting) {
+    } else if (!transition.routeChanged) {
       prevExploreSearchRef.current = location.search;
     }
-  }, [isExiting, location.pathname, location.search, mainRef]);
+  }, [transition.routeChanged, location.pathname, location.search, mainRef]);
 
-  const renderedOutlet = isExiting ? settledRef.current.outlet : currentOutlet;
-  const activeLocationContext = isExiting ? settledRef.current.locationContext : liveLocationContext;
+  const renderedOutlet = transition.routeChanged ? settledRef.current.outlet : currentOutlet;
+  const activeLocationContext = transition.routeChanged ? settledRef.current.locationContext : liveLocationContext;
+  const sidebarLocationContext = transition.freezeSidebarLocation ? settledRef.current.locationContext : liveLocationContext;
 
   return (
-    <div key={displayedKey} className={isExiting ? 'retro-page-exit' : 'retro-page-enter'}>
-      <UNSAFE_LocationContext.Provider value={activeLocationContext}>
-        {renderedOutlet}
-      </UNSAFE_LocationContext.Provider>
+    <div className="flex min-h-0 flex-1">
+      {transition.showSidebar && (
+        <div
+          aria-hidden={transition.sidebarExiting || undefined}
+          inert={transition.sidebarExiting || undefined}
+          className={`retro-library-sidebar-slot hidden md:flex shrink-0 min-h-0 justify-end overflow-hidden ${
+            transition.sidebarExiting ? 'retro-library-sidebar-exit' : 'retro-library-sidebar-enter'
+          }`}
+        >
+          <UNSAFE_LocationContext.Provider value={sidebarLocationContext}>
+            <LibrarySidebar />
+          </UNSAFE_LocationContext.Provider>
+        </div>
+      )}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        ref={mainRef}
+        className={`relative isolate min-h-0 min-w-0 flex-1 overflow-y-auto focus:outline-none [scrollbar-color:var(--retro-line)_transparent] ${density === 'compact' ? 'p-2.5 sm:p-4 lg:p-5' : 'px-3 py-3 sm:p-5 lg:p-6 min-[1600px]:p-8'}`}
+      >
+        <div id="main-backdrop" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-0 overflow-hidden" />
+        <div className="relative z-10 mx-auto max-w-[1600px]">
+          {transition.showOutlet && (
+            <div key={displayedKey} className={transition.outletExiting ? 'retro-page-exit' : 'retro-page-enter'}>
+              <UNSAFE_LocationContext.Provider value={activeLocationContext}>
+                {renderedOutlet}
+              </UNSAFE_LocationContext.Provider>
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 }
@@ -292,7 +385,6 @@ export function AppShell() {
   useProviders();
   const queryClient = useQueryClient();
   const { data: installedData } = useInstalledGames();
-  const entries = useLibrary((s) => s.entries);
   const saveToLibrary = useLibrary((s) => s.save);
   const preferences = useLibrary((s) => s.preferences);
   const notice = useLibrary((s) => s.notice);
@@ -302,7 +394,7 @@ export function AppShell() {
   const initializeDownloads = useDownloads((s) => s.initialize);
   const syncServerTasks = useDownloads((s) => s.syncServerTasks);
   const registeredTasksRef = useRef<Set<string>>(new Set());
-  const libraryCount = mergeLibraryItems(entries, installedData?.games ?? [], false).length;
+  const libraryCount = installedData?.games.length ?? 0;
 
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 5000); return () => clearTimeout(timer); }, [notice, setNotice]);
   useEffect(() => { const handler = () => setNotice('O armazenamento local está indisponível. As alterações durarão apenas nesta sessão.'); window.addEventListener('storage-unavailable', handler); return () => window.removeEventListener('storage-unavailable', handler); }, [setNotice]);
@@ -361,7 +453,7 @@ export function AppShell() {
             manifestToGame(manifest),
           );
           void queryClient.invalidateQueries({ queryKey: INSTALLED_GAMES_QUERY_KEY });
-          setNotice(`${manifest.title} salvo na biblioteca.`);
+          setNotice(`${manifest.title} baixado — verificando segurança com antivírus local…`);
         })
         .catch(() => {
           registeredTasksRef.current.delete(task.id);
@@ -370,9 +462,21 @@ export function AppShell() {
   }, [tasks, queryClient, saveToLibrary, setNotice]);
 
   useEffect(() => {
-    if (desktopApi.available) return;
+    let cancelled = false;
+    void libraryApi
+      .listDownloads()
+      .then((res) => {
+        if (!cancelled) syncServerTasks(res.downloads);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [syncServerTasks]);
+
+  useEffect(() => {
     const hasActiveServerTasks = tasks.some(
-      (task) => task.platform === 'web' && (task.status === 'queued' || task.status === 'downloading'),
+      (task) => task.platform === 'web' && (task.status === 'queued' || task.status === 'downloading' || task.status === 'scanning'),
     );
     if (!hasActiveServerTasks) return;
 
@@ -382,13 +486,23 @@ export function AppShell() {
         const res = await libraryApi.listDownloads();
         if (cancelled) return;
         syncServerTasks(res.downloads);
+        const stillScanning = res.downloads.some((t) => t.status === 'scanning');
+        if (stillScanning) {
+          void queryClient.invalidateQueries({ queryKey: INSTALLED_GAMES_QUERY_KEY });
+        }
         const newlyDone = res.downloads.filter(
           (t) => t.status === 'completed' && !registeredTasksRef.current.has(t.id),
         );
         if (newlyDone.length > 0) {
           newlyDone.forEach((t) => registeredTasksRef.current.add(t.id));
           void queryClient.invalidateQueries({ queryKey: INSTALLED_GAMES_QUERY_KEY });
-          setNotice(`${newlyDone[newlyDone.length - 1].title} baixado e adicionado à biblioteca.`);
+          const lastDone = newlyDone[newlyDone.length - 1];
+          const avStatus = lastDone.antivirus?.status;
+          if (avStatus === 'quarantined' || avStatus === 'infected' || avStatus === 'inconclusive' || avStatus === 'error') {
+            setNotice(`Risco detectado em ${lastDone.title}: arquivo movido para quarentena.`);
+          } else {
+            setNotice(`${lastDone.title} verificado (seguro) e adicionado à biblioteca.`);
+          }
         }
       } catch {
         // Ignore transient poll errors while streaming.
@@ -402,9 +516,9 @@ export function AppShell() {
     };
   }, [tasks, syncServerTasks, queryClient, setNotice]);
 
-  return <div style={{ ...themeVariables(preferences.theme, preferences.accent), colorScheme: preferences.theme }} className="flex h-dvh min-h-0 flex-col overflow-hidden bg-canvas font-sans text-sm text-ink antialiased selection:bg-accent/30 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-accent [&_[data-console-focused]]:outline-2 [&_[data-console-focused]]:outline-offset-2 [&_[data-console-focused]]:outline-accent">
+  return <div id="app-shell-root" style={{ ...themeVariables(preferences.theme, preferences.accent), colorScheme: preferences.theme }} className="flex h-dvh min-h-0 flex-col overflow-hidden bg-canvas font-sans text-sm text-ink antialiased selection:bg-accent/30 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-accent [&_[data-console-focused]]:outline-2 [&_[data-console-focused]]:outline-offset-2 [&_[data-console-focused]]:outline-accent">
     <a href="#main-content" onClick={(event) => { event.preventDefault(); main.current?.focus(); }} className="sr-only z-50 rounded-md bg-accent p-3 text-on-accent focus:not-sr-only focus:absolute">Ir para o conteúdo</a>
-    {desktopApi.available && <TitleBar />}<div className="flex min-h-0 flex-1"><Sidebar libraryCount={libraryCount} /><div className="flex min-w-0 flex-1 flex-col"><Header /><main id="main-content" tabIndex={-1} ref={main} className={`relative isolate min-h-0 flex-1 overflow-y-auto focus:outline-none [scrollbar-color:var(--retro-line)_transparent] ${preferences.density === 'compact' ? 'p-2.5 sm:p-4 lg:p-5' : 'px-3 py-3 sm:p-5 lg:p-6 min-[1600px]:p-8'}`}><div id="main-backdrop" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-0 overflow-hidden" /><div className="relative z-10 mx-auto max-w-[1600px]"><AnimatedOutlet mainRef={main} /></div></main><MobileBottomNav libraryCount={libraryCount} /></div></div>
+    {desktopApi.available && <TitleBar />}<div className="flex min-h-0 flex-1"><Sidebar libraryCount={libraryCount} /><div className="flex min-w-0 flex-1 flex-col"><Header /><AnimatedShellContent mainRef={main} density={preferences.density} /><MobileBottomNav libraryCount={libraryCount} /></div></div>
     <ConsoleNavigation />
     {notice && <div role="status" className="retro-toast fixed bottom-[64px] left-3 right-3 z-50 flex items-center gap-3 overflow-hidden rounded-xl border border-line bg-surface p-3.5 text-xs shadow-lg md:bottom-4 md:left-auto md:right-4 md:max-w-md md:p-4"><span aria-hidden="true" className="retro-spectrum pointer-events-none absolute inset-x-0 top-0 h-[2px]" style={{ backgroundImage: 'linear-gradient(90deg, var(--retro-orange) 0%, var(--retro-coral) 45%, var(--retro-gold) 75%, var(--retro-orange) 100%)' }} /><span className="retro-pop flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"><Check size={14} strokeWidth={2.5} /></span><p className="min-w-0 flex-1 break-words">{notice}</p><button aria-label="Fechar aviso" className={iconButton} onClick={() => setNotice(null)}><X size={14} /></button></div>}
   </div>;

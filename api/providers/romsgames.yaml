@@ -150,10 +150,35 @@ details:
               transforms: [trim]
           type:
             from: json
-            json_path: media.MediaResources.0.mimeType
+            json_path: downloadName
+            transforms:
+              - url_unescape
+              - trim
+              - regex:
+                  pattern: "(?i)\\.([a-z0-9]{1,8})$"
+                  group: 1
+              - uppercase
             fallback:
               from: json
-              json_path: media.type
+              json_path: downloadUrl
+              transforms:
+                - trim
+                - regex:
+                    pattern: "(?i)\\.([a-z0-9]{1,8})(?:[?#].*)?$"
+                    group: 1
+                - uppercase
+              fallback:
+                from: json
+                json_path: media.MediaResources.0.mimeType
+                transforms:
+                  - map_values:
+                      application/zip: ZIP
+                      application/x-7z-compressed: 7Z
+                      application/x-rar-compressed: RAR
+                      application/vnd.rar: RAR
+                fallback:
+                  from: json
+                  json_path: media.type
           size:
             from: json
             json_path: media.size

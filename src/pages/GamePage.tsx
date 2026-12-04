@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type R
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
-import { ArrowDownToLine, BookOpen, Check, ChevronDown, ChevronRight, ChevronUp, Globe, HardDrive, Heart, LoaderCircle, Monitor, RotateCw, Sparkles, Star } from 'lucide-react';
+import { ArrowDownToLine, BookOpen, Check, ChevronDown, ChevronRight, ChevronUp, Globe, HardDrive, LoaderCircle, Monitor, RotateCw, Sparkles, Star } from 'lucide-react';
 import { aiApi, DEFAULT_HF_MODEL } from '../api/ai';
 import { catalogApi, type GameStreamStage } from '../api/catalog';
 import type { ImageBundleRequest } from '../api/images';
@@ -13,9 +13,20 @@ import { useImageBundle } from '../hooks/useImageBundle';
 import { useProviders } from '../hooks/useProviders';
 import { formatNumber, itemId, safeUrl } from '../lib/format';
 import { thumbUrl } from '../lib/imageProxy';
-import { buildCoverAccentTheme, extractCoverAccent, extractCoverAccentFromDataUrl, peekCoverAccent, type RgbColor } from '../lib/dominantColor';
+import {
+  buildCoverAccentTheme,
+  extractCoverAccent,
+  extractCoverAccentFromDataUrl,
+  parseAccentHex,
+  peekCoverAccent,
+  peekGameAccent,
+  pickOriginalCoverUrl,
+  rememberGameAccent,
+  rgbToHex,
+  type RgbColor,
+} from '../lib/dominantColor';
 import { parseMarkdown } from '../lib/markdown';
-import { Artwork, button, EmptyState, ErrorState, iconButton, LoadingState } from '../components/ui';
+import { Artwork, button, EmptyState, ErrorState, LoadingState } from '../components/ui';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { ScreenshotGallery } from '../components/ScreenshotGallery';
 import { DownloadTable, type DownloadRow } from '../components/DownloadTable';
@@ -334,8 +345,10 @@ export function GamePage() {
   const stateVariants = z.array(groupedVariantSchema).safeParse(location.state?.groupedVariants);
   const stateCanonicalQuery = z.string().safeParse(location.state?.canonicalQuery);
   const stateLaunchBoxId = z.number().int().positive().nullable().optional().safeParse(location.state?.launchboxId);
+  const stateOriginalIcon = z.string().nullable().optional().safeParse(location.state?.item?.originalIcon);
   const groupedVariants: GroupedVariant[] = stateVariants.success ? stateVariants.data : [];
   const seed = stateItem.success ? stateItem.data : saved;
+  const seedOriginalIcon = stateOriginalIcon.success ? (stateOriginalIcon.data ?? null) : null;
   const hintTitle = (stateCanonicalQuery.success ? stateCanonicalQuery.data : '') || seed?.title || null;
   const hintPlatform = seed?.console || null;
   const hintLaunchBoxId = stateLaunchBoxId.success ? (stateLaunchBoxId.data ?? null) : null;
@@ -399,7 +412,6 @@ export function GamePage() {
   });
   const anySecondaryFetching = secondaryQueries.some((q) => q.isFetching);
   const save = useLibrary((s) => s.save);
-  const favorite = useLibrary((s) => s.toggleFavorite);
   const streamed = streamState.key === queryKeyId ? streamState.data : null;
   const streamedStage = streamState.key === queryKeyId ? streamState.stage : 'idle';
   const activeGame: Game | undefined = result.data?.game || streamed?.game || saved?.game;
@@ -414,11 +426,19 @@ export function GamePage() {
   const [hasSwitchedMode, setHasSwitchedMode] = useState(false);
   const [userPickedAi, setUserPickedAi] = useState(false);
   const [allowServerToken, setAllowServerToken] = useState(false);
-  const themeCoverUrl = safeUrl(activeGame?.icon) || safeUrl(seed?.icon);
+  const heroFallbackCoverUrl = safeUrl(activeGame?.icon) || safeUrl(seed?.icon);
+  const themeCoverUrl = pickOriginalCoverUrl(
+    activeGame?.original_icon,
+    seedOriginalIcon,
+    saved?.game?.original_icon,
+    ...groupedVariants.map((variant) => variant.icon),
+    activeGame?.icon,
+    seed?.icon,
+  );
   const [box3dFailedUrl, setBox3dFailedUrl] = useState<string | null>(null);
   const rawBox3dUrl = safeUrl(activeGame?.box_3d);
   const useBox3d = Boolean(rawBox3dUrl && box3dFailedUrl !== rawBox3dUrl);
-  const bundleHeroCoverUrl = useBox3d ? rawBox3dUrl : themeCoverUrl;
+  const bundleHeroCoverUrl = useBox3d ? rawBox3dUrl : heroFallbackCoverUrl;
   const bundleBannerUrl = safeUrl(activeGame?.banner);
   const bundleBgUrl = safeUrl(activeGame?.background);
   const bundleClearLogoUrl = safeUrl(activeGame?.clear_logo);
@@ -491,12 +511,32 @@ export function GamePage() {
     };
   }, [themeCoverUrl, accentThumb.src, accentThumb.pending]);
 
+  const gameAccentTitle = (activeGame?.name || seed?.title || '').trim();
+  const gameAccentPlatform = seed?.console || null;
   const cachedCover = peekCoverAccent(themeCoverUrl);
-  const activeDominantRgb = cachedCover.hit
-    ? cachedCover.color
-    : coverAccent.url === themeCoverUrl
-      ? coverAccent.rgb
-      : null;
+  const cachedGameAccent = peekGameAccent({
+    source,
+    url,
+    title: gameAccentTitle,
+    console: gameAccentPlatform,
+  });
+  const savedGameAccentRgb = parseAccentHex(activeGame?.accent_color);
+  const activeDominantRgb =
+    (cachedCover.hit
+      ? cachedCover.color
+      : coverAccent.url === themeCoverUrl
+        ? coverAccent.rgb
+        : null) ??
+    cachedGameAccent.color ??
+    savedGameAccentRgb;
+
+  useEffect(() => {
+    if (!activeDominantRgb) return;
+    rememberGameAccent(
+      { source, url, title: gameAccentTitle, console: gameAccentPlatform },
+      activeDominantRgb,
+    );
+  }, [activeDominantRgb, source, url, gameAccentTitle, gameAccentPlatform]);
 
   const coverTheme = useMemo(
     () => (activeDominantRgb ? buildCoverAccentTheme(activeDominantRgb, theme) : null),
@@ -986,14 +1026,6 @@ export function GamePage() {
               {saved?.inLibrary ? <Check size={14} className="retro-pop" /> : <BookOpen size={14} />}
               {saved?.inLibrary ? 'Na biblioteca' : 'Adicionar à biblioteca'}
             </button>
-            <button
-              className={`${iconButton} border ${saved?.favorite ? 'border-brand-coral/50 bg-brand-coral/15 text-brand-coral hover:bg-brand-coral/25' : 'border-line bg-inset text-muted hover:border-brand-coral/40 hover:text-brand-coral'}`}
-              aria-label={saved?.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
-              aria-pressed={Boolean(saved?.favorite)}
-              onClick={() => favorite(item, activeGame)}
-            >
-              <Heart size={15} fill={saved?.favorite ? 'currentColor' : 'none'} className={saved?.favorite ? 'retro-pop' : ''} />
-            </button>
           </div>
 
           {clearLogoUrl && !clearLogoFailed && (
@@ -1199,7 +1231,17 @@ export function GamePage() {
         <DownloadTable
           files={mergedDownloads}
           item={item}
-          game={activeGame}
+          game={
+            activeGame
+              ? {
+                  ...activeGame,
+                  ...(aiQuery.data?.available
+                    ? { ai_description: aiQuery.data.description, ai_model: aiQuery.data.model }
+                    : {}),
+                  ...(activeDominantRgb ? { accent_color: rgbToHex(activeDominantRgb) } : {}),
+                }
+              : activeGame
+          }
           live={sourceAvailable && ((Boolean(result.data || streamed) && !result.isError) || secondaryQueries.some((q) => Boolean(q.data)))}
           onClose={() => setFilesOpen(false)}
           highlightedFileIndex={parsedFileIndex}
