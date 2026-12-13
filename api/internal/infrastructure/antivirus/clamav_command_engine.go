@@ -20,7 +20,6 @@ var clamFindingPattern = regexp.MustCompile(`: (.+) FOUND$`)
 
 func ptrString(value string) *string { return &value }
 
-// CommandEngine uses the official ClamAV clamscan/freshclam executables installed per-user.
 type CommandEngine struct {
 	runtimeDir string
 	dbDir      string
@@ -148,8 +147,7 @@ func (e *CommandEngine) command(ctx context.Context, binary string, args ...stri
 
 func (e *CommandEngine) environment() []string {
 	env := os.Environ()
-	// The official packages are unpacked into a private directory, so their
-	// compiled-in certificate path does not point to the bundled trust anchor.
+
 	if cert := findClamCertificate(e.runtimeDir); cert != "" {
 		value := "CVD_CERTS_DIR=" + filepath.Dir(cert)
 		found := false

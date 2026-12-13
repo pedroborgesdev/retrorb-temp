@@ -90,7 +90,7 @@ const ProviderBadge = memo(function ProviderBadge({
 
   if (list) {
     return (
-      <p title={groupProvidersTitle} className="mb-0.5 inline-flex items-center gap-1.5 text-[10px] font-medium text-muted">
+      <p className="mb-0.5 inline-flex items-center gap-1.5 text-[10px] font-medium text-muted">
         {dots}
         {isGroupedMulti ? (
           <span className="inline-flex items-center gap-1.5">
@@ -115,7 +115,6 @@ const ProviderBadge = memo(function ProviderBadge({
   return (
     <span
       ref={badgeRef}
-      title={groupProvidersTitle}
       data-provider-count={providers.length}
       className={`retro-glass-strong absolute inline-flex items-center gap-1 truncate rounded-md border font-medium text-ink transition-colors duration-200 ${
         denseMobile
@@ -198,10 +197,10 @@ export const GameCard = memo(function GameCard({ item, list = false, denseMobile
         {!list && valid && <ArrowUpRight size={14} aria-hidden className={`mt-0.5 shrink-0 text-muted transition-all duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink ${denseMobile ? 'hidden sm:block' : ''}`} />}
       </div>
       <div className={`mt-1 flex items-center gap-1 text-muted sm:mt-2 sm:gap-1.5 ${denseMobile ? 'text-[9px] sm:text-[11px]' : 'text-[10px] sm:text-[11px]'}`}><Monitor size={11} className="shrink-0" /><span className="truncate">{item.console || t('gameCard.consoleUnknown')}</span></div>
-      <div className={`mt-auto ${denseMobile ? 'pt-2 sm:pt-3.5' : 'pt-2.5 sm:pt-3.5'} ${list ? 'min-[900px]:hidden' : ''}`}><div className={`flex flex-wrap items-center justify-between gap-1 border-t border-line/80 font-mono text-muted ${denseMobile ? 'pt-1.5 text-[9px] sm:pt-2.5 sm:text-[11px]' : 'pt-2 text-[10px] sm:pt-2.5 sm:text-[11px]'}`}><span className="truncate">{item.size || t('gameCard.sizeUnknown')}</span><span className="flex items-center gap-2">{hasStars && <span title={t('gameCard.launchboxRatingTitle')} className="inline-flex items-center gap-0.5 tabular-nums text-ink"><Star size={10} className="text-brand-gold" fill="currentColor" />{item.starsRate}</span>}{hasDownloads && <span title={t('gameCard.downloadsTitle')} className="flex items-center gap-1 tabular-nums"><ArrowDownToLine size={10} />{formatNumber(item.downloads)}</span>}</span></div></div>
+      <div className={`mt-auto ${denseMobile ? 'pt-2 sm:pt-3.5' : 'pt-2.5 sm:pt-3.5'} ${list ? 'min-[900px]:hidden' : ''}`}><div className={`flex flex-wrap items-center justify-between gap-1 border-t border-line/80 font-mono text-muted ${denseMobile ? 'pt-1.5 text-[9px] sm:pt-2.5 sm:text-[11px]' : 'pt-2 text-[10px] sm:pt-2.5 sm:text-[11px]'}`}><span className="truncate">{item.size || t('gameCard.sizeUnknown')}</span><span className="flex items-center gap-2">{hasStars && <span className="inline-flex items-center gap-0.5 tabular-nums text-ink"><Star size={10} className="text-brand-gold" fill="currentColor" />{item.starsRate}</span>}{hasDownloads && <span className="flex items-center gap-1 tabular-nums"><ArrowDownToLine size={10} />{formatNumber(item.downloads)}</span>}</span></div></div>
       {!valid && <span className="mt-1 block text-[10px] text-muted">{t('gameCard.detailsUnavailable')}</span>}
     </div>
-    {list && <div className="mr-10 hidden items-center gap-6 font-mono text-xs text-muted min-[900px]:flex sm:mr-12">{hasStars && <span title={t('gameCard.launchboxRatingTitle')} className="flex items-center gap-1 tabular-nums text-ink"><Star size={12} className="text-brand-gold" fill="currentColor" />{item.starsRate}</span>}<span className="w-20 text-right">{item.size || '—'}</span><span title={hasDownloads ? t('gameCard.downloadsTitle') : undefined} aria-hidden={!hasDownloads || undefined} className="flex w-20 items-center justify-end gap-1.5 tabular-nums">{hasDownloads && <><ArrowDownToLine size={13} />{formatNumber(item.downloads)}</>}</span></div>}
+    {list && <div className="mr-10 hidden items-center gap-6 font-mono text-xs text-muted min-[900px]:flex sm:mr-12">{hasStars && <span className="flex items-center gap-1 tabular-nums text-ink"><Star size={12} className="text-brand-gold" fill="currentColor" />{item.starsRate}</span>}<span className="w-20 text-right">{item.size || '—'}</span><span aria-hidden={!hasDownloads || undefined} className="flex w-20 items-center justify-end gap-1.5 tabular-nums">{hasDownloads && <><ArrowDownToLine size={13} />{formatNumber(item.downloads)}</>}</span></div>}
   </>;
   const colorCoverUrl = pickThemeCoverUrl(
     item.originalIcon,

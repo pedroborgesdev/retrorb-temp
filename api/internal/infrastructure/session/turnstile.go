@@ -25,22 +25,19 @@ var explicitTurnstileSiteKeyPattern = regexp.MustCompile(
 )
 
 var (
-	// ErrTwoCaptchaNotConfigured indicates that SolveTurnstile was called without an API key.
 	ErrTwoCaptchaNotConfigured = errors.New("session: 2captcha is not configured")
-	// ErrInvalidTurnstileRequest indicates missing or invalid Turnstile target data.
+
 	ErrInvalidTurnstileRequest = errors.New("session: invalid Turnstile request")
-	// ErrTurnstileSiteKeyNotFound indicates that a page has no supported Turnstile widget configuration.
+
 	ErrTurnstileSiteKeyNotFound = errors.New("session: Turnstile sitekey not found")
 )
 
-// TwoCaptchaConfig configures optional Turnstile solving through 2Captcha.
 type TwoCaptchaConfig struct {
 	APIKey          string
 	Timeout         time.Duration
 	PollingInterval time.Duration
 }
 
-// TurnstileRequest describes either a standalone widget or a Cloudflare challenge page.
 type TurnstileRequest struct {
 	SiteKey   string
 	URL       string
@@ -48,11 +45,10 @@ type TurnstileRequest struct {
 	PageData  string
 	Action    string
 	UserAgent string
-	// RedirectCheck validates redirects while fetching a page for automatic sitekey discovery.
+
 	RedirectCheck RedirectCheck
 }
 
-// TurnstileResult contains the solved token and the 2Captcha task identifier.
 type TurnstileResult struct {
 	Token     string
 	CaptchaID string
@@ -87,7 +83,6 @@ func durationSeconds(value, fallback time.Duration) int {
 	return int((value + time.Second - 1) / time.Second)
 }
 
-// DetectTurnstileSiteKey returns the sitekey from supported Turnstile markup.
 func DetectTurnstileSiteKey(pageHTML string) (string, error) {
 	tokenizer := html.NewTokenizer(strings.NewReader(pageHTML))
 	inScript := false
@@ -155,7 +150,6 @@ func hasHTMLClass(className, target string) bool {
 	return false
 }
 
-// SolveTurnstile submits a Turnstile task and waits for its token or caller cancellation.
 func (s *SessionClient) SolveTurnstile(ctx context.Context, input TurnstileRequest) (*TurnstileResult, error) {
 	if s.captchaSolver == nil {
 		return nil, ErrTwoCaptchaNotConfigured
@@ -257,8 +251,6 @@ func (s *SessionClient) turnstileAPIRequest(input TurnstileRequest) (api2captcha
 		userAgent = s.config.UserAgent
 	}
 
-	// Field mapping follows the official CloudflareTurnstile adapter.
-	// Source: https://github.com/2captcha/2captcha-go/blob/v1.1.12/api2captcha.go
 	captcha := api2captcha.CloudflareTurnstile{
 		SiteKey:   siteKey,
 		Url:       pageURL,

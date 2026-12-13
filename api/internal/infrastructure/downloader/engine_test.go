@@ -315,7 +315,7 @@ func TestAdaptiveEngine_DynamicChunkSplittingStealsSlowSegment(t *testing.T) {
 
 		flusher, _ := w.(http.Flusher)
 		chunk := payload[start : end+1]
-		// Make segment starting near byte 0 intentionally slow so faster workers split its tail.
+
 		if start == 0 && end > 0 {
 			pos := 0
 			for pos < len(chunk) {
@@ -391,7 +391,6 @@ func TestAdaptiveController_ScaleUpAndRateLimit429(t *testing.T) {
 		cur := active.Add(1)
 		defer active.Add(-1)
 
-		// Throttle with 429 whenever concurrency goes above 2.
 		if cur > 2 && r.Header.Get("Range") != "bytes=0-0" {
 			saw429.Store(true)
 			w.Header().Set("Retry-After", "0")
@@ -443,7 +442,6 @@ func TestAdaptiveController_ScaleUpAndRateLimit429(t *testing.T) {
 		t.Fatalf("SHA256 mismatch: got %s want %s", res.SHA256, wantSHA)
 	}
 
-	// Also verify adaptiveController step-up and optimal plateau locking deterministically.
 	ctrl := newAdaptiveController(true, 2, 16, 100*time.Millisecond)
 	now := time.Now()
 	t1, _ := ctrl.Evaluate(200_000, now.Add(150*time.Millisecond))
@@ -454,7 +452,7 @@ func TestAdaptiveController_ScaleUpAndRateLimit429(t *testing.T) {
 	if t2 != 8 {
 		t.Fatalf("expected step up 4 -> 8 on strong speedup, got %d", t2)
 	}
-	// Slight speed drop on 8 should lock back to 4.
+
 	t3, _ := ctrl.Evaluate(1_000_000, now.Add(450*time.Millisecond))
 	if t3 != 4 {
 		t.Fatalf("expected rollback to best performer 4 when 8 dropped throughput, got %d", t3)
@@ -500,7 +498,6 @@ func TestAdaptiveEngine_ResumeWithETagAndInvalidation(t *testing.T) {
 	part := filepath.Join(dir, ".resume.part")
 	statePath := filepath.Join(dir, ".resume.json")
 
-	// Pre-populate .part with first half already downloaded and matching ETag.
 	half := int64(len(payload) / 2)
 	partFile, err := os.OpenFile(part, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -555,7 +552,6 @@ func TestAdaptiveEngine_ResumeWithETagAndInvalidation(t *testing.T) {
 		t.Fatal("resumed file mismatch")
 	}
 
-	// Case 2: stale state with old ETag must restart cleanly from scratch instead of mixing versions.
 	requestedRanges = nil
 	mu.Lock()
 	curETag = `"etag-v2"`
@@ -646,7 +642,7 @@ func TestAdaptiveEngine_CancelPreservesResumeStateAndRateLimiter(t *testing.T) {
 		w.Header().Set("Content-Length", strconv.FormatInt(end-start+1, 10))
 		w.WriteHeader(http.StatusPartialContent)
 		if end > start {
-			// Slow trickle so cancellation mid-download always catches partial state.
+
 			chunk := payload[start : end+1]
 			mid := len(chunk) / 2
 			_, _ = w.Write(chunk[:mid])
@@ -728,7 +724,7 @@ func TestAdaptiveEngine_RecoversFromReadStallAndNetworkSwitch(t *testing.T) {
 		w.WriteHeader(http.StatusPartialContent)
 
 		chunk := payload[start : end+1]
-		// Simulate blackholed TCP socket after first chunk, then expire the old IP-bound token.
+
 		if end > start && !stalledOnce.Swap(true) {
 			half := len(chunk) / 2
 			_, _ = w.Write(chunk[:half])
@@ -818,7 +814,7 @@ func TestAdaptiveEngine_ResumeAfterDynamicSplitPause(t *testing.T) {
 
 		chunk := payload[start : end+1]
 		if !phase2.Load() && end > start {
-			// Deliver the first half cleanly, then pause transmission so dynamic split + pause cancel deterministically.
+
 			mid := len(chunk) / 2
 			_, _ = w.Write(chunk[:mid])
 			if flusher, ok := w.(http.Flusher); ok {
@@ -990,7 +986,6 @@ func TestAdaptiveEngine_SequentialPauseAndResume(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// Force sequential mode cleanly using MinimumChunkSizeBytes larger than payload.
 	cfg := DefaultConfig()
 	cfg.MinimumChunkSizeBytes = 1024 * 1024
 	engine := NewAdaptiveEngine(cfg, &httpTestOpener{client: srv.Client()}, nil)
@@ -1053,7 +1048,7 @@ func TestAdaptiveController_DoesNotScaleUpAtZeroBytes(t *testing.T) {
 			t.Fatalf("iteration %d: expected target=2 and speed=0 while zero bytes downloaded, got target=%d speed=%v", i, target, speed)
 		}
 	}
-	// Once real bytes arrive, scaling up still proceeds normally.
+
 	target, speed := ctrl.Evaluate(250_000, now.Add(900*time.Millisecond))
 	if target != 4 || speed <= 0 {
 		t.Fatalf("expected scale up to 4 after real bytes arrive, got target=%d speed=%v", target, speed)
@@ -1279,7 +1274,6 @@ func TestAdaptiveEngine_YAMLPoliciesCapConnectionsAndFailFastCustomThreshold(t *
 		t.Fatalf("SHA256 mismatch: got %s want %s", res.SHA256, wantSHA)
 	}
 
-	// Custom FailFastRetryAfterSeconds=10 should abort Retry-After: 15 without sleeping, exposing upstream JSON error.
 	busySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Retry-After", "15")

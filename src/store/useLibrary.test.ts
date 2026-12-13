@@ -82,7 +82,7 @@ describe('useLibrary non-destructive hydration and provider reconciliation', () 
     expect(hydrated.handoffs).toHaveLength(1);
     expect(hydrated.handoffs[0].source).toBe('example_roms');
     expect(hydrated.recents).toEqual(['chrono trigger']);
-    // Fonte dinâmica válida é preservada; apenas a sintaticamente inválida é descartada.
+
     expect(hydrated.preferences.enabledSources).toEqual(['romsfun', 'example_roms']);
     expect(hydrated.preferences.knownSources).toEqual(['romsfun', 'romspure', 'example_roms']);
   });

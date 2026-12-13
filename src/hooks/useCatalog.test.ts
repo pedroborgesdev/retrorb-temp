@@ -200,7 +200,6 @@ describe('useCatalog query plan and independent pagination', () => {
     expect(captured).toHaveLength(4);
     expect(captured[0].items[0]?.url).toBe('https://romsfun.com/zelda');
 
-    // Adiciona a 5ª fonte dinamicamente no cache de /api/providers
     queryClient.setQueryData(PROVIDERS_QUERY_KEY, fiveProviders);
     queryClient.setQueryData(['search', 'example_roms', 'zelda', '', 1], makePageResult(1, ['https://example.com/zelda']).data);
 
@@ -213,7 +212,7 @@ describe('useCatalog query plan and independent pagination', () => {
     );
     expect(html5).toContain('romsfun,romspure,romsgames,wowroms,example_roms');
     expect(captured).toHaveLength(5);
-    // Cache da fonte existente foi preservado
+
     expect(captured[0].items[0]?.url).toBe('https://romsfun.com/zelda');
     expect(captured[4].source).toBe('example_roms');
     expect(captured[4].items[0]?.url).toBe('https://example.com/zelda');

@@ -74,7 +74,6 @@ export const searchResponseSchema = z.object({
   query: z.string(), sources: z.record(z.string(), sourceSearchSchema),
   groups: z.array(z.lazy(() => groupedGameSchema)).optional(),
 });
-export type SearchResponse = z.infer<typeof searchResponseSchema>;
 export const downloadSchema = z.object({
   filename: text, type: text, size: text, download_url: text,
   availability_reason: z.enum(['cloudflare_challenge']).optional(),
@@ -105,7 +104,6 @@ export const groupMetadataSourceSchema = z.object({
   policy: z.string(),
   note: z.string(),
 });
-export type GroupMetadataSource = z.infer<typeof groupMetadataSourceSchema>;
 
 export const algorithmMetricsSchema = z.object({
   damerau_levenshtein: z.number(),
@@ -157,7 +155,6 @@ export const groupResponseSchema = z.object({
   metadata_note: z.string(),
   groups: z.array(groupedGameSchema),
 });
-export type GroupResponse = z.infer<typeof groupResponseSchema>;
 export const romRefSchema = z.object({
   code: z.string(),
   source: sourceSchema,
@@ -165,7 +162,6 @@ export const romRefSchema = z.object({
   game_url: z.string(),
   file_index: z.number().int().nonnegative(),
 });
-export type RomRef = z.infer<typeof romRefSchema>;
 export const downloadRequestSchema = z.object({
   source: sourceSchema,
   gameUrl: z.string(),
@@ -188,7 +184,6 @@ export const antivirusStatusSchema = z.enum([
   'inconclusive',
   'error',
 ]);
-export type AntivirusStatus = z.infer<typeof antivirusStatusSchema>;
 
 export const antivirusReportSchema = z.object({
   status: antivirusStatusSchema,
@@ -208,7 +203,6 @@ export const antivirusReportSchema = z.object({
 export type AntivirusReport = z.infer<typeof antivirusReportSchema>;
 
 export const downloadStatusSchema = z.enum(['queued', 'downloading', 'paused', 'scanning', 'completed', 'cancelled', 'failed']);
-export type DownloadStatus = z.infer<typeof downloadStatusSchema>;
 export const downloadTaskSchema = downloadRequestSchema.extend({
   id: z.string(),
   status: downloadStatusSchema,
@@ -252,12 +246,10 @@ export type Game = z.infer<typeof gameSchema>;
 export const gameResponseSchema = z.object({ source: sourceSchema, label: z.string(), game: gameSchema });
 export type GameResponse = z.infer<typeof gameResponseSchema>;
 export const launchboxGameResponseSchema = z.object({ found: z.boolean(), game: gameSchema.nullable() });
-export type LaunchBoxGameResponse = z.infer<typeof launchboxGameResponseSchema>;
 export const aiDescriptionResponseSchema = z.discriminatedUnion('available', [
   z.object({ available: z.literal(true), description: z.string().min(1), model: z.string() }),
   z.object({ available: z.literal(false), description: z.null(), model: z.string(), reason: z.string().optional() }),
 ]);
-export type AiDescriptionResponse = z.infer<typeof aiDescriptionResponseSchema>;
 export type CatalogItem = SearchResult & {
   source: Source;
   groupKey?: string;
@@ -280,7 +272,6 @@ export const installedFileSchema = z.object({
   size_label: z.string().nullable().optional(),
   downloaded_at: z.string(),
 });
-export type InstalledFile = z.infer<typeof installedFileSchema>;
 
 export const installedImageRefSchema = z.object({
   url: z.string(),
@@ -288,7 +279,6 @@ export const installedImageRefSchema = z.object({
   cache_path: z.string().nullable().optional(),
   content_type: z.string().nullable().optional(),
 });
-export type InstalledImageRef = z.infer<typeof installedImageRefSchema>;
 
 export const installedImagesSchema = z.object({
   icon: installedImageRefSchema.nullable().optional(),
@@ -298,7 +288,6 @@ export const installedImagesSchema = z.object({
   clear_logo: installedImageRefSchema.nullable().optional(),
   screenshots: z.array(installedImageRefSchema).optional(),
 });
-export type InstalledImages = z.infer<typeof installedImagesSchema>;
 
 export const installedMetadataSchema = z.object({
   name: z.string().nullable().optional(),
@@ -321,7 +310,6 @@ export const installedMetadataSchema = z.object({
   size: z.string().nullable().optional(),
   downloads: z.number().finite().nonnegative().nullable().optional(),
 });
-export type InstalledMetadata = z.infer<typeof installedMetadataSchema>;
 
 export const installedGameManifestSchema = z.object({
   schema_version: z.number().int().positive(),
@@ -358,7 +346,6 @@ export const installPrepareResponseSchema = z.object({
   install_dir: z.string(),
   filename: z.string(),
 });
-export type InstallPrepareResponse = z.infer<typeof installPrepareResponseSchema>;
 
 export const consoleCatalogSchema = z.object({
   consoles: z.array(z.object({

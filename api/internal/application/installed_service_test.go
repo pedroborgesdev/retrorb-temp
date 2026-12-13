@@ -66,7 +66,6 @@ func TestInstalledLibraryService_PrepareRegisterListAndDownload(t *testing.T) {
 	dlSvc := NewDownloadService(reg, opener)
 	svc := NewInstalledLibraryService(romsDir, catRepo, reg, dlSvc, localCache)
 
-	// 1. Prepare resolves alias "GBA" from truth table -> "Game Boy Advance" and generates RO1- code.
 	alias := "GBA"
 	prep, err := svc.PrepareInstall(context.Background(), domain.InstallPrepareRequest{
 		Source:    "romsfun",
@@ -89,7 +88,6 @@ func TestInstalledLibraryService_PrepareRegisterListAndDownload(t *testing.T) {
 		t.Fatalf("expected install dir %q, got %q", wantDir, prep.InstallDir)
 	}
 
-	// 2. StartDownload stores the ROM in ROMS/<Console>/<RO1>/ and writes retrorb.json with full metadata & image cache refs.
 	desc := "Classic Kanto RPG remake."
 	gameName := "Pokémon FireRed Version"
 	dev := "Game Freak"
@@ -152,7 +150,6 @@ func TestInstalledLibraryService_PrepareRegisterListAndDownload(t *testing.T) {
 		t.Fatalf("expected downloaded ROM bytes at %q, got err=%v", wantFilePath, err)
 	}
 
-	// Verify retrorb.json on disk & via GetInstalled / ListInstalled.
 	rawJSON, err := os.ReadFile(filepath.Join(wantDir, "retrorb.json"))
 	if err != nil {
 		t.Fatalf("expected retrorb.json at %q: %v", wantDir, err)
@@ -249,12 +246,10 @@ func TestInstalledLibraryService_AntivirusQuarantineAndAcceptRisk(t *testing.T) 
 		t.Fatalf("expected risky file moved out of ROMS folder during quarantine, stat=%v", statErr)
 	}
 
-	// Keep without accept_risk=true must fail.
 	if _, err := svc.KeepRiskyInstalled(context.Background(), code, false); err == nil {
 		t.Fatal("expected KeepRiskyInstalled(acceptRisk=false) to reject")
 	}
 
-	// Keep with accept_risk=true restores file to PrimaryFile and sets status=accepted_risk.
 	kept, err := svc.KeepRiskyInstalled(context.Background(), code, true)
 	if err != nil {
 		t.Fatalf("KeepRiskyInstalled failed: %v", err)
@@ -368,7 +363,6 @@ func TestInstalledLibraryService_BackfillsLaunchBoxArtworkAndPreservesOriginalCo
 		t.Fatalf("expected LaunchBoxID 888, got %v", got.Metadata.LaunchBoxID)
 	}
 
-	// Second call reads persisted manifest without re-calling LaunchBox enricher.
 	if _, err := svc.GetInstalled(context.Background(), code); err != nil {
 		t.Fatalf("second GetInstalled failed: %v", err)
 	}
@@ -391,7 +385,6 @@ func TestInstalledLibraryService_SyncsAIDescriptionWithLocalCacheAndManifest(t *
 	svc := NewInstalledLibraryService(romsDir, catRepo, nil, nil, localCache)
 	ctx := context.Background()
 
-	// Pre-populate ai_desc cache as if user already viewed AI description on GamePage.
 	cachedText := "## Sobre\nUm clássico de aventura no GBA."
 	consoleName := "Game Boy Advance"
 	cacheKey := aiCacheKey(nil, "Pokémon Emerald Version", &consoleName)
@@ -443,13 +436,11 @@ func TestInstalledLibraryService_SyncsAIDescriptionWithLocalCacheAndManifest(t *
 		t.Fatalf("expected AI model synced, got %v", got.Metadata.AIModel)
 	}
 
-	// Verify persisted back into retrorb.json on disk.
 	persisted, ok := readManifestFile(filepath.Join(gameDir, manifestFilename))
 	if !ok || persisted.Metadata.AIDescription == nil || *persisted.Metadata.AIDescription != cachedText {
 		t.Fatalf("expected AI description persisted to retrorb.json, got %+v", persisted.Metadata)
 	}
 
-	// Verify regenerating in ai_desc cache updates retrorb.json on next read.
 	regenerated := "## Sobre\nVersão atualizada pela IA."
 	localCache.SetJSON(ctx, "ai_desc", cacheKey, domain.DescribeResponse{
 		Available:   true,
@@ -504,12 +495,10 @@ func TestInstalledLibraryService_SaveAccentPersistsAndSyncsCache(t *testing.T) {
 		t.Fatalf("writeManifestAtomic: %v", err)
 	}
 
-	// Invalid hex color must fail cleanly.
 	if _, err := svc.SaveInstalledAccent(ctx, code, "not-a-color"); err == nil {
 		t.Fatal("expected SaveInstalledAccent to reject invalid hex color")
 	}
 
-	// Valid hex color normalizes to lowercase, persists in retrorb.json, and warms localCache.
 	saved, err := svc.SaveInstalledAccent(ctx, code, "#D93A2F")
 	if err != nil {
 		t.Fatalf("SaveInstalledAccent failed: %v", err)
@@ -564,7 +553,6 @@ func TestInstalledLibraryService_UninstallInstalledRemovesGameAndEmptyConsoleDir
 	dir2 := writeGame("RO1-uninstall02", "Game Two", "Two.zip")
 	consoleDir := filepath.Join(romsDir, "Game Boy Advance")
 
-	// Uninstalling first game removes only its folder; console folder and sibling stay.
 	if err := svc.UninstallInstalled(ctx, "RO1-uninstall01"); err != nil {
 		t.Fatalf("UninstallInstalled(1) failed: %v", err)
 	}
@@ -578,7 +566,6 @@ func TestInstalledLibraryService_UninstallInstalledRemovesGameAndEmptyConsoleDir
 		t.Fatalf("expected sibling dir2 intact, got %v", err)
 	}
 
-	// Uninstalling last game removes the empty console folder while keeping ROMS root intact.
 	if err := svc.UninstallInstalled(ctx, "RO1-uninstall02"); err != nil {
 		t.Fatalf("UninstallInstalled(2) failed: %v", err)
 	}
@@ -835,7 +822,6 @@ func TestInstalledLibraryService_PauseAndResumeDownload(t *testing.T) {
 		t.Fatalf("expected status paused, got %q", pausedTask.Status)
 	}
 
-	// Ensure partial and state files remain on disk while paused.
 	time.Sleep(40 * time.Millisecond)
 	partPath := filepath.Join(*task.InstallDir, ".Golden Sun.zip.part")
 	statePath := filepath.Join(*task.InstallDir, ".Golden Sun.zip.retrorb-download.json")

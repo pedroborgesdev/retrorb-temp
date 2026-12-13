@@ -130,9 +130,6 @@ func hasTypeValue(raw any, target string) bool {
 	return false
 }
 
-// ExtractSearchResults parses search result items from htmlBody using manifest.Search.Results.
-// Zero matched nodes is a valid empty result. If matched nodes > 0 and every row fails required fields,
-// ExtractSearchResults returns a CategoryExtractRequiredField error.
 func ExtractSearchResults(m Manifest, htmlBody, effectiveURL string) ([]domain.SearchResult, error) {
 	return extractSearchResultsWithBudget(m, htmlBody, effectiveURL, MaxDocumentBudgetBytes)
 }
@@ -204,7 +201,6 @@ func extractSearchResultsWithBudget(m Manifest, htmlBody, effectiveURL string, b
 	return results, nil
 }
 
-// ExtractHasNextPage evaluates search.pagination.next against htmlBody.
 func ExtractHasNextPage(m Manifest, htmlBody, effectiveURL string) bool {
 	if m.Search.Unpaginated || m.Search.Pagination == nil || m.Search.Pagination.Next == nil {
 		return false
@@ -222,7 +218,6 @@ func ExtractHasNextPage(m Manifest, htmlBody, effectiveURL string) bool {
 	return err == nil && found && strings.TrimSpace(val) != ""
 }
 
-// ExtractGameDetails parses game metadata and downloads from htmlBody using manifest.Details.
 func ExtractGameDetails(m Manifest, htmlBody, effectiveURL string) (domain.GameDetails, error) {
 	return extractGameDetailsWithBudget(m, htmlBody, effectiveURL, MaxDocumentBudgetBytes)
 }
@@ -823,10 +818,6 @@ func extractSingleFloatCtx(ctx *extractContext, spec FieldSpec) (float64, bool, 
 	return f, true, nil
 }
 
-func extractSingleString(root *goquery.Selection, spec FieldSpec, pageURL *url.URL, budget *docBudget) (string, bool, error) {
-	return extractSingleStringCtx(&extractContext{root: root, pageURL: pageURL, budget: budget}, spec)
-}
-
 func extractRawSingleCtx(ctx *extractContext, spec FieldSpec) (string, bool) {
 	switch spec.From {
 	case "constant":
@@ -1251,7 +1242,6 @@ func applyJSONFilter(node any, key, want string) (any, bool) {
 	return nil, false
 }
 
-// sanitizeHTMLFragment removes executable/active elements and strips all attributes from HTML fragments.
 func sanitizeHTMLFragment(raw string) string {
 	nodes, err := html.ParseFragment(strings.NewReader(raw), &html.Node{
 		Type:     html.ElementNode,
@@ -1328,14 +1318,10 @@ func validateFieldURL(raw string, allowedHosts map[string]struct{}, allowAnyPubl
 	return ValidateExtractedURL(raw, allowedHosts)
 }
 
-// ValidateAnyPublicURL enforces HTTPS-only, no userinfo, no fragment, no backslashes/controls,
-// default HTTPS port only, and valid public FQDN hostname (without restricting to a host list).
 func ValidateAnyPublicURL(raw string) (string, error) {
 	return validateExtractedURLInternal(raw, nil)
 }
 
-// ValidateExtractedURL enforces HTTPS-only, no userinfo, no fragment, no backslashes/controls,
-// default HTTPS port only, and exact normalized host match against allowedHosts.
 func ValidateExtractedURL(raw string, allowedHosts map[string]struct{}) (string, error) {
 	if allowedHosts == nil {
 		return "", &Error{

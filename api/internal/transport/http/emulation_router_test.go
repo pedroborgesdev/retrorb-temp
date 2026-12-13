@@ -51,7 +51,6 @@ func TestEmulationRouterEndpoints(t *testing.T) {
 		Emulation: handler.NewEmulationHandler(emuMgr),
 	})
 
-	// 1. Storage summary
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/emulation/storage", nil)
 	req.Host = "127.0.0.1:5000"
@@ -60,7 +59,6 @@ func TestEmulationRouterEndpoints(t *testing.T) {
 		t.Fatalf("GET /api/emulation/storage = %d: %s", w.Code, w.Body.String())
 	}
 
-	// 2. Cores list
 	w = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/emulation/cores", nil)
 	req.Host = "127.0.0.1:5000"
@@ -73,7 +71,6 @@ func TestEmulationRouterEndpoints(t *testing.T) {
 		t.Fatalf("unexpected /api/emulation/cores payload: %+v err=%v", coresRes, err)
 	}
 
-	// 3. Firmware catalog
 	w = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/emulation/firmware", nil)
 	req.Host = "127.0.0.1:5000"
@@ -82,7 +79,6 @@ func TestEmulationRouterEndpoints(t *testing.T) {
 		t.Fatalf("GET /api/emulation/firmware = %d", w.Code)
 	}
 
-	// 4. Uninstall non-existent game with keep_saves=true returns 404 cleanly
 	w = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodDelete, "/api/library/installed/RO1-missing?keep_saves=true", nil)
 	req.Host = "127.0.0.1:5000"
@@ -91,7 +87,6 @@ func TestEmulationRouterEndpoints(t *testing.T) {
 		t.Fatalf("DELETE missing installed game = %d, want 404", w.Code)
 	}
 
-	// 5. Switch profile on non-existent game returns 404
 	w = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPut, "/api/games/RO1-missing/emulation/profile", bytes.NewBufferString(`{"core_id":"mgba"}`))
 	req.Host = "127.0.0.1:5000"
@@ -101,7 +96,6 @@ func TestEmulationRouterEndpoints(t *testing.T) {
 		t.Fatalf("PUT missing game profile = %d, want 404", w.Code)
 	}
 
-	// 6. Targeted firmware import with target_path=pcsx2/bios + wildcard DELETE /api/emulation/firmware/pcsx2/bios
 	var bodyBuf bytes.Buffer
 	mw := multipart.NewWriter(&bodyBuf)
 	_ = mw.WriteField("target_path", "pcsx2/bios")
@@ -126,7 +120,6 @@ func TestEmulationRouterEndpoints(t *testing.T) {
 		t.Fatalf("DELETE /api/emulation/firmware/pcsx2/bios = %d: %s", w.Code, w.Body.String())
 	}
 
-	// 7. Support bundles list endpoint
 	w = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/api/emulation/bundles", nil)
 	req.Host = "127.0.0.1:5000"

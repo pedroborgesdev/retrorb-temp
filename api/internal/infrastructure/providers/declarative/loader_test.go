@@ -467,7 +467,7 @@ func TestLoader_AtomicAndLexicographical(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "01-alpha.yml"), []byte(manifestA), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// Non-YAML files and subdirectories (examples/, schema/) must be ignored.
+
 	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# docs"), 0o600); err != nil {
 		t.Fatal(err)
 	}

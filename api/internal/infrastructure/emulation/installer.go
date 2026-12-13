@@ -22,10 +22,9 @@ import (
 )
 
 const (
-	maxArchiveExtractBytes int64 = 1024 * 1024 * 1024 // 1 GiB safety cap per extracted archive
+	maxArchiveExtractBytes int64 = 1024 * 1024 * 1024
 )
 
-// ArtifactInstaller downloads, verifies, virus-scans, and extracts RetroArch runtimes, cores, and assets.
 type ArtifactInstaller struct {
 	registry   *RegistryStore
 	engine     ports.DownloadEngine
@@ -37,7 +36,6 @@ type ArtifactInstaller struct {
 	locks   map[string]*sync.Mutex
 }
 
-// NewArtifactInstaller constructs an installer backed by the centralized registry and download/antivirus adapters.
 func NewArtifactInstaller(
 	registry *RegistryStore,
 	engine ports.DownloadEngine,
@@ -69,9 +67,6 @@ func (a *ArtifactInstaller) lockFor(key string) *sync.Mutex {
 	return m
 }
 
-// shouldScanWithAntivirus skips Retrorb's built-in ROM heuristic engine ("retrorb-av") for native
-// runtime/core binaries and multi-thousand-entry Libretro asset bundles (which exceed ROM entry/script heuristics).
-// Real signature engines (such as ClamAV) continue to scan all components.
 func (a *ArtifactInstaller) shouldScanWithAntivirus(kind string) bool {
 	if a.antivirus == nil {
 		return false
@@ -82,13 +77,10 @@ func (a *ArtifactInstaller) shouldScanWithAntivirus(kind string) bool {
 	return true
 }
 
-// DownloadAndInstallArtifact downloads rawURL to a temporary workspace, verifies integrity & antivirus,
-// extracts it safely (preventing Zip Slip), validates binary magic bytes for runtimes/cores,
-// and atomically installs into destDir. Incomplete downloads or errors clean up temp files and leave destDir untouched.
 func (a *ArtifactInstaller) DownloadAndInstallArtifact(
 	ctx context.Context,
 	lockKey string,
-	kind string, // "runtime" | "core" | "assets"
+	kind string,
 	componentID string,
 	installKey string,
 	rawURL string,
@@ -115,7 +107,7 @@ func (a *ArtifactInstaller) DownloadAndInstallArtifact(
 	if err != nil {
 		return "", "", "", 0, fmt.Errorf("create temp staging dir: %w", err)
 	}
-	// Clean temporary staging on any failure; keep partial file in shared cache only on DownloadEngine resume state if paused/retrying.
+
 	defer func() {
 		if err != nil {
 			_ = os.RemoveAll(tmpStage)
@@ -218,7 +210,6 @@ func (a *ArtifactInstaller) DownloadAndInstallArtifact(
 		}
 	}
 
-	// Verify archive SHA-256 (and outer archive CRC32 only when no binaryFinder is provided).
 	computedSHA, computedCRC, err := hashFileSHA256AndCRC32(archivePath)
 	if err != nil {
 		return "", "", "", 0, err
@@ -236,7 +227,6 @@ func (a *ArtifactInstaller) DownloadAndInstallArtifact(
 		return "", "", "", 0, domain.BadGateway("CRC32 validation failed for the downloaded component.", nil)
 	}
 
-	// Optional local antivirus scan (reusing Retrorb's antivirus integration).
 	if a.shouldScanWithAntivirus(kind) {
 		emitProgress(78, 0, 0, "validating", "Checking package security...")
 		rep, scanErr := a.antivirus.ScanNow(ctx, archivePath, componentID+"_"+installKey)
@@ -270,7 +260,6 @@ func (a *ArtifactInstaller) DownloadAndInstallArtifact(
 		}
 	}
 
-	// Find and validate primary executable/library when installing runtime or core.
 	var relBin string
 	if binaryFinder != nil {
 		emitProgress(90, 0, 0, "validating", "Validating installed binary...")
@@ -305,7 +294,6 @@ func (a *ArtifactInstaller) DownloadAndInstallArtifact(
 		relBin = rel
 	}
 
-	// Atomically move extracted directory to final destination.
 	if err := os.MkdirAll(filepath.Dir(destDir), 0o755); err != nil {
 		return "", "", "", 0, err
 	}
@@ -436,7 +424,7 @@ func extractZipSafe(archivePath, destDir string) error {
 	var totalWritten int64
 
 	for _, f := range zr.File {
-		// Reject Zip Slip paths, Windows-style traversal, absolute paths, and symlinks.
+
 		if strings.Contains(f.Name, "..") || filepath.IsAbs(f.Name) {
 			return fmt.Errorf("unsafe path detected in zip (Zip Slip): %s", f.Name)
 		}

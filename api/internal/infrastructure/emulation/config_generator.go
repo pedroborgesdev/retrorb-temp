@@ -11,7 +11,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// ConfigGenerator composes 3-tier RetroArch configurations (Global -> Core -> Game/Version storage overrides).
 type ConfigGenerator struct {
 	registry *RegistryStore
 }
@@ -20,8 +19,6 @@ func NewConfigGenerator(registry *RegistryStore) *ConfigGenerator {
 	return &ConfigGenerator{registry: registry}
 }
 
-// Generate writes retroarch.cfg for a game profile, giving highest precedence to storage isolation
-// and savestate_auto_load = "false" safety rules from Section 12.
 func (g *ConfigGenerator) Generate(
 	profileDir string,
 	core domain.CoreVersionInfo,
@@ -31,7 +28,6 @@ func (g *ConfigGenerator) Generate(
 	return g.GenerateWithExtras(profileDir, core, prefs, coreOptions, nil)
 }
 
-// GenerateWithExtras writes retroarch.cfg allowing launch-time runtime overrides (such as the welcome overlay).
 func (g *ConfigGenerator) GenerateWithExtras(
 	profileDir string,
 	core domain.CoreVersionInfo,
@@ -48,7 +44,6 @@ func (g *ConfigGenerator) GenerateWithExtras(
 		}
 	}
 
-	// Level 1: Global user preferences
 	fullscreen := !prefs.WindowedMode
 	kv := map[string]string{
 		"video_fullscreen":              boolCfg(fullscreen),
@@ -68,18 +63,16 @@ func (g *ConfigGenerator) GenerateWithExtras(
 		kv["user_language"] = strings.TrimSpace(prefs.Language)
 	}
 
-	// Level 2: Core-specific options (written both into config/<coreId>/<coreId>.opt and overrideable)
 	if len(coreOptions) > 0 && core.CoreID != "" {
 		optDir := filepath.Join(configDir, core.CoreID)
 		if err := os.MkdirAll(optDir, 0o755); err == nil {
 			_ = writeCoreOptionsFile(filepath.Join(optDir, core.CoreID+".opt"), coreOptions)
 		}
 	}
-	// Route core-managed persistent system/memory-card/NAND storage safely away from shared dirs when appropriate.
+
 	systemDir := g.registry.FirmwareDir()
 	kv["system_directory"] = systemDir
 
-	// Level 3 (Highest Precedence): Critical storage isolation & safety directives
 	coresRoot := g.registry.CoresDir()
 	if strings.TrimSpace(core.InstallDir) != "" {
 		coresRoot = core.InstallDir

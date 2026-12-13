@@ -48,12 +48,6 @@ function Setting({ title, description, children }: { title: string; description:
 const OVERLAY_SCROLLBAR_INSET = 20;
 const OVERLAY_SCROLLBAR_MIN_THUMB = 28;
 
-/**
- * Draws a floating scrollbar thumb over a scroll viewport instead of a native
- * gutter scrollbar, so the bar lives inside the content area rather than on
- * the side of the card. The viewport should use the `retro-no-scrollbar` class
- * to hide the native scrollbar.
- */
 function useOverlayScrollbar() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -99,7 +93,6 @@ function useOverlayScrollbar() {
 
   return { viewportRef, contentRef, thumb };
 }
-
 
 const categories = [
   { id: 'general', labelKey: 'settings.cat.general', icon: SlidersHorizontal },
@@ -449,7 +442,7 @@ export function SettingsPage() {
                       description={t('settings.sources.pluginsFolderDesc')}
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <code className="retro-glass-subtle max-w-xs truncate rounded-md border px-2 py-0.5 font-mono text-[10px] text-muted" title={appPaths.pluginsDir}>
+                        <code className="retro-glass-subtle max-w-xs truncate rounded-md border px-2 py-0.5 font-mono text-[10px] text-muted">
                           {appPaths.pluginsDir}
                         </code>
                         {desktopApi.canOpenLocalPath && (
@@ -629,7 +622,7 @@ export function SettingsPage() {
                   >
                     {desktopApi.available ? (
                       <div className="flex flex-wrap items-center gap-2">
-                        <code className="retro-glass-subtle max-w-xs truncate rounded-md border px-2 py-0.5 font-mono text-[10px] text-muted" title={appPaths?.romsDir ?? 'retrorb/roms/'}>
+                        <code className="retro-glass-subtle max-w-xs truncate rounded-md border px-2 py-0.5 font-mono text-[10px] text-muted">
                           {appPaths?.romsDir ?? 'retrorb/roms/'}
                         </code>
                         {desktopApi.canOpenLocalPath && appPaths?.romsDir && (
@@ -824,7 +817,7 @@ export function SettingsPage() {
                       description={t('settings.about.dataFolderDesc')}
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <code className="retro-glass-subtle max-w-xs truncate rounded-md border px-2 py-0.5 font-mono text-[10px] text-muted" title={appPaths.dataDir}>
+                        <code className="retro-glass-subtle max-w-xs truncate rounded-md border px-2 py-0.5 font-mono text-[10px] text-muted">
                           {appPaths.dataDir}
                         </code>
                         {desktopApi.canOpenLocalPath && (
@@ -842,7 +835,7 @@ export function SettingsPage() {
                       description={t('settings.about.emulatorsFolderDesc')}
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <code className="retro-glass-subtle max-w-xs truncate rounded-md border px-2 py-0.5 font-mono text-[10px] text-muted" title={appPaths.emulatorsDir}>
+                        <code className="retro-glass-subtle max-w-xs truncate rounded-md border px-2 py-0.5 font-mono text-[10px] text-muted">
                           {appPaths.emulatorsDir}
                         </code>
                         {desktopApi.canOpenLocalPath && (

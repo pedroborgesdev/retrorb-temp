@@ -2,7 +2,6 @@ package domain
 
 import "strings"
 
-// DescribeRequest carries inputs to generate an editorial Markdown description.
 type DescribeRequest struct {
 	Provider          string              `json:"provider,omitempty"`
 	GameID            string              `json:"game_id,omitempty"`
@@ -18,7 +17,6 @@ type DescribeRequest struct {
 	ForceRefresh      bool                `json:"force_refresh,omitempty"`
 }
 
-// DescribeResponse matches the frontend aiDescriptionResponseSchema discriminated union.
 type DescribeResponse struct {
 	Available   bool    `json:"available"`
 	Description *string `json:"description"`
@@ -26,7 +24,6 @@ type DescribeResponse struct {
 	Reason      string  `json:"reason,omitempty"`
 }
 
-// DescriptionMetadata contains source-backed facts; absent fields stay out of the prompt.
 type DescriptionMetadata struct {
 	Genres      []string `json:"genres,omitempty"`
 	Developer   string   `json:"developer,omitempty"`
@@ -46,7 +43,6 @@ type DescriptionInput struct {
 	Metadata    DescriptionMetadata `json:"metadata"`
 }
 
-// NormalizeDescriptionLanguage maps supported UI language tags to canonical codes, defaulting to English.
 func NormalizeDescriptionLanguage(raw string) string {
 	norm := strings.ToLower(strings.TrimSpace(raw))
 	switch {

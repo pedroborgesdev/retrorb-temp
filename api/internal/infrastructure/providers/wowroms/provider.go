@@ -35,13 +35,12 @@ const (
 )
 
 var (
-	fileSizeRe    = regexp.MustCompile(`(?is)File\s*Size\s*:.*?<b\b[^>]*>(.*?)</b>`)
-	downloadsRe   = regexp.MustCompile(`(?is)Downlaod\s*:.*?<b\b[^>]*>([\d,.]+)</b>`)
-	ajaxLinkRe    = regexp.MustCompile(`\bajaxLinkUrl\s*=\s*["']([^"']+)["']`)
-	tagStripRe    = regexp.MustCompile(`<[^>]+>`)
+	fileSizeRe  = regexp.MustCompile(`(?is)File\s*Size\s*:.*?<b\b[^>]*>(.*?)</b>`)
+	downloadsRe = regexp.MustCompile(`(?is)Downlaod\s*:.*?<b\b[^>]*>([\d,.]+)</b>`)
+	ajaxLinkRe  = regexp.MustCompile(`\bajaxLinkUrl\s*=\s*["']([^"']+)["']`)
+	tagStripRe  = regexp.MustCompile(`<[^>]+>`)
 )
 
-// Provider implements ports.Provider and ports.CustomDownloadResolver for WowRoms.
 type Provider struct {
 	id             string
 	label          string
@@ -58,7 +57,6 @@ type Provider struct {
 	nowMillis      func() int64
 }
 
-// NewProvider builds a WowRoms scraper using the injected HTTP client factory.
 func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	if factory == nil {
 		factory = providers.DefaultClientFactory
@@ -83,7 +81,6 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	}
 }
 
-// NewFromManifest adapts a validated YAML manifest into the WowRoms form/MD5-AJAX Go provider.
 func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory providers.HTTPClientFactory) (*Provider, error) {
 	if base == nil {
 		return nil, fmt.Errorf("wowroms adapter requires base declarative provider")
@@ -292,7 +289,6 @@ func (p *Provider) DetailsStream(
 	return details, nil
 }
 
-// ResolveDownload resolves the WowRoms direct file URL and any #submitForm POST fields.
 func (p *Provider) ResolveDownload(ctx context.Context, gameURL string, fileIndex int, expectedFilename *string) (domain.ProviderDownload, error) {
 	if fileIndex != 0 {
 		return domain.ProviderDownload{}, domain.NotFound("File unavailable.")

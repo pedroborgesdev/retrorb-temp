@@ -93,7 +93,7 @@ describe('InstalledGamePage', () => {
     expect(html).not.toContain('View files');
     expect(html).not.toContain('>Installed<');
     expect(html).toContain('RO1-testfirered01');
-    expect(html).toContain('title="RO1-testfirered01"');
+    expect(html).not.toContain('title="RO1-testfirered01"');
     expect(html).toContain('truncate');
     expect(html).toContain('@container');
     expect(html).toContain('@[920px]:');

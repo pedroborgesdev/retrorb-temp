@@ -1,5 +1,3 @@
-// Package localai owns the optional CPU description engine. It has no dependency
-// on emulators, providers, HTTP handlers, or application services.
 package localai
 
 import (

@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// adaptiveController dynamically adjusts parallel worker concurrency by measuring aggregate throughput
-// and backing off on congestion, transient errors, or HTTP 429 rate-limits.
 type adaptiveController struct {
 	mu           sync.Mutex
 	enabled      bool
@@ -60,8 +58,6 @@ func (a *adaptiveController) PeakConnections() int {
 	return a.peak
 }
 
-// Evaluate measures aggregate throughput since the previous window and decides whether to scale up,
-// stay at the best performing connection count, or maintain current settings.
 func (a *adaptiveController) Evaluate(totalDownloaded int64, now time.Time) (target int, speedBytesPerSec float64) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -91,7 +87,6 @@ func (a *adaptiveController) Evaluate(totalDownloaded int64, now time.Time) (tar
 		return a.target, 0
 	}
 
-	// Probe higher concurrency while throughput improves meaningfully (>= 10%).
 	if a.bestSpeed == 0 && delta > 0 {
 		a.bestSpeed = speedBytesPerSec
 		a.bestConns = a.target
@@ -114,7 +109,7 @@ func (a *adaptiveController) Evaluate(totalDownloaded int64, now time.Time) (tar
 			a.locked = true
 		}
 	} else if speedBytesPerSec < a.bestSpeed*0.90 || a.target > a.bestConns {
-		// Adding connections stopped paying off or degraded aggregate speed; settle on the best performer.
+
 		a.target = a.bestConns
 		a.locked = true
 	} else {
@@ -124,7 +119,6 @@ func (a *adaptiveController) Evaluate(totalDownloaded int64, now time.Time) (tar
 	return a.target, speedBytesPerSec
 }
 
-// RecordRateLimit halves concurrency, lowers maxAllowed ceiling, and sets a cooldown period.
 func (a *adaptiveController) RecordRateLimit(retryAfter time.Duration, now time.Time) time.Duration {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -154,7 +148,6 @@ func (a *adaptiveController) RecordRateLimit(retryAfter time.Duration, now time.
 	return delay
 }
 
-// RecordTransientError trims concurrency conservatively after an unexpected socket or server failure.
 func (a *adaptiveController) RecordTransientError() {
 	a.mu.Lock()
 	defer a.mu.Unlock()

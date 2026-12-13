@@ -20,7 +20,6 @@ type activeSession struct {
 	savesDir   string
 }
 
-// ProcessManager tracks emulator launch preparation, running PIDs, logs, play time, and duplicate save-folder locks.
 type ProcessManager struct {
 	mu       sync.Mutex
 	sessions map[string]*activeSession
@@ -66,7 +65,6 @@ func (pm *ProcessManager) IsAnyRunning() bool {
 	return false
 }
 
-// ReserveSession prevents two simultaneous emulator instances using the same game or saves directory.
 func (pm *ProcessManager) ReserveSession(code, savesDir, engine string) error {
 	pm.mu.Lock()
 	defer pm.mu.Unlock()

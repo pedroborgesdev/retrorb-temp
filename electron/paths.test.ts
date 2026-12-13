@@ -93,7 +93,6 @@ describe('electron/paths', () => {
     expect(readdirSync(paths.pluginsDir)).toEqual([]);
     expect(existsSync(path.join(paths.pluginsDir, '.seeded'))).toBe(false);
 
-    // Pre-existing external user files in pluginsDir remain untouched across launches.
     const userManifest = path.join(paths.pluginsDir, 'custom.yaml');
     writeFileSync(userManifest, 'provider:\n  id: custom_roms\n');
     ensureRetrorbDirectories(paths);

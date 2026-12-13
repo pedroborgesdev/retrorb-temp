@@ -34,7 +34,7 @@ export function getLocale(): Locale {
     const lang = useLibrary.getState().preferences.language;
     if (SUPPORTED_LOCALES.includes(lang)) return lang;
   } catch {
-    // Store not yet initialized
+
   }
   return 'en';
 }

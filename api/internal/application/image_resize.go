@@ -9,8 +9,6 @@ import (
 	"image/png"
 )
 
-// NormalizeThumbWidth snaps requested thumbnail widths to discrete cache buckets so identical
-// UI card sizes share the same resized artifact on disk (0 disables resizing).
 func NormalizeThumbWidth(w int) int {
 	switch {
 	case w <= 0:
@@ -28,9 +26,6 @@ func NormalizeThumbWidth(w int) int {
 	}
 }
 
-// ResizeThumbnail downscales raw image bytes to fit targetWidth using fast area-averaging and encodes
-// opaque images as JPEG (~15-35 KB) or transparent images as PNG. When decoding is unsupported
-// (e.g. WebP) or already compact at/below targetWidth, it returns raw unchanged with resized=false.
 func ResizeThumbnail(raw []byte, contentType string, targetWidth int, quality int) ([]byte, string, bool) {
 	if targetWidth <= 0 || len(raw) == 0 {
 		return raw, contentType, false
@@ -63,7 +58,7 @@ func ResizeThumbnail(raw []byte, contentType string, targetWidth int, quality in
 	var dst *image.NRGBA
 	transparent := false
 	if _, isYCbCr := src.(*image.YCbCr); isYCbCr {
-		// Opaque JPEGs use Go's fast unrolled drawYCbCr -> *image.RGBA path and never contain alpha.
+
 		rgba := image.NewRGBA(image.Rect(0, 0, srcW, srcH))
 		draw.Draw(rgba, rgba.Bounds(), src, bounds.Min, draw.Src)
 		dst = downscalePix(rgba.Pix, rgba.Stride, srcW, srcH, dstW, dstH)

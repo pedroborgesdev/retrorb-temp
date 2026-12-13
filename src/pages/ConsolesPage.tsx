@@ -10,7 +10,6 @@ import { PageHeading } from '../components/PageHeading';
 import { useLocale } from '../i18n';
 import { useCatalogT } from '../i18n/catalog';
 
-// Editorial ordering only; names, mappings and available consoles come from the API.
 const popular = ['PlayStation 2', 'PlayStation', 'PlayStation 3', 'PlayStation Portable', 'Game Boy Advance', 'Nintendo DS', 'Nintendo 3DS', 'Nintendo 64', 'Super Nintendo Entertainment System', 'Nintendo GameCube', 'Nintendo Wii', 'Game Boy', 'Game Boy Color', 'Sega Genesis / Mega Drive', 'Sega Dreamcast', 'Xbox', 'Xbox 360'];
 
 const brandFilters = [

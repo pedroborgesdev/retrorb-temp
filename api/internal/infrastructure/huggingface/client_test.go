@@ -133,7 +133,7 @@ func TestGenerateDescription_RejectsTruncatedAndMapsErrors(t *testing.T) {
 		client := NewClient(doerFunc(func(_ *http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: 200,
-				Body: io.NopCloser(strings.NewReader(`{"choices":[{"finish_reason":"length","message":{"content":"### Incompleto"}}]}`)),
+				Body:       io.NopCloser(strings.NewReader(`{"choices":[{"finish_reason":"length","message":{"content":"### Incompleto"}}]}`)),
 			}, nil
 		}))
 		_, err := client.GenerateDescription(context.Background(), "hf_secret", nil, "Pokémon Unbound", strPtr("GBA"), nil)

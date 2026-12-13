@@ -13,8 +13,6 @@ import (
 
 const eicarSignature = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 
-// NewDefaultEngine returns the native libclamav CGO engine when compiled with `-tags clamav`
-// and local signatures exist; otherwise it returns the built-in pure-Go streaming security engine.
 func NewDefaultEngine(dbDir string, runtimeDirs ...string) ports.AntivirusEngine {
 	clamDir := filepath.Join(filepath.Dir(filepath.Dir(dbDir)), "resources", "clamav")
 	if len(runtimeDirs) > 0 && strings.TrimSpace(runtimeDirs[0]) != "" {

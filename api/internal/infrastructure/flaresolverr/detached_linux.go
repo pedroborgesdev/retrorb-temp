@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// Chrome uses setsid(), so killing only the FlareSolverr process group is not
-// enough. Match the per-instance inherited marker, never executable names.
 func stopDetachedBrowsers(owner string) error {
 	deadline := time.Now().Add(5 * time.Second)
 	marker := []byte("RETRORB_FLARE_OWNER=" + owner)

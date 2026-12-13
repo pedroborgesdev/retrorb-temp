@@ -20,8 +20,8 @@ import (
 )
 
 const (
-	maxProxiedImageBytes   = 5 << 20  // 5 MB for unresized raw pass-through
-	maxUpstreamResizeBytes = 15 << 20 // 15 MB upper limit when downscaling large community scans
+	maxProxiedImageBytes   = 5 << 20
+	maxUpstreamResizeBytes = 15 << 20
 	thumbCacheTTL          = 30 * 24 * time.Hour
 	imageFetchTimeout      = 15 * time.Second
 	maxBatchImages         = 24
@@ -33,20 +33,16 @@ type cachedThumbResult struct {
 	contentType string
 }
 
-// ImageService validates remote image URLs, proxies safe image bytes via DNS-pinned hops,
-// and optionally resizes and caches thumbnails locally on disk.
 type ImageService struct {
 	opener ports.DownloadOpener
 	cache  ports.LocalCache
 	sf     cache.SingleFlight[cachedThumbResult]
 }
 
-// NewImageService constructs an ImageService backed by a DNS-pinned DownloadOpener.
 func NewImageService(opener ports.DownloadOpener) *ImageService {
 	return &ImageService{opener: opener}
 }
 
-// WithCache attaches a persistent disk/SQLite local cache for resized thumbnails.
 func (s *ImageService) WithCache(localCache ports.LocalCache) *ImageService {
 	s.cache = localCache
 	return s
@@ -58,22 +54,19 @@ type limitedReadCloser struct {
 }
 
 func (l *limitedReadCloser) Read(p []byte) (int, error) { return l.reader.Read(p) }
-func (l *limitedReadCloser) Close() error              { return l.closer.Close() }
+func (l *limitedReadCloser) Close() error               { return l.closer.Close() }
 
-// FetchImage validates rawURL and streams raw image bytes via PinnedDownloader.
 func (s *ImageService) FetchImage(ctx context.Context, rawURL string) (io.ReadCloser, string, error) {
 	return s.FetchImageWithOptions(ctx, rawURL, ports.ImageFetchOptions{})
 }
 
-// FetchImageWithOptions validates rawURL, optionally serves or generates a disk-cached thumbnail
-// at a bucketed width, and falls back gracefully if resizing/caching is unavailable.
 func (s *ImageService) FetchImageWithOptions(
 	ctx context.Context,
 	rawURL string,
 	opts ports.ImageFetchOptions,
 ) (io.ReadCloser, string, error) {
 	bucketWidth := NormalizeThumbWidth(opts.Width)
-	// Preserve streaming semantics when no resizing and no disk cache is requested.
+
 	if bucketWidth == 0 && s.cache == nil {
 		trimmed := strings.TrimSpace(rawURL)
 		if trimmed == "" {
@@ -93,8 +86,6 @@ func (s *ImageService) FetchImageWithOptions(
 	return io.NopCloser(bytes.NewReader(data)), contentType, nil
 }
 
-// FetchImageBytes validates rawURL, serves from disk cache or coalesced SingleFlight upstream fetch,
-// optionally resizes to a bucketed thumbnail width, and returns the resulting image bytes and MIME type.
 func (s *ImageService) FetchImageBytes(
 	ctx context.Context,
 	rawURL string,
@@ -110,12 +101,12 @@ func (s *ImageService) FetchImageBytes(
 			if data, readErr := os.ReadFile(path); readErr == nil && len(data) > 0 {
 				return data, ct, nil
 			}
-			// If evicted/removed concurrently, fall through to re-fetch.
+
 		}
 	}
 
 	res, err := s.sf.Do(cacheKey, func() (cachedThumbResult, error) {
-		// Re-check disk cache in case another in-flight caller populated it just before Do ran.
+
 		if s.cache != nil {
 			if path, ct, ok := s.cache.GetThumb(context.Background(), cacheKey); ok {
 				if data, readErr := os.ReadFile(path); readErr == nil && len(data) > 0 {
@@ -165,8 +156,6 @@ func (s *ImageService) FetchImageBytes(
 	return res.data, res.contentType, nil
 }
 
-// FetchImageBatch serves disk-cached thumbnails immediately in input order, then fetches and resizes
-// remaining items concurrently (up to batchImageWorkers), emitting each item as soon as it finishes.
 func (s *ImageService) FetchImageBatch(
 	ctx context.Context,
 	items []ports.ImageBatchItem,

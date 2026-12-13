@@ -10,18 +10,15 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// RomHandler handles compact RO1 reference resolution and download endpoints.
 type RomHandler struct {
 	service ports.RomCodeService
 	logger  *slog.Logger
 }
 
-// NewRomHandler creates a RomHandler with an injected RomCodeService.
 func NewRomHandler(service ports.RomCodeService, logger *slog.Logger) *RomHandler {
 	return &RomHandler{service: service, logger: logger}
 }
 
-// Get decodes an RO1 code instantly, or resolves live game/file details when resolve=1|true.
 func (h *RomHandler) Get(c *gin.Context) {
 	code := c.Param("code")
 	resolveFlag := c.Query("resolve")
@@ -48,7 +45,6 @@ func (h *RomHandler) Get(c *gin.Context) {
 	c.JSON(http.StatusOK, ref)
 }
 
-// Download streams the exact ROM file referenced by an RO1 code, supporting HTTP Range resumption.
 func (h *RomHandler) Download(c *gin.Context) {
 	code := c.Param("code")
 	rangeHeader := c.GetHeader("Range")

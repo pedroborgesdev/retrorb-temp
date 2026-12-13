@@ -13,18 +13,15 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// SearchHandler handles GET /api/search.
 type SearchHandler struct {
 	service ports.SearchService
 	logger  *slog.Logger
 }
 
-// NewSearchHandler creates a SearchHandler with an injected SearchService.
 func NewSearchHandler(service ports.SearchService, logger *slog.Logger) *SearchHandler {
 	return &SearchHandler{service: service, logger: logger}
 }
 
-// Search queries global or console-filtered game catalogs.
 func (h *SearchHandler) Search(c *gin.Context) {
 	page := 1
 	if rawPage, hasPage := c.GetQuery("page"); hasPage {
@@ -61,9 +58,8 @@ func (h *SearchHandler) Search(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-const maxGroupRequestBytes = 2 << 20 // 2 MiB
+const maxGroupRequestBytes = 2 << 20
 
-// Group clusters submitted provider search results by title similarity in memory.
 func (h *SearchHandler) Group(c *gin.Context) {
 	body, err := io.ReadAll(io.LimitReader(c.Request.Body, maxGroupRequestBytes+1))
 	if err != nil {

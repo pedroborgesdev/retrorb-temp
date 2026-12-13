@@ -53,7 +53,6 @@ type downloadOption struct {
 	Index    string
 }
 
-// Provider implements ports.Provider for RomsPure.
 type Provider struct {
 	id             string
 	label          string
@@ -69,7 +68,6 @@ type Provider struct {
 	headers        map[string]string
 }
 
-// NewProvider builds a RomsPure scraper using the injected HTTP client factory.
 func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	if factory == nil {
 		factory = providers.DefaultClientFactory
@@ -94,7 +92,6 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	}
 }
 
-// NewFromManifest adapts a validated YAML manifest into the RomsPure AJAX/enrichment Go provider.
 func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory providers.HTTPClientFactory) (*Provider, error) {
 	if base == nil {
 		return nil, fmt.Errorf("romspure adapter requires base declarative provider")

@@ -140,7 +140,7 @@ func TestFlareFileChallengeDoesNotRequireKeyOrNavigateToAttachment(t *testing.T)
 	if calls.Load() != 1 {
 		t.Fatal("clearance not cached")
 	}
-	// The paid provider must not borrow a local solver's cache and avoid its key requirement.
+
 	if _, err := opener.OpenPinnedDetailed(context.Background(), "https://sto2.romsforever.co/file.zip", ports.OpenPinnedOptions{ChallengeResolver: "2captcha", ChallengeHosts: []string{"sto2.romsforever.co"}}); err == nil {
 		t.Fatal("solver caches mixed")
 	}

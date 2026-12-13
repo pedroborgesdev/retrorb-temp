@@ -108,7 +108,6 @@ func TestBuildApp_LoadsDeclarativeManifestAndOverlaysConsoles(t *testing.T) {
 		t.Fatalf("buildApp failed: %v", err)
 	}
 
-	// 1. Verify /api/providers lists only example_roms (no built-in Go providers)
 	req := httptest.NewRequest(http.MethodGet, "/api/providers", nil)
 	req.Host = "127.0.0.1:5000"
 	rec := httptest.NewRecorder()
@@ -127,7 +126,6 @@ func TestBuildApp_LoadsDeclarativeManifestAndOverlaysConsoles(t *testing.T) {
 		t.Fatalf("unexpected source_files: %+v", provResp.SourceFiles)
 	}
 
-	// 2. Verify /api/consoles includes example_roms overlay on Game Boy Advance
 	conReq := httptest.NewRequest(http.MethodGet, "/api/consoles", nil)
 	conReq.Host = "127.0.0.1:5000"
 	conRec := httptest.NewRecorder()

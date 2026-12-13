@@ -11,12 +11,11 @@ import (
 const (
 	defaultInitialConnections  = 2
 	defaultMaxConnections      = 16
-	defaultMinChunkSizeBytes   = int64(8 << 20) // 8 MB
+	defaultMinChunkSizeBytes   = int64(8 << 20)
 	defaultRetryAttempts       = 8
 	maxAllowedConnectionsLimit = 32
 )
 
-// DefaultConfig returns the recommended initial configuration for the adaptive download engine.
 func DefaultConfig() ports.DownloadEngineConfig {
 	return ports.DownloadEngineConfig{
 		AdaptiveConcurrency:   true,
@@ -34,7 +33,6 @@ func DefaultConfig() ports.DownloadEngineConfig {
 	}
 }
 
-// NormalizeConfig validates and clamps engine tuning parameters to safe operating bounds.
 func NormalizeConfig(cfg ports.DownloadEngineConfig) ports.DownloadEngineConfig {
 	if cfg.MaxConnectionsPerHost <= 0 {
 		cfg.MaxConnectionsPerHost = defaultMaxConnections
@@ -60,7 +58,6 @@ func NormalizeConfig(cfg ports.DownloadEngineConfig) ports.DownloadEngineConfig 
 	return cfg
 }
 
-// ConfigFromEnv builds a DownloadEngineConfig starting from DefaultConfig with optional RETRORB_DL_* overrides.
 func ConfigFromEnv() ports.DownloadEngineConfig {
 	cfg := DefaultConfig()
 	if raw, ok := envBool("RETRORB_DL_ADAPTIVE"); ok {

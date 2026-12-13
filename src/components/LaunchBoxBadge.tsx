@@ -27,7 +27,6 @@ export function LaunchBoxLogo({
 
   return (
     <span
-      title="LaunchBox"
       aria-hidden={decorative ? true : undefined}
       className={`inline-flex shrink-0 select-none items-center gap-1.5 font-display font-semibold tracking-tight ${className}`.trim()}
     >

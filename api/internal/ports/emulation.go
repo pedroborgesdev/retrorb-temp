@@ -7,8 +7,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// EmulatorLaunchSpec describes a concrete emulation invocation prepared for a backend adapter
-// (desktop RetroArch CLI, future standalone emulator, or future mobile intent).
 type EmulatorLaunchSpec struct {
 	Engine        string
 	GameCode      string
@@ -23,22 +21,18 @@ type EmulatorLaunchSpec struct {
 	Fullscreen    bool
 }
 
-// EmulatorProcess represents a running emulator instance managed asynchronously.
 type EmulatorProcess interface {
 	PID() int
 	Stop(ctx context.Context, force bool) error
 	Wait() (exitCode int, logs []string, err error)
 }
 
-// EmulatorAdapter abstracts how a given engine executes on the host OS without coupling
-// application logic directly to os/exec.
 type EmulatorAdapter interface {
 	Engine() string
 	SupportsEnvironment(env domain.EmulationEnvironment) bool
 	Launch(spec EmulatorLaunchSpec) (EmulatorProcess, error)
 }
 
-// EmulationService orchestrates RetroArch runtime, cores, profiles, saves migration, firmware, and gameplay sessions.
 type EmulationService interface {
 	Environment() domain.EmulationEnvironment
 	StorageSummary(ctx context.Context) (domain.EmulationStorageResponse, error)

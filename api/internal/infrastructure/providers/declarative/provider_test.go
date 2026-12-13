@@ -29,8 +29,7 @@ func (r staticTestResolver) LookupIPAddr(_ context.Context, host string) ([]stri
 func newLocalTLSRunner(t *testing.T, srv *httptest.Server, allowedHosts []string, headers map[string]string) *RequestRunner {
 	t.Helper()
 	srvAddr := srv.Listener.Addr().String()
-	// Use a public documentation IP (93.184.216.34) for DNS pinning validation,
-	// while the test TransportFactory dials the local httptest.NewTLSServer address.
+
 	ipMap := make(map[string][]string, len(allowedHosts))
 	for _, h := range allowedHosts {
 		ipMap[strings.ToLower(h)] = []string{"93.184.216.34"}
@@ -45,7 +44,7 @@ func newLocalTLSRunner(t *testing.T, srv *httptest.Server, allowedHosts []string
 					return d.DialContext(ctx, network, srvAddr)
 				},
 				TLSClientConfig: &tls.Config{
-					InsecureSkipVerify: true, // local httptest self-signed cert only
+					InsecureSkipVerify: true,
 				},
 			}
 		},
@@ -90,7 +89,6 @@ func TestProvider_SearchDetailsConsoleAndContracts(t *testing.T) {
 		t.Fatalf("NewProviderWithRunner failed: %v", err)
 	}
 
-	// Metadata & policy checks.
 	if prov.ID() != "example_roms" || prov.Label() != "Example ROMs" || prov.Domain() != "example.com" {
 		t.Fatalf("unexpected metadata: id=%q label=%q domain=%q", prov.ID(), prov.Label(), prov.Domain())
 	}
@@ -108,7 +106,6 @@ func TestProvider_SearchDetailsConsoleAndContracts(t *testing.T) {
 		t.Fatalf("expected evil suffix host to fail ValidateResultURL")
 	}
 
-	// Global search.
 	page, err := prov.Search(context.Background(), "chrono trigger", 2)
 	if err != nil {
 		t.Fatalf("Search failed: %v", err)
@@ -120,7 +117,6 @@ func TestProvider_SearchDetailsConsoleAndContracts(t *testing.T) {
 		t.Fatalf("unexpected search page: len=%d hasNext=%v page=%d", len(page.Results), page.HasNext, page.Page)
 	}
 
-	// Console search.
 	consolePage, err := prov.SearchConsole(
 		context.Background(),
 		domain.ConsoleEntry{Name: "Game Boy Advance"},
@@ -138,7 +134,6 @@ func TestProvider_SearchDetailsConsoleAndContracts(t *testing.T) {
 		t.Fatalf("expected 2 console results, got %d", len(consolePage.Results))
 	}
 
-	// Undeclared console rejected.
 	if _, err := prov.SearchConsole(
 		context.Background(),
 		domain.ConsoleEntry{Name: "Unknown"},
@@ -149,7 +144,6 @@ func TestProvider_SearchDetailsConsoleAndContracts(t *testing.T) {
 		t.Fatalf("expected error for undeclared console value")
 	}
 
-	// Details.
 	details, err := prov.Details(context.Background(), "https://example.com/roms/gba/chrono-trigger")
 	if err != nil {
 		t.Fatalf("Details failed: %v", err)
@@ -161,12 +155,10 @@ func TestProvider_SearchDetailsConsoleAndContracts(t *testing.T) {
 		t.Fatalf("expected 2 valid downloads, got %d", len(details.Downloads))
 	}
 
-	// Details with unsafe host rejected before network call.
 	if _, err := prov.Details(context.Background(), "https://evil.org/roms/gba/chrono-trigger"); err == nil {
 		t.Fatalf("expected unsafe details URL error")
 	}
 
-	// ParseSearchResults & HasNextPage & EnrichConsoleResults.
 	parsed := prov.ParseSearchResults(string(searchHTML))
 	if len(parsed) != 2 {
 		t.Fatalf("expected 2 parsed results, got %d", len(parsed))
@@ -293,7 +285,6 @@ func TestBuildSet_CompilesDefinitionsAndConsoleMappings(t *testing.T) {
 		t.Fatalf("expected 2 GBA mappings, got %d", len(gbaMappings))
 	}
 
-	// First provider: paginated.
 	p1 := gbaMappings[0]
 	if p1.Consult.URL != "https://example.com/roms/gba" || p1.Consult.Search == nil || p1.Consult.Search.Param != "q" {
 		t.Fatalf("unexpected paginated consult config: %+v", p1.Consult)
@@ -302,7 +293,6 @@ func TestBuildSet_CompilesDefinitionsAndConsoleMappings(t *testing.T) {
 		t.Fatalf("expected paginated query param 'page', got %+v", p1.Consult)
 	}
 
-	// Second provider: unpaginated uses reserved __page and preserves constant params.
 	p2 := gbaMappings[1]
 	if p2.Consult.Search == nil || p2.Consult.Search.Paginated == nil || *p2.Consult.Search.Paginated {
 		t.Fatalf("expected unpaginated search config, got %+v", p2.Consult.Search)

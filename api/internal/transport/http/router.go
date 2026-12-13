@@ -10,7 +10,6 @@ import (
 	"retrorb/api/internal/transport/http/middleware"
 )
 
-// RouterDeps bundles all HTTP handlers injected into the Gin router.
 type RouterDeps struct {
 	Config    config.Config
 	Logger    *slog.Logger
@@ -32,7 +31,6 @@ type RouterDeps struct {
 	Logs      *handler.LogHandler
 }
 
-// NewRouter builds and configures the Gin engine with security middleware and REST routes.
 func NewRouter(deps RouterDeps) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	engine := gin.New()

@@ -38,8 +38,6 @@ var (
 	_ ports.DownloadProbePolicyProvider       = (*Provider)(nil)
 )
 
-// ProviderSet holds the compiled runtime providers, public discovery definitions,
-// canonical console mappings, and manifest filenames derived from validated YAML manifests.
 type ProviderSet struct {
 	Providers       []ports.Provider
 	Definitions     []domain.ProviderDefinition
@@ -47,7 +45,6 @@ type ProviderSet struct {
 	SourceFiles     map[string]string
 }
 
-// Provider adapts a validated declarative Manifest to ports.Provider and companion contracts.
 type Provider struct {
 	manifest      Manifest
 	domain        string
@@ -58,12 +55,10 @@ type Provider struct {
 	runner        *RequestRunner
 }
 
-// NewProvider validates manifest and constructs a declarative Provider using the safe DNS-pinned RequestRunner.
 func NewProvider(manifest Manifest, _ providers.HTTPClientFactory) (*Provider, error) {
 	return NewProviderWithRunner(manifest, nil)
 }
 
-// NewProviderWithRunner constructs a declarative Provider with an optional injected RequestRunner (for offline TLS tests).
 func NewProviderWithRunner(manifest Manifest, runner *RequestRunner) (*Provider, error) {
 	if err := Validate(manifest); err != nil {
 		return nil, err
@@ -116,8 +111,6 @@ func NewProviderWithRunner(manifest Manifest, runner *RequestRunner) (*Provider,
 	}, nil
 }
 
-// BuildSet compiles a slice of validated YAML manifests into pure declarative runtime providers,
-// public definitions, and canonical console mappings without any Go adapter hooks.
 func BuildSet(manifests []Manifest, factory providers.HTTPClientFactory, runtimeOptions ...RuntimeOptions) (ProviderSet, error) {
 	set := ProviderSet{
 		Providers:       make([]ports.Provider, 0, len(manifests)),
@@ -182,8 +175,7 @@ func compileConsoleMappings(m Manifest, out map[string][]domain.ConsoleProvider)
 	}
 
 	var queryParam, pageParam string
-	// Catalog consults describe discovery/filtering URLs; the custom console
-	// searcher below executes the manifest's actual GET or POST transport.
+
 	paramsTemplate := maps.Clone(cs.Request.Query)
 	if paramsTemplate == nil {
 		paramsTemplate = make(map[string]string)
@@ -243,30 +235,22 @@ func compileConsoleMappings(m Manifest, out map[string][]domain.ConsoleProvider)
 	return nil
 }
 
-// ID returns the provider identifier.
 func (p *Provider) ID() string { return p.manifest.Provider.ID }
 
-// Label returns the human-readable provider label.
 func (p *Provider) Label() string { return strings.TrimSpace(p.manifest.Provider.Label) }
 
-// Domain returns the normalized navigation hostname.
 func (p *Provider) Domain() string { return p.domain }
 
-// SearchBudgetSeconds returns the search budget in seconds.
 func (p *Provider) SearchBudgetSeconds() int { return p.manifest.Provider.SearchBudgetSeconds }
 
-// RequestTimeoutSeconds returns the per-request timeout in seconds.
 func (p *Provider) RequestTimeoutSeconds() int { return p.manifest.Provider.TimeoutSeconds }
 
-// RequestHeaders returns a defensive copy of the allowlisted request headers.
 func (p *Provider) RequestHeaders() map[string]string {
 	out := make(map[string]string, len(p.headers))
 	maps.Copy(out, p.headers)
 	return out
 }
 
-// AllowedDownloadHosts returns a defensive copy of the exact-match download host allowlist,
-// or nil when allow_any_public_download_host is enabled.
 func (p *Provider) AllowedDownloadHosts() []string {
 	if p.downloadHosts == nil {
 		return nil
@@ -276,8 +260,6 @@ func (p *Provider) AllowedDownloadHosts() []string {
 	return out
 }
 
-// DownloadChallengeHosts returns exact file hosts declared as conditionally
-// protected by Cloudflare. The caller still verifies each URL independently.
 func (p *Provider) DownloadChallengeHosts() []string {
 	if p.manifest.Network.DownloadChallenge == nil {
 		return nil
@@ -330,9 +312,6 @@ func (p *Provider) IsDownloadBusyStatus(host string, status int) bool {
 	return false
 }
 
-// DownloadProbePolicy returns the provider's pre-flight download probe policy,
-// automatically inheriting concurrency limits from download_pipeline.max_workers
-// or network.download_retry.max_connections when max_concurrency is not explicit.
 func (p *Provider) DownloadProbePolicy() domain.DownloadProbePolicy {
 	var out domain.DownloadProbePolicy
 	if spec := p.manifest.Network.DownloadProbe; spec != nil {
@@ -365,12 +344,9 @@ func retryPolicyHostMatches(policy *DownloadRetrySpec, host string) bool {
 	return false
 }
 
-// CatalogHost returns the normalized navigation host for console catalog rules.
 func (p *Provider) CatalogHost() string   { return p.domain }
 func (p *Provider) CatalogSource() string { return p.manifest.Provider.CatalogSource }
 
-// MatchesConsoleURL checks whether gameURL belongs to this provider's navigation host
-// and matches any configured console URL template.
 func (p *Provider) MatchesConsoleURL(gameURL string, mapping domain.ConsoleProvider) bool {
 	if !p.ValidateResultURL(gameURL) {
 		return false
@@ -397,13 +373,10 @@ func (p *Provider) MatchesConsoleURL(gameURL string, mapping domain.ConsoleProvi
 	return false
 }
 
-// PreFilterBeforeEnrich reports whether search results should be filtered by URL before per-item enrichment.
 func (p *Provider) PreFilterBeforeEnrich() bool {
 	return p.manifest.Search.Results.PreFilterBeforeEnrich
 }
 
-// ValidateResultURL verifies that rawURL is a safe HTTPS URL on this provider's exact navigation host
-// and satisfies the configured single or alternative URL constraints.
 func (p *Provider) ValidateResultURL(rawURL string) bool {
 	safe, err := ValidateExtractedURL(rawURL, p.navHosts)
 	if err != nil {
@@ -415,12 +388,10 @@ func (p *Provider) ValidateResultURL(rawURL string) bool {
 	return true
 }
 
-// EnrichConsoleResults enriches search results lacking requested fields using search.enrich within budget.
 func (p *Provider) EnrichConsoleResults(ctx context.Context, results []domain.SearchResult, hasMoreTime func() bool) []domain.SearchResult {
 	return executeSearchEnrich(ctx, p, results, hasMoreTime)
 }
 
-// ParseSearchResults extracts search results from raw HTML without returning an error (legacy contract).
 func (p *Provider) ParseSearchResults(htmlBody string) []domain.SearchResult {
 	results, err := ExtractSearchResults(p.manifest, htmlBody, p.manifest.Provider.BaseURL)
 	if err != nil {
@@ -429,12 +400,10 @@ func (p *Provider) ParseSearchResults(htmlBody string) []domain.SearchResult {
 	return results
 }
 
-// HasNextPage reports whether the search HTML contains a next-page marker.
 func (p *Provider) HasNextPage(htmlBody string, _ int) bool {
 	return ExtractHasNextPage(p.manifest, htmlBody, p.manifest.Provider.BaseURL)
 }
 
-// Search performs a global search request, runs optional enrichment, and returns normalized results and pagination.
 func (p *Provider) Search(ctx context.Context, query string, page int) (domain.SearchPage, error) {
 	if err := providers.ValidatePage(page); err != nil {
 		return domain.SearchPage{}, err
@@ -480,8 +449,6 @@ func (p *Provider) Search(ctx context.Context, query string, page int) (domain.S
 	}, nil
 }
 
-// SearchConsole executes a console-filtered search using manifest.ConsoleSearch when present,
-// or falls back to executing the supplied ConsoleProvider catalog blueprint via the pinned RequestRunner.
 func (p *Provider) SearchConsole(ctx context.Context, consoleEntry domain.ConsoleEntry, mapping domain.ConsoleProvider, query string, page int) (domain.SearchPage, error) {
 	if err := providers.ValidatePage(page); err != nil {
 		return domain.SearchPage{}, err
@@ -590,8 +557,7 @@ func (p *Provider) searchCatalogConsole(ctx context.Context, consoleEntry domain
 				HasNext: false,
 			}, nil
 		}
-		// The YAML-defined sequence owns pagination for empty-query browsing.
-		// Prepare page 1 so the legacy catalog page parameter is not emitted.
+
 		preparePage = 1
 		prepareQuery = ""
 	}
@@ -754,12 +720,10 @@ func (p *Provider) searchConfiguredCatalogBrowse(
 	}, nil
 }
 
-// Details fetches and extracts normalized game metadata and downloads for gameURL.
 func (p *Provider) Details(ctx context.Context, gameURL string) (domain.GameDetails, error) {
 	return p.DetailsStream(ctx, gameURL, nil)
 }
 
-// DetailsStream progressively emits game metadata and multi-step downloads when configured.
 func (p *Provider) DetailsStream(
 	ctx context.Context,
 	gameURL string,
@@ -779,7 +743,6 @@ func (p *Provider) DetailsStream(
 	return executeDetailsWithPipeline(reqCtx, p, gameURL, emit)
 }
 
-// ResolveDownload resolves a selected file index using the provider's details/pipeline configuration.
 func (p *Provider) ResolveDownload(ctx context.Context, gameURL string, fileIndex int, expectedFilename *string) (domain.ProviderDownload, error) {
 	if !p.ValidateResultURL(gameURL) {
 		return domain.ProviderDownload{}, &Error{

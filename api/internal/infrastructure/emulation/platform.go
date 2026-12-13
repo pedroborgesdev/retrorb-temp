@@ -14,12 +14,10 @@ import (
 
 var unsafeSegmentRe = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
 
-// DetectEnvironment inspects runtime.GOOS and runtime.GOARCH for Libretro/RetroArch compatibility.
 func DetectEnvironment() domain.EmulationEnvironment {
 	return EnvironmentFor(runtime.GOOS, runtime.GOARCH)
 }
 
-// EnvironmentFor resolves Libretro OS, architecture, binary extension, and support status for any os/arch pair.
 func EnvironmentFor(goos, goarch string) domain.EmulationEnvironment {
 	osLower := strings.ToLower(strings.TrimSpace(goos))
 	archLower := strings.ToLower(strings.TrimSpace(goarch))
@@ -71,7 +69,6 @@ func EnvironmentFor(goos, goarch string) domain.EmulationEnvironment {
 	return env
 }
 
-// PlatformKey returns "<os>-<arch>" used to segregate shared runtimes and cores by platform.
 func PlatformKey(env domain.EmulationEnvironment) string {
 	osPart := sanitizeToken(env.OS)
 	if osPart == "" {
@@ -122,7 +119,6 @@ func makeProfileID(coreID, version, buildID string, hasCollision bool) string {
 	return fmt.Sprintf("%s_%s", cid, ver)
 }
 
-// ValidateExecutableBinary checks that the extracted binary matches ELF (Linux) or PE/MZ (Windows) headers.
 func ValidateExecutableBinary(env domain.EmulationEnvironment, path string) error {
 	info, err := os.Stat(path)
 	if err != nil {

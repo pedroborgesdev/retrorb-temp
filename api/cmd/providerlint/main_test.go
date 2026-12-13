@@ -39,7 +39,6 @@ func TestProviderLint_ValidDirAndExampleManifest(t *testing.T) {
 		}
 	}
 
-	// 1. Directory of YAML manifests.
 	var out, errBuf bytes.Buffer
 	code := run([]string{"-dir", tmpDir, "-catalog", catPath}, &out, &errBuf)
 	if code != 0 {
@@ -59,7 +58,6 @@ func TestProviderLint_ValidDirAndExampleManifest(t *testing.T) {
 		}
 	}
 
-	// 2. Normative example manifest passed directly as positional file argument
 	out.Reset()
 	errBuf.Reset()
 	code = run([]string{"-catalog", catPath, examplePath}, &out, &errBuf)

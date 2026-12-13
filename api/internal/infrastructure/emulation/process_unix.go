@@ -8,8 +8,7 @@ import (
 )
 
 func configureDetachedProcess(cmd *exec.Cmd) {
-	// Detach from Retrorb's process group/session so closing the API/app or cancelling HTTP requests
-	// does not terminate a running RetroArch gameplay session.
+
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }
 

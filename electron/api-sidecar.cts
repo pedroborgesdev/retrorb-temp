@@ -101,7 +101,7 @@ export class ApiSidecar {
           if (body?.status === 'ok') return;
         }
       } catch {
-        // API may still be starting up.
+
       }
       await delay(150);
     }
@@ -145,7 +145,7 @@ export class ApiSidecar {
           proc.kill('SIGKILL');
         }
       } catch {
-        // Ignore if process already exited.
+
       }
       await Promise.race([exited, delay(1500)]);
     }

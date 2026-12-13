@@ -35,7 +35,6 @@ const (
 
 var mediaIDRe = regexp.MustCompile(`(?i)data-media-id=["'](\d+)["']`)
 
-// Provider implements ports.Provider for RomsGames.
 type Provider struct {
 	id             string
 	label          string
@@ -52,7 +51,6 @@ type Provider struct {
 	headers        map[string]string
 }
 
-// NewProvider builds a RomsGames scraper using the injected HTTP client factory.
 func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	if factory == nil {
 		factory = providers.DefaultClientFactory
@@ -77,7 +75,6 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	}
 }
 
-// NewFromManifest adapts a validated YAML manifest into the RomsGames JSON-LD/mediaId Go provider.
 func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory providers.HTTPClientFactory) (*Provider, error) {
 	if base == nil {
 		return nil, fmt.Errorf("romsgames adapter requires base declarative provider")

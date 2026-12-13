@@ -10,7 +10,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// ErrorCategory classifies declarative provider failures for structured logging and diagnostics.
 type ErrorCategory string
 
 const (
@@ -24,7 +23,6 @@ const (
 	CategoryUnsafeURL            ErrorCategory = "unsafe_url"
 )
 
-// Error is a categorized error returned by the declarative provider engine.
 type Error struct {
 	Category ErrorCategory
 	File     string
@@ -76,7 +74,6 @@ func (e *Error) Unwrap() error {
 	return e.Err
 }
 
-// Manifest is the root YAML schema (schema_version: 1) for a declarative ROM provider.
 type Manifest struct {
 	SchemaVersion int                `yaml:"schema_version"`
 	Provider      ProviderSpec       `yaml:"provider"`
@@ -86,12 +83,9 @@ type Manifest struct {
 	ConsoleSearch *ConsoleSearchSpec `yaml:"console_search"`
 	Details       DetailsSpec        `yaml:"details"`
 
-	// SourceFile records the manifest basename when loaded from disk.
 	SourceFile string `yaml:"-"`
 }
 
-// CaptchaSpec declares a provider challenge without provider-specific Go code.
-// Credentials are supplied at runtime by the local UI and never stored in YAML.
 type CaptchaSpec struct {
 	Required          bool              `yaml:"required"`
 	Solver            string            `yaml:"solver"`
@@ -106,7 +100,6 @@ type CaptchaSpec struct {
 	Submit            CaptchaSubmitSpec `yaml:"submit"`
 }
 
-// CaptchaSubmitSpec describes how a solved token is returned to the challenged website.
 type CaptchaSubmitSpec struct {
 	Method  string            `yaml:"method"`
 	URL     string            `yaml:"url"`
@@ -114,7 +107,6 @@ type CaptchaSubmitSpec struct {
 	Headers map[string]string `yaml:"headers"`
 }
 
-// ProviderSpec defines provider identity, base URL, timeouts, headers, and UI presentation.
 type ProviderSpec struct {
 	CatalogSource       string            `yaml:"catalog_source"`
 	ID                  string            `yaml:"id"`
@@ -128,20 +120,16 @@ type ProviderSpec struct {
 	Presentation        PresentationSpec  `yaml:"presentation"`
 }
 
-// SessionEnabled reports whether requests for this provider share a stateful
-// cookie session. Omission is intentionally stateful for backwards compatibility.
 func (p ProviderSpec) SessionEnabled() bool {
 	return p.Session == nil || *p.Session
 }
 
-// PresentationSpec selects UI theme tokens and optional artwork for a declarative provider.
 type PresentationSpec struct {
 	Palette string `yaml:"palette"`
 	Texture string `yaml:"texture"`
 	LogoURL string `yaml:"logo_url"`
 }
 
-// NetworkSpec declares explicit host allowlists or public-host policies for images and downloads.
 type NetworkSpec struct {
 	AllowedImageHosts          []string               `yaml:"allowed_image_hosts"`
 	AllowedDownloadHosts       []string               `yaml:"allowed_download_hosts"`
@@ -152,7 +140,6 @@ type NetworkSpec struct {
 	DownloadProbe              *DownloadProbeSpec     `yaml:"download_probe"`
 }
 
-// DownloadProbeSpec configures pre-flight download availability probing on game details.
 type DownloadProbeSpec struct {
 	MaxConcurrency int  `yaml:"max_concurrency,omitempty"`
 	DelayMs        int  `yaml:"delay_ms,omitempty"`
@@ -160,8 +147,6 @@ type DownloadProbeSpec struct {
 	Skip           bool `yaml:"skip,omitempty"`
 }
 
-// DownloadRetrySpec applies only when opening or reading a selected file.
-// Busy statuses keep a resolved file visible during the game-details probe.
 type DownloadRetrySpec struct {
 	Attempts                  int      `yaml:"attempts"`
 	Hosts                     []string `yaml:"hosts"`
@@ -174,8 +159,6 @@ type DownloadRetrySpec struct {
 	RetryDelayMs              int      `yaml:"retry_delay_ms,omitempty"`
 }
 
-// DownloadChallengeSpec classifies intermittent challenges on external file hosts.
-// It does not attempt to solve a challenge or change download availability.
 type DownloadChallengeSpec struct {
 	Type     string   `yaml:"type"`
 	Required bool     `yaml:"required"`
@@ -183,7 +166,6 @@ type DownloadChallengeSpec struct {
 	Resolver string   `yaml:"resolver"`
 }
 
-// SearchSpec configures global search requests, result extraction, pagination, and optional enrichment.
 type SearchSpec struct {
 	Request       RequestSpec        `yaml:"request"`
 	Results       CollectionSpec     `yaml:"results"`
@@ -195,9 +177,6 @@ type SearchSpec struct {
 	Enrich        *SearchEnrichSpec  `yaml:"enrich"`
 }
 
-// CatalogBrowseSpec selects an alternate browse strategy when a console is
-// opened without a text query. It supports either a declared query sequence
-// or a dedicated paginated endpoint with its own result extractor.
 type CatalogBrowseSpec struct {
 	QueryParam   string          `yaml:"query_param"`
 	Values       []string        `yaml:"values"`
@@ -207,31 +186,26 @@ type CatalogBrowseSpec struct {
 	HTMLFragment string          `yaml:"html_fragment"`
 }
 
-// SearchEnrichSpec enriches missing search result fields by opening each result page within budget.
 type SearchEnrichSpec struct {
 	MaxWorkers    int                  `yaml:"max_workers"`
 	OnlyIfMissing []string             `yaml:"only_if_missing"`
 	Fields        map[string]FieldSpec `yaml:"fields"`
 }
 
-// PaginationSpec configures next-page link detection.
 type PaginationSpec struct {
 	Next *FieldSpec `yaml:"next"`
 }
 
-// ConsoleSearchSpec configures console-filtered search and canonical console mappings.
 type ConsoleSearchSpec struct {
 	Request  RequestSpec   `yaml:"request"`
 	Consoles []ConsoleSpec `yaml:"consoles"`
 }
 
-// ConsoleSpec maps a canonical catalog console name to the provider's console value.
 type ConsoleSpec struct {
 	CanonicalName string `yaml:"canonical_name"`
 	Value         string `yaml:"value"`
 }
 
-// DetailsSpec configures game detail page fetching, metadata extraction, and downloads.
 type DetailsSpec struct {
 	FetchPage        *bool                 `yaml:"fetch_page"`
 	Request          RequestSpec           `yaml:"request"`
@@ -241,7 +215,6 @@ type DetailsSpec struct {
 	DownloadPipeline *DownloadPipelineSpec `yaml:"download_pipeline"`
 }
 
-// DownloadPipelineSpec declares multi-step HTML/AJAX download discovery and link resolution.
 type DownloadPipelineSpec struct {
 	PageSteps          []PipelineStepSpec   `yaml:"page_steps"`
 	Formats            *FormatVariantsSpec  `yaml:"formats"`
@@ -252,8 +225,6 @@ type DownloadPipelineSpec struct {
 	MaxWorkers         int                  `yaml:"max_workers"`
 }
 
-// FormatVariantsSpec declares how to discover selectable download formats (e.g. .wua/.wux/.rvz)
-// from a page control such as a <select> dropdown and expand each base download item accordingly.
 type FormatVariantsSpec struct {
 	Selector                 string               `yaml:"selector"`
 	Label                    FieldSpec            `yaml:"label"`
@@ -267,7 +238,6 @@ type FormatVariantsSpec struct {
 	ReplaceFilenameExtension bool                 `yaml:"replace_filename_extension"`
 }
 
-// PipelineStepSpec defines one conditional HTTP/extraction step inside a download pipeline.
 type PipelineStepSpec struct {
 	IfPresent           string               `yaml:"if_present"`
 	IfMissing           []string             `yaml:"if_missing"`
@@ -285,7 +255,6 @@ type PipelineStepSpec struct {
 	UpdateDocument      *bool                `yaml:"update_document"`
 }
 
-// RequestSpec describes an HTTP request template (GET or POST form).
 type RequestSpec struct {
 	Method          string            `yaml:"method"`
 	Path            string            `yaml:"path"`
@@ -297,7 +266,6 @@ type RequestSpec struct {
 	OmitPageOnFirst bool              `yaml:"omit_page_on_first"`
 }
 
-// RegexCollectionSpec builds collection items directly from regex matches over HTML.
 type RegexCollectionSpec struct {
 	Pattern string `yaml:"pattern"`
 	Group   int    `yaml:"group"`
@@ -305,13 +273,11 @@ type RegexCollectionSpec struct {
 	Dedupe  bool   `yaml:"dedupe"`
 }
 
-// JSONCollectionSpec extracts an embedded JSON array/object from an HTML response.
 type JSONCollectionSpec struct {
 	Pattern string `yaml:"pattern"`
 	Group   int    `yaml:"group"`
 }
 
-// CollectionSpec selects repeated HTML nodes or regex tokens and extracts fields and vars from each item.
 type CollectionSpec struct {
 	Selector              string               `yaml:"selector"`
 	AfterText             string               `yaml:"after_text"`
@@ -327,7 +293,6 @@ type CollectionSpec struct {
 	Fields                map[string]FieldSpec `yaml:"fields"`
 }
 
-// FieldSpec describes how a single domain field or variable is extracted and transformed.
 type FieldSpec struct {
 	Selector        string          `yaml:"selector"`
 	From            string          `yaml:"from"`
@@ -350,7 +315,6 @@ type FieldSpec struct {
 	Fallback        *FieldSpec      `yaml:"fallback"`
 }
 
-// TransformSpec represents one pure bounded transform step.
 type TransformSpec struct {
 	Name      string
 	Regex     *RegexTransformSpec
@@ -359,25 +323,21 @@ type TransformSpec struct {
 	MapValues map[string]string
 }
 
-// RegexTransformSpec configures a stdlib RE2 regex capture transform.
 type RegexTransformSpec struct {
 	Pattern string `yaml:"pattern"`
 	Group   int    `yaml:"group"`
 }
 
-// ReplaceTransformSpec configures a literal string replacement transform.
 type ReplaceTransformSpec struct {
 	Old   string `yaml:"old"`
 	New   string `yaml:"new"`
 	Count *int   `yaml:"count"`
 }
 
-// AffixTransformSpec configures a literal prefix or suffix transform.
 type AffixTransformSpec struct {
 	Value string `yaml:"value"`
 }
 
-// UnmarshalYAML decodes either a scalar transform name ("trim") or a single-key map transform.
 func (t *TransformSpec) UnmarshalYAML(value *yaml.Node) error {
 	switch value.Kind {
 	case yaml.ScalarNode:
@@ -459,8 +419,6 @@ func decodeNodeStrict(node *yaml.Node, out any) error {
 	return nil
 }
 
-// EffectiveImageHosts returns the normalized image host allowlist, returning nil when
-// allow_any_public_image_host is true, or defaulting to [provider.domain] when omitted.
 func (m Manifest) EffectiveImageHosts() []string {
 	if m.Network.AllowAnyPublicImageHost {
 		return nil
@@ -481,9 +439,6 @@ func (m Manifest) EffectiveImageHosts() []string {
 	return out
 }
 
-// EffectiveDownloadHosts returns the normalized download host allowlist, returning nil when
-// allow_any_public_download_host is true (preserving public-IP DNS pinning without static CDN pinning),
-// or defaulting to [provider.domain] when omitted.
 func (m Manifest) EffectiveDownloadHosts() []string {
 	if m.Network.AllowAnyPublicDownloadHost {
 		return nil
@@ -504,8 +459,6 @@ func (m Manifest) EffectiveDownloadHosts() []string {
 	return out
 }
 
-// DecodeManifest strictly decodes a single YAML document into a Manifest.
-// It rejects aliases, anchors, custom tags, merge keys, duplicate keys, multiple documents, and unknown fields.
 func DecodeManifest(r io.Reader) (Manifest, error) {
 	data, err := io.ReadAll(io.LimitReader(r, MaxManifestBytes+1))
 	if err != nil {
@@ -524,7 +477,6 @@ func DecodeManifest(r io.Reader) (Manifest, error) {
 	return DecodeManifestBytes(data)
 }
 
-// DecodeManifestBytes strictly decodes a single YAML document from raw bytes.
 func DecodeManifestBytes(data []byte) (Manifest, error) {
 	if len(data) > MaxManifestBytes {
 		return Manifest{}, &Error{
@@ -555,7 +507,6 @@ func DecodeManifestBytes(data []byte) (Manifest, error) {
 		}
 	}
 
-	// Reject multi-document streams.
 	var extra yaml.Node
 	if err := astDec.Decode(&extra); err != io.EOF {
 		return Manifest{}, &Error{

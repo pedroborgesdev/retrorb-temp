@@ -1,4 +1,3 @@
-// Package flaresolverr owns one FlareSolverr process and a bounded FIFO queue.
 package flaresolverr
 
 import (
@@ -33,10 +32,6 @@ type result struct {
 	err     error
 }
 
-// Service is shared by every provider, download opener and hot-reloaded manifest.
-// A canceled caller may leave, but the worker retains exclusive ownership until
-// the in-flight HTTP operation AND browser cleanup finish. No detached solve is
-// allowed to overlap the following job.
 type Service struct {
 	backend   backend
 	queue     chan job
@@ -106,8 +101,7 @@ func (s *Service) run() {
 				j.result <- result{err: err}
 				continue
 			}
-			// The caller's cancellation must not abandon an upstream request that
-			// FlareSolverr continues processing. Only service shutdown interrupts it.
+
 			ctx, cancel := context.WithTimeout(s.ctx, s.timeout)
 			var r result
 			for attempt := 0; attempt < 2; attempt++ {
@@ -132,7 +126,6 @@ func (s *Service) run() {
 	}
 }
 
-// StopManaged stops the owned process without closing the service, allowing a later solve to restart it.
 func (s *Service) StopManaged(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err

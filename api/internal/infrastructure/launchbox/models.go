@@ -5,10 +5,8 @@ import (
 	"strings"
 )
 
-// ImageBaseURL is the validated LaunchBox Games Database CDN origin for GameImage filenames.
 const ImageBaseURL = "https://images.launchbox-app.com/"
 
-// BuildImageURL constructs a public LaunchBox image URL preserving folder slashes if present.
 func BuildImageURL(fileName string) string {
 	trimmed := strings.TrimSpace(strings.TrimLeft(fileName, "/"))
 	if trimmed == "" {
@@ -20,8 +18,6 @@ func BuildImageURL(fileName string) string {
 	}
 	return ImageBaseURL + strings.Join(parts, "/")
 }
-
-// --- Raw LaunchBox XML entities (verified against Metadata.xml, Mame.xml, Files.xml) ---
 
 type XMLGame struct {
 	DatabaseID           int64    `xml:"DatabaseID"`
@@ -158,8 +154,6 @@ type XMLFile struct {
 	GameName string `xml:"GameName"`
 }
 
-// --- API JSON Response DTOs ---
-
 type AlternateNameDTO struct {
 	Name   string  `json:"name"`
 	Region *string `json:"region,omitempty"`
@@ -286,23 +280,6 @@ type PlatformDTO struct {
 	Notes          *string  `json:"notes,omitempty"`
 	AlternateNames []string `json:"alternate_names,omitempty"`
 	GameCount      int      `json:"game_count"`
-}
-
-type GenreDTO struct {
-	Name      string `json:"name"`
-	GameCount int    `json:"game_count"`
-}
-
-type FiltersResponse struct {
-	Platforms    []string `json:"platforms"`
-	Genres       []string `json:"genres"`
-	ESRB         []string `json:"esrb_ratings"`
-	ReleaseTypes []string `json:"release_types"`
-	Regions      []string `json:"regions"`
-	ImageTypes   []string `json:"image_types"`
-	MinYear      *int     `json:"min_year,omitempty"`
-	MaxYear      *int     `json:"max_year,omitempty"`
-	MaxPlayers   []int    `json:"max_players"`
 }
 
 type LatencyStats struct {

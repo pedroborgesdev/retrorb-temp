@@ -29,7 +29,6 @@ type consoleSearchCacheEntry struct {
 	HasNext bool                  `json:"has_next"`
 }
 
-// SearchService coordinates parallel global and console-filtered game searches.
 type SearchService struct {
 	registry      ports.ProviderRegistry
 	catalogRepo   ports.ConsoleCatalogRepository
@@ -41,7 +40,6 @@ type SearchService struct {
 	logger        *slog.Logger
 }
 
-// NewSearchService constructs a SearchService with injected providers, catalog, and HTTP factory.
 func NewSearchService(
 	registry ports.ProviderRegistry,
 	catalogRepo ports.ConsoleCatalogRepository,
@@ -57,19 +55,16 @@ func NewSearchService(
 	}
 }
 
-// WithLogger attaches a structured logger to record upstream provider search failures.
 func (s *SearchService) WithLogger(logger *slog.Logger) *SearchService {
 	s.logger = logger
 	return s
 }
 
-// WithMetadataEnricher attaches a canonical metadata enricher (e.g. LaunchBox) to grouped results.
 func (s *SearchService) WithMetadataEnricher(enricher ports.MetadataEnricher) *SearchService {
 	s.enricher = enricher
 	return s
 }
 
-// WithCache attaches a persistent LocalCache for caching successful provider search pages.
 func (s *SearchService) WithCache(localCache ports.LocalCache) *SearchService {
 	s.cache = localCache
 	return s
@@ -88,7 +83,6 @@ func (s *SearchService) logUpstreamError(ctx context.Context, err error, msg str
 	s.logger.Error(msg, args...)
 }
 
-// Search executes either a console-filtered catalog search or an aggregate query search.
 func (s *SearchService) Search(ctx context.Context, req domain.ConsoleQuery) (domain.SearchResponse, error) {
 	started := time.Now()
 	query := strings.TrimSpace(req.Query)
@@ -315,8 +309,6 @@ func (s *SearchService) enrichSourceResults(ctx context.Context, sources map[str
 	}
 }
 
-// GroupResults runs the in-memory similarity grouping pipeline over an explicit batch of provider results,
-// then enriches grouped canonical identities with LaunchBox metadata when ready.
 func (s *SearchService) GroupResults(ctx context.Context, req domain.GroupRequest) domain.GroupResponse {
 	canon := s.loadCanonicalizer()
 	inputs := make([]similarity.InputItem, 0, len(req.Items))

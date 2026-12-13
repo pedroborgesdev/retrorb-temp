@@ -19,7 +19,6 @@ import (
 
 const maxCapturedLogLines = 120
 
-// RetroArchCLIAdapter executes RetroArch cleanly via exec.Command (no shell) on Linux & Windows.
 type RetroArchCLIAdapter struct{}
 
 func NewRetroArchCLIAdapter() *RetroArchCLIAdapter {
@@ -40,7 +39,6 @@ func (a *RetroArchCLIAdapter) Launch(spec ports.EmulatorLaunchSpec) (ports.Emula
 		return nil, domain.BadRequest("Incomplete arguments to launch RetroArch.")
 	}
 
-	// Never assemble shell command strings; pass explicit discrete arguments to exec.Command.
 	args := make([]string, 0, 6)
 	if spec.Fullscreen {
 		args = append(args, "-f")
@@ -81,9 +79,6 @@ func (a *RetroArchCLIAdapter) Launch(spec ports.EmulatorLaunchSpec) (ports.Emula
 	return proc, nil
 }
 
-// buildLaunchEnv prepares Linux-specific environment overrides for RetroArch (such as
-// preferring XWayland over RetroArch's buggy native Wayland xdg_toplevel fullscreen init
-// when DISPLAY is available, and enabling APPIMAGE_EXTRACT_AND_RUN when fusermount is absent).
 func buildLaunchEnv(goos, runtimePath string, baseEnv []string, hasFusermount bool) []string {
 	if goos != "linux" {
 		return nil
@@ -124,7 +119,7 @@ func buildLaunchEnv(goos, runtimePath string, baseEnv []string, hasFusermount bo
 	}
 
 	if forceXWayland {
-		// Empty string makes libwayland's wl_display_connect fail immediately instead of falling back to wayland-0.
+
 		setEnv("WAYLAND_DISPLAY", "")
 		if needSDLX11 {
 			setEnv("SDL_VIDEODRIVER", "x11")

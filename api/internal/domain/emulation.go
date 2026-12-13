@@ -1,6 +1,5 @@
 package domain
 
-// EmulationEnvironment describes the host OS/architecture and RetroArch support status.
 type EmulationEnvironment struct {
 	OS              string `json:"os"`
 	Arch            string `json:"arch"`
@@ -12,30 +11,28 @@ type EmulationEnvironment struct {
 	UnsupportedNote string `json:"unsupported_note,omitempty"`
 }
 
-// RuntimeVersionInfo summarizes a local or remote RetroArch runtime version.
 type RuntimeVersionInfo struct {
-	Version        string `json:"version"`
-	BuildID        string `json:"build_id"`
-	InstallKey     string `json:"install_key"`
-	Channel        string `json:"channel"`
-	Installed      bool   `json:"installed"`
-	Preferred      bool   `json:"preferred"`
-	Available      bool   `json:"available"`
-	DownloadURL    string `json:"download_url,omitempty"`
-	BinaryPath     string `json:"binary_path,omitempty"`
-	InstallDir     string `json:"install_dir,omitempty"`
-	SHA256         string `json:"sha256,omitempty"`
-	SizeBytes      int64  `json:"size_bytes"`
-	LinkedGames    int    `json:"linked_games"`
-	InstalledAt    string `json:"installed_at,omitempty"`
-	ReleaseDate    string `json:"release_date,omitempty"`
-	OS             string `json:"os"`
-	Arch           string `json:"arch"`
-	IsRepairable   bool   `json:"is_repairable"`
-	LegacyNote     string `json:"legacy_note,omitempty"`
+	Version      string `json:"version"`
+	BuildID      string `json:"build_id"`
+	InstallKey   string `json:"install_key"`
+	Channel      string `json:"channel"`
+	Installed    bool   `json:"installed"`
+	Preferred    bool   `json:"preferred"`
+	Available    bool   `json:"available"`
+	DownloadURL  string `json:"download_url,omitempty"`
+	BinaryPath   string `json:"binary_path,omitempty"`
+	InstallDir   string `json:"install_dir,omitempty"`
+	SHA256       string `json:"sha256,omitempty"`
+	SizeBytes    int64  `json:"size_bytes"`
+	LinkedGames  int    `json:"linked_games"`
+	InstalledAt  string `json:"installed_at,omitempty"`
+	ReleaseDate  string `json:"release_date,omitempty"`
+	OS           string `json:"os"`
+	Arch         string `json:"arch"`
+	IsRepairable bool   `json:"is_repairable"`
+	LegacyNote   string `json:"legacy_note,omitempty"`
 }
 
-// RuntimeStatusResponse is returned by GET /api/emulation/runtimes.
 type RuntimeStatusResponse struct {
 	Environment         EmulationEnvironment `json:"environment"`
 	CurrentVersion      string               `json:"current_version,omitempty"`
@@ -51,7 +48,6 @@ type RuntimeStatusResponse struct {
 	AutoconfigInstalled bool                 `json:"autoconfig_installed"`
 }
 
-// CoreVersionInfo describes one installed or remotely discovered build of a Libretro core.
 type CoreVersionInfo struct {
 	CoreID      string   `json:"core_id"`
 	Version     string   `json:"version"`
@@ -78,7 +74,6 @@ type CoreVersionInfo struct {
 	Note        string   `json:"note,omitempty"`
 }
 
-// FirmwareRequirement describes a BIOS/firmware file or directory needed or optional for a core.
 type FirmwareRequirement struct {
 	ID               string   `json:"id"`
 	Filename         string   `json:"filename"`
@@ -101,7 +96,6 @@ type FirmwareRequirement struct {
 	DependentGames   []string `json:"dependent_games,omitempty"`
 }
 
-// CoreSummary summarizes one emulator core (installed and/or cataloged) for the RetroArch UI.
 type CoreSummary struct {
 	ID                  string                `json:"id"`
 	DisplayName         string                `json:"display_name"`
@@ -126,23 +120,20 @@ type CoreSummary struct {
 	Versions            []CoreVersionInfo     `json:"versions,omitempty"`
 }
 
-// EmulationCoresResponse is returned by GET /api/emulation/cores.
 type EmulationCoresResponse struct {
 	Environment   EmulationEnvironment `json:"environment"`
 	Cores         []CoreSummary        `json:"cores"`
 	OfflineNotice string               `json:"offline_notice,omitempty"`
 }
 
-// CoreVersionsResponse is returned by GET /api/emulation/cores/:id/versions.
 type CoreVersionsResponse struct {
-	Core               CoreSummary       `json:"core"`
-	InstalledVersions  []CoreVersionInfo `json:"installed_versions"`
-	AvailableVersions  []CoreVersionInfo `json:"available_versions"`
-	PreferredVersionKey string           `json:"preferred_version_key,omitempty"`
-	OfflineNotice      string            `json:"offline_notice,omitempty"`
+	Core                CoreSummary       `json:"core"`
+	InstalledVersions   []CoreVersionInfo `json:"installed_versions"`
+	AvailableVersions   []CoreVersionInfo `json:"available_versions"`
+	PreferredVersionKey string            `json:"preferred_version_key,omitempty"`
+	OfflineNotice       string            `json:"offline_notice,omitempty"`
 }
 
-// EmulationStorageResponse summarizes centralized emulator disk usage for GET /api/emulation/storage.
 type EmulationStorageResponse struct {
 	EmulatorsDir      string `json:"emulators_dir"`
 	TotalBytes        int64  `json:"total_bytes"`
@@ -155,9 +146,8 @@ type EmulationStorageResponse struct {
 	FirmwareCount     int    `json:"firmware_count"`
 }
 
-// EmulationUpdateItem describes a single available runtime or core update.
 type EmulationUpdateItem struct {
-	Kind             string `json:"kind"` // "runtime" | "core"
+	Kind             string `json:"kind"`
 	ID               string `json:"id"`
 	Name             string `json:"name"`
 	CurrentVersion   string `json:"current_version,omitempty"`
@@ -168,26 +158,23 @@ type EmulationUpdateItem struct {
 	UpdateAvailable  bool   `json:"update_available"`
 }
 
-// EmulationUpdatesResponse is returned by POST /api/emulation/updates/check and /updates/install.
 type EmulationUpdatesResponse struct {
-	CheckedAt          string                `json:"checked_at"`
-	Offline            bool                  `json:"offline"`
-	Message            string                `json:"message,omitempty"`
-	RuntimeUpdate      *EmulationUpdateItem  `json:"runtime_update,omitempty"`
-	CoreUpdates        []EmulationUpdateItem `json:"core_updates"`
-	InstalledRuntime   *RuntimeVersionInfo   `json:"installed_runtime,omitempty"`
-	InstalledCores     []CoreVersionInfo     `json:"installed_cores,omitempty"`
-	PreservedCount     int                   `json:"preserved_count"`
+	CheckedAt        string                `json:"checked_at"`
+	Offline          bool                  `json:"offline"`
+	Message          string                `json:"message,omitempty"`
+	RuntimeUpdate    *EmulationUpdateItem  `json:"runtime_update,omitempty"`
+	CoreUpdates      []EmulationUpdateItem `json:"core_updates"`
+	InstalledRuntime *RuntimeVersionInfo   `json:"installed_runtime,omitempty"`
+	InstalledCores   []CoreVersionInfo     `json:"installed_cores,omitempty"`
+	PreservedCount   int                   `json:"preserved_count"`
 }
 
-// FirmwareCatalogResponse is returned by GET /api/emulation/firmware.
 type FirmwareCatalogResponse struct {
 	FirmwareDir string                `json:"firmware_dir"`
 	Items       []FirmwareRequirement `json:"items"`
 	DiskBytes   int64                 `json:"disk_bytes"`
 }
 
-// InstallCoreRequest configures POST /api/emulation/cores/:id/install.
 type InstallCoreRequest struct {
 	Version      string `json:"version,omitempty"`
 	BuildID      string `json:"build_id,omitempty"`
@@ -195,7 +182,6 @@ type InstallCoreRequest struct {
 	SetPreferred *bool  `json:"set_preferred,omitempty"`
 }
 
-// InstallRuntimeRequest configures POST /api/emulation/runtime/install.
 type InstallRuntimeRequest struct {
 	Version      string `json:"version,omitempty"`
 	BuildID      string `json:"build_id,omitempty"`
@@ -204,19 +190,16 @@ type InstallRuntimeRequest struct {
 	Repair       bool   `json:"repair,omitempty"`
 }
 
-// UpdateInstallRequest configures POST /api/emulation/updates/install.
 type UpdateInstallRequest struct {
 	IncludeRuntime bool     `json:"include_runtime"`
 	CoreIDs        []string `json:"core_ids,omitempty"`
 }
 
-// LaunchGameRequest carries optional launch-time UI hints (such as the in-RetroArch welcome banner overlay).
 type LaunchGameRequest struct {
 	WelcomeBannerPNG string  `json:"welcome_banner_png,omitempty"`
 	ViewportAspect   float64 `json:"viewport_aspect,omitempty"`
 }
 
-// RetroArchPreferences holds user-tunable global RetroArch settings stored in registry.json.
 type RetroArchPreferences struct {
 	Fullscreen        bool   `json:"fullscreen"`
 	WindowedMode      bool   `json:"windowed_mode,omitempty"`
@@ -227,14 +210,12 @@ type RetroArchPreferences struct {
 	AutosaveInterval  int    `json:"autosave_interval"`
 }
 
-// GameManifestContent describes the ROM file referenced by retroarch.json.
 type GameManifestContent struct {
 	Filename     string `json:"filename"`
 	RelativePath string `json:"relativePath"`
 	SHA256       string `json:"sha256,omitempty"`
 }
 
-// GameManifestComponent records exact runtime or core version + build hash in retroarch.json.
 type GameManifestComponent struct {
 	ID      string `json:"id,omitempty"`
 	Name    string `json:"name"`
@@ -243,13 +224,11 @@ type GameManifestComponent struct {
 	SHA256  string `json:"sha256,omitempty"`
 }
 
-// GameManifestEnvironment records OS/arch in retroarch.json.
 type GameManifestEnvironment struct {
 	OS           string `json:"os"`
 	Architecture string `json:"architecture"`
 }
 
-// GameManifestPaths stores relative profile subdirectories inside retroarch.json.
 type GameManifestPaths struct {
 	Configuration string `json:"configuration"`
 	Saves         string `json:"saves"`
@@ -257,7 +236,6 @@ type GameManifestPaths struct {
 	CoreOptions   string `json:"coreOptions"`
 }
 
-// GameManifestMigration records provenance when saves/states were copied from an older profile.
 type GameManifestMigration struct {
 	SourceProfile          string `json:"sourceProfile"`
 	CopiedSaves            bool   `json:"copiedSaves"`
@@ -266,13 +244,11 @@ type GameManifestMigration struct {
 	MigratedAt             string `json:"migratedAt,omitempty"`
 }
 
-// GameManifestStats tracks launch counts and total play time in retroarch.json.
 type GameManifestStats struct {
 	LaunchCount          int   `json:"launchCount"`
 	TotalPlayTimeSeconds int64 `json:"totalPlayTimeSeconds"`
 }
 
-// GameEmulationManifest mirrors Section 5's per-game-version retroarch.json schema.
 type GameEmulationManifest struct {
 	SchemaVersion   int                     `json:"schemaVersion"`
 	GameID          string                  `json:"gameId"`
@@ -290,21 +266,19 @@ type GameEmulationManifest struct {
 	LastPlayedAt    string                  `json:"lastPlayedAt,omitempty"`
 }
 
-// GameProfileSummary enriches a GameEmulationManifest with save counts and active status for UI selection.
 type GameProfileSummary struct {
-	ProfileID       string                `json:"profile_id"`
-	Active          bool                  `json:"active"`
-	Manifest        GameEmulationManifest `json:"manifest"`
-	SaveFileCount   int                   `json:"save_file_count"`
-	SaveStateCount  int                   `json:"save_state_count"`
-	SavesBytes      int64                 `json:"saves_bytes"`
-	HasOwnSaves     bool                  `json:"has_own_saves"`
-	CoreInstalled   bool                  `json:"core_installed"`
-	RuntimeInstalled bool                 `json:"runtime_installed"`
-	MissingNote     string                `json:"missing_note,omitempty"`
+	ProfileID        string                `json:"profile_id"`
+	Active           bool                  `json:"active"`
+	Manifest         GameEmulationManifest `json:"manifest"`
+	SaveFileCount    int                   `json:"save_file_count"`
+	SaveStateCount   int                   `json:"save_state_count"`
+	SavesBytes       int64                 `json:"saves_bytes"`
+	HasOwnSaves      bool                  `json:"has_own_saves"`
+	CoreInstalled    bool                  `json:"core_installed"`
+	RuntimeInstalled bool                  `json:"runtime_installed"`
+	MissingNote      string                `json:"missing_note,omitempty"`
 }
 
-// GameProfilesResponse is returned by GET /api/games/:code/emulation/profiles.
 type GameProfilesResponse struct {
 	GameCode           string                `json:"game_code"`
 	Title              string                `json:"title"`
@@ -319,18 +293,16 @@ type GameProfilesResponse struct {
 	MissingFirmware    []FirmwareRequirement `json:"missing_firmware,omitempty"`
 }
 
-// SwitchGameProfileRequest is the payload for PUT /api/games/:code/emulation/profile.
 type SwitchGameProfileRequest struct {
-	CoreID           string `json:"core_id"`
-	CoreVersion      string `json:"core_version,omitempty"`
-	CoreBuildID      string `json:"core_build_id,omitempty"`
-	CoreInstallKey   string `json:"core_install_key,omitempty"`
-	RuntimeVersion   string `json:"runtime_version,omitempty"`
+	CoreID            string `json:"core_id"`
+	CoreVersion       string `json:"core_version,omitempty"`
+	CoreBuildID       string `json:"core_build_id,omitempty"`
+	CoreInstallKey    string `json:"core_install_key,omitempty"`
+	RuntimeVersion    string `json:"runtime_version,omitempty"`
 	RuntimeInstallKey string `json:"runtime_install_key,omitempty"`
-	ConflictStrategy string `json:"conflict_strategy,omitempty"` // "" | "restore_existing" | "import_current" | "cancel"
+	ConflictStrategy  string `json:"conflict_strategy,omitempty"`
 }
 
-// SaveConflictDetails describes an existing destination profile containing saves when returning 409 Conflict.
 type SaveConflictDetails struct {
 	Conflict          bool               `json:"conflict"`
 	TargetProfileID   string             `json:"target_profile_id"`
@@ -342,36 +314,32 @@ type SaveConflictDetails struct {
 	Message           string             `json:"message"`
 }
 
-// SwitchGameProfileResponse is returned by PUT /api/games/:code/emulation/profile.
 type SwitchGameProfileResponse struct {
-	Status          string                `json:"status"` // "switched" | "cancelled" | "conflict"
-	ActiveProfileID string                `json:"active_profile_id"`
-	Manifest        GameGameSwitchResult  `json:"profile"`
-	CopiedSaves     int                   `json:"copied_saves"`
-	CopiedStates    int                   `json:"copied_states"`
-	BackupDir       string                `json:"backup_dir,omitempty"`
-	Conflict        *SaveConflictDetails  `json:"conflict,omitempty"`
+	Status          string               `json:"status"`
+	ActiveProfileID string               `json:"active_profile_id"`
+	Manifest        GameGameSwitchResult `json:"profile"`
+	CopiedSaves     int                  `json:"copied_saves"`
+	CopiedStates    int                  `json:"copied_states"`
+	BackupDir       string               `json:"backup_dir,omitempty"`
+	Conflict        *SaveConflictDetails `json:"conflict,omitempty"`
 }
 
-// GameGameSwitchResult wraps the switched GameEmulationManifest summary.
 type GameGameSwitchResult struct {
 	ProfileID string                `json:"profile_id"`
 	Manifest  GameEmulationManifest `json:"manifest"`
 }
 
-// EmulationStepStatus represents one step in first-run preparation / launch progress.
 type EmulationStepStatus struct {
 	ID              string `json:"id"`
 	Label           string `json:"label"`
-	Status          string `json:"status"` // "pending" | "active" | "done" | "error"
+	Status          string `json:"status"`
 	Detail          string `json:"detail,omitempty"`
 	ProgressPercent int    `json:"progress_percent,omitempty"`
 }
 
-// GameEmulationStatus represents the live lifecycle state for a game's emulator session.
 type GameEmulationStatus struct {
 	GameCode             string                `json:"game_code"`
-	State                string                `json:"state"` // idle | preparing | downloading | extracting | validating | launching | running | stopping | failed
+	State                string                `json:"state"`
 	Engine               string                `json:"engine,omitempty"`
 	ProfileID            string                `json:"profile_id,omitempty"`
 	CoreID               string                `json:"core_id,omitempty"`
@@ -391,12 +359,11 @@ type GameEmulationStatus struct {
 	MissingFirmware      []FirmwareRequirement `json:"missing_firmware,omitempty"`
 }
 
-// EmulationEvent is pushed to SSE subscribers on /api/emulation/events.
 type EmulationEvent struct {
-	Type            string               `json:"type"` // "game_status" | "install_progress" | "update_progress" | "storage_updated"
+	Type            string               `json:"type"`
 	Timestamp       string               `json:"timestamp"`
 	GameCode        string               `json:"game_code,omitempty"`
-	ComponentKind   string               `json:"component_kind,omitempty"` // "runtime" | "core" | "assets" | "firmware"
+	ComponentKind   string               `json:"component_kind,omitempty"`
 	ComponentID     string               `json:"component_id,omitempty"`
 	InstallKey      string               `json:"install_key,omitempty"`
 	State           string               `json:"state,omitempty"`
@@ -408,7 +375,6 @@ type EmulationEvent struct {
 	Error           string               `json:"error,omitempty"`
 }
 
-// SupportBundleInfo describes a RetroArch frontend support bundle (assets, autoconfig, core-info, shaders, overlays, database, cheats).
 type SupportBundleInfo struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
@@ -422,7 +388,6 @@ type SupportBundleInfo struct {
 	Path         string `json:"path,omitempty"`
 }
 
-// SupportBundlesResponse is returned by GET /api/emulation/bundles.
 type SupportBundlesResponse struct {
 	Bundles []SupportBundleInfo `json:"bundles"`
 }

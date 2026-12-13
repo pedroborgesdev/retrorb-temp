@@ -49,7 +49,6 @@ export function apiUrl(path: string, params: Record<string, string> = {}): strin
   return qs ? `${base}${path}?${qs}` : `${base}${path}`;
 }
 
-/** The only HTTP boundary used by the renderer. Components never fetch. */
 export async function request<T>(path: string, params: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
   const started = nowMs();
   let response: Response;
@@ -86,7 +85,6 @@ export async function request<T>(path: string, params: Record<string, string>, s
   return parsed.data;
 }
 
-/** Streams Server-Sent Events (with automatic JSON fallback) through the single renderer HTTP boundary. */
 export async function requestStream<T, E extends string = string>(
   path: string,
   params: Record<string, string>,
@@ -329,7 +327,6 @@ export function deleteJson<T>(
   );
 }
 
-/** Streams newline-delimited JSON objects from a POST endpoint line by line. */
 export async function postNdjsonStream<T>(
   path: string,
   payload: unknown,
@@ -376,7 +373,7 @@ export async function postNdjsonStream<T>(
       try {
         onItem(JSON.parse(trimmed) as T);
       } catch {
-        // Ignore malformed lines
+
       }
     }
     return;
@@ -392,7 +389,7 @@ export async function postNdjsonStream<T>(
     try {
       onItem(JSON.parse(trimmed) as T);
     } catch {
-      // Ignore malformed lines
+
     }
   };
 

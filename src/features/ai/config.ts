@@ -4,7 +4,6 @@ export const DEFAULT_HF_MODEL = 'openai/gpt-oss-120b';
 export const LOCAL_AI_MODEL = 'SmolLM2-360M-Instruct-Q4_K_M';
 export const HF_MODEL_PRESETS = [DEFAULT_HF_MODEL, 'openai/gpt-oss-20b', 'meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct'] as const;
 
-// One preference boundary keeps this optional feature easy to remove.
 export const aiPreferencesShape = {
   aiProvider: z.enum(['local', 'api']).catch('local').default('local'),
   aiAutoEnhance: z.boolean().catch(true).default(true),

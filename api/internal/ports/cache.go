@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// CacheStats reports local hybrid cache usage across structured SQLite KV entries and disk thumbnails.
 type CacheStats struct {
 	Enabled         bool   `json:"enabled"`
 	Dir             string `json:"dir"`
@@ -19,8 +18,6 @@ type CacheStats struct {
 	ThumbBytes      int64  `json:"thumb_bytes"`
 }
 
-// LocalCache provides persistent local storage for JSON responses (excluding download links)
-// and resized image thumbnails on disk.
 type LocalCache interface {
 	GetJSON(ctx context.Context, namespace, key string, dst any) bool
 	SetJSON(ctx context.Context, namespace, key string, val any, ttl time.Duration)

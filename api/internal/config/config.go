@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// Config holds runtime HTTP, catalog, and external API settings loaded from environment variables.
 type Config struct {
 	APIPort               string
 	CORSOrigins           []string
@@ -35,7 +34,6 @@ const (
 	defaultTrustedHost = "localhost,127.0.0.1,::1,[::1]"
 )
 
-// Load reads environment variables (with fallback to .env files) and applies project defaults.
 func Load() Config {
 	return loadFromDotEnvPaths(defaultDotEnvPaths())
 }
@@ -100,8 +98,6 @@ func resolveFlareSolverrBinary(override, dataDir string) string {
 	return managedPath
 }
 
-// defaultDotEnvPaths returns candidate .env paths from lowest to highest precedence
-// (api/.env -> root/.env), supporting launches from either the repo root or api/.
 func defaultDotEnvPaths() []string {
 	if info, err := os.Stat(filepath.Join("cmd", "server")); err == nil && info.IsDir() {
 		return []string{".env", filepath.Join("..", ".env")}

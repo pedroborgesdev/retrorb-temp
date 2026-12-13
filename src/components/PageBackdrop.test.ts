@@ -36,7 +36,7 @@ describe('PageBackdrop store', () => {
 
     releasePageBackdrop(ownerA);
     vi.advanceTimersByTime(BACKDROP_RELEASE_GRACE_MS - 30);
-    // Wallpaper A stays active while page B is mounting.
+
     expect(getActivePageBackdrop()?.src).toBe('/assets/wallpapers/home.png');
 
     registerPageBackdrop(ownerB, makeSpec('/assets/wallpapers/explore.png'));

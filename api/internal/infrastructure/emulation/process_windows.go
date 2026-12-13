@@ -18,7 +18,7 @@ func requestGracefulProcessStop(cmd *exec.Cmd) error {
 	if cmd == nil || cmd.Process == nil {
 		return nil
 	}
-	// Send WM_CLOSE cleanly via taskkill without /F so RetroArch flushes saves before exiting.
+
 	return exec.Command("taskkill", "/PID", strconv.Itoa(cmd.Process.Pid)).Run()
 }
 

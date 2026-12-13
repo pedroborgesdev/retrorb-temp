@@ -12,14 +12,12 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// LaunchBoxHandler exposes status and manual refresh endpoints for the offline LaunchBox metadata database.
 type LaunchBoxHandler struct {
 	enricher  *launchbox.Enricher
 	onRefresh func()
 	logger    *slog.Logger
 }
 
-// NewLaunchBoxHandler constructs a LaunchBoxHandler backed by an initialized Enricher.
 func NewLaunchBoxHandler(enricher *launchbox.Enricher, onRefresh func(), logger *slog.Logger) *LaunchBoxHandler {
 	return &LaunchBoxHandler{
 		enricher:  enricher,
@@ -28,7 +26,6 @@ func NewLaunchBoxHandler(enricher *launchbox.Enricher, onRefresh func(), logger 
 	}
 }
 
-// Stats returns whether the LaunchBox SQLite DB is ready along with database metrics when loaded.
 func (h *LaunchBoxHandler) Stats(c *gin.Context) {
 	if h.enricher == nil || !h.enricher.IsReady() {
 		dataDir := ""
@@ -58,7 +55,6 @@ func (h *LaunchBoxHandler) Stats(c *gin.Context) {
 	})
 }
 
-// Refresh triggers an atomic re-import (or initial import/download) of LaunchBox Metadata.zip.
 func (h *LaunchBoxHandler) Refresh(c *gin.Context) {
 	if h.enricher == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "LaunchBox integration not configured."})
@@ -88,7 +84,6 @@ func (h *LaunchBoxHandler) Refresh(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// RefreshStream streams progress events for the long-running initial import/update operation.
 func (h *LaunchBoxHandler) RefreshStream(c *gin.Context) {
 	if h.enricher == nil {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "LaunchBox integration not configured."})
@@ -134,7 +129,6 @@ func parseGameLookupHint(c *gin.Context) ports.GameLookupHint {
 	}
 }
 
-// Media resolves LaunchBox artwork URLs for a game hint without scraping provider pages.
 func (h *LaunchBoxHandler) Media(c *gin.Context) {
 	if h.enricher == nil || !h.enricher.IsReady() {
 		c.JSON(http.StatusOK, launchbox.GameMedia{Found: false})
@@ -152,7 +146,6 @@ func (h *LaunchBoxHandler) Media(c *gin.Context) {
 	c.JSON(http.StatusOK, media)
 }
 
-// Game resolves canonical LaunchBox details and artwork for a game hint without scraping any provider.
 func (h *LaunchBoxHandler) Game(c *gin.Context) {
 	if h.enricher == nil || !h.enricher.IsReady() {
 		c.JSON(http.StatusOK, gin.H{"found": false, "game": nil})

@@ -34,4 +34,3 @@ export const localAIStatusSchema = z.object({
     compatible: z.boolean(), reason: z.string().optional(),
   }),
 });
-export type LocalAIStatus = z.infer<typeof localAIStatusSchema>;

@@ -149,7 +149,7 @@ func (i *installer) install(ctx context.Context, progress func(string, int)) err
 	if err = os.MkdirAll(filepath.Join(i.dir, "models"), 0o755); err != nil {
 		return err
 	}
-	// A verified model from a previous runtime version can be reused offline.
+
 	if sum, _ := fileHash(i.modelPath()); sum != i.artifacts.Model.SHA256 {
 		model := filepath.Join(stage, "model.gguf")
 		if err = i.download(ctx, i.artifacts.Model, model, func(p int) { progress("model", 20+p*75/100) }); err != nil {
@@ -163,8 +163,7 @@ func (i *installer) install(ctx context.Context, progress func(string, int)) err
 		return err
 	}
 	progress("verifying", 96)
-	// Runtime version directories avoid replacing an in-use executable and make
-	// interrupted upgrades recoverable without trusting partial downloads.
+
 	versionDir := filepath.Join(i.dir, "runtime", i.artifacts.RuntimeVersion)
 	if err = os.MkdirAll(filepath.Dir(versionDir), 0o755); err != nil {
 		return err
@@ -366,7 +365,7 @@ func extractArchive(src, format, dst string) error {
 			return err
 		}
 	}
-	// Create links only after regular files: archive paths can never traverse one.
+
 	for _, l := range links {
 		if err := os.Symlink(l.target, filepath.Join(dst, filepath.FromSlash(l.name))); err != nil {
 			return err

@@ -1,6 +1,5 @@
 package domain
 
-// InstalledFile describes a locally downloaded ROM file inside ROMS/<Console>/<Code>/.
 type InstalledFile struct {
 	Filename     string  `json:"filename"`
 	Path         string  `json:"path"`
@@ -9,7 +8,6 @@ type InstalledFile struct {
 	DownloadedAt string  `json:"downloaded_at"`
 }
 
-// InstalledImageRef links a remote artwork URL to its local resized disk-cache artifact.
 type InstalledImageRef struct {
 	URL         string  `json:"url"`
 	CacheKey    string  `json:"cache_key"`
@@ -17,17 +15,15 @@ type InstalledImageRef struct {
 	ContentType *string `json:"content_type,omitempty"`
 }
 
-// InstalledImages groups all artwork assets and their local cache references saved in retrorb.json.
 type InstalledImages struct {
 	Icon         *InstalledImageRef  `json:"icon,omitempty"`
 	OriginalIcon *InstalledImageRef  `json:"original_icon,omitempty"`
 	Box3D        *InstalledImageRef  `json:"box_3d,omitempty"`
-	Background  *InstalledImageRef  `json:"background,omitempty"`
-	ClearLogo   *InstalledImageRef  `json:"clear_logo,omitempty"`
-	Screenshots []InstalledImageRef `json:"screenshots,omitempty"`
+	Background   *InstalledImageRef  `json:"background,omitempty"`
+	ClearLogo    *InstalledImageRef  `json:"clear_logo,omitempty"`
+	Screenshots  []InstalledImageRef `json:"screenshots,omitempty"`
 }
 
-// InstalledMetadata preserves all collectible metadata about the installed game in retrorb.json.
 type InstalledMetadata struct {
 	Name           *string  `json:"name,omitempty"`
 	Description    *string  `json:"description,omitempty"`
@@ -50,21 +46,20 @@ type InstalledMetadata struct {
 	Downloads      *int     `json:"downloads,omitempty"`
 }
 
-// InstalledGameManifest is the schema persisted as retrorb.json inside ROMS/<Console>/<Code>/.
 type InstalledGameManifest struct {
-	SchemaVersion int               `json:"schema_version"`
-	Code          string            `json:"code"`
-	Console       string            `json:"console"`
-	Source        string            `json:"source"`
-	SourceLabel   string            `json:"source_label,omitempty"`
-	GameURL       *string           `json:"game_url,omitempty"`
-	FileIndex     int               `json:"file_index"`
-	Title         string            `json:"title"`
-	InstalledAt   string            `json:"installed_at"`
-	UpdatedAt     string            `json:"updated_at"`
-	InstallDir    string            `json:"install_dir"`
-	PrimaryFile   string            `json:"primary_file"`
-	Files         []InstalledFile   `json:"files"`
+	SchemaVersion          int               `json:"schema_version"`
+	Code                   string            `json:"code"`
+	Console                string            `json:"console"`
+	Source                 string            `json:"source"`
+	SourceLabel            string            `json:"source_label,omitempty"`
+	GameURL                *string           `json:"game_url,omitempty"`
+	FileIndex              int               `json:"file_index"`
+	Title                  string            `json:"title"`
+	InstalledAt            string            `json:"installed_at"`
+	UpdatedAt              string            `json:"updated_at"`
+	InstallDir             string            `json:"install_dir"`
+	PrimaryFile            string            `json:"primary_file"`
+	Files                  []InstalledFile   `json:"files"`
 	Metadata               InstalledMetadata `json:"metadata"`
 	Images                 InstalledImages   `json:"images"`
 	Antivirus              *AntivirusReport  `json:"antivirus,omitempty"`
@@ -72,7 +67,6 @@ type InstalledGameManifest struct {
 	EmulationEngine        string            `json:"emulation_engine,omitempty"`
 }
 
-// InstallPrepareRequest resolves canonical console name and unique RO1- code prior to downloading.
 type InstallPrepareRequest struct {
 	Source    string  `json:"source"`
 	GameURL   string  `json:"game_url"`
@@ -82,7 +76,6 @@ type InstallPrepareRequest struct {
 	Code      *string `json:"code,omitempty"`
 }
 
-// InstallPrepareResponse returns the target folder structure ROMS/<Console>/<Code>/.
 type InstallPrepareResponse struct {
 	Code        string `json:"code"`
 	Console     string `json:"console"`
@@ -91,7 +84,6 @@ type InstallPrepareResponse struct {
 	Filename    string `json:"filename"`
 }
 
-// RegisterInstalledRequest persists retrorb.json for a completed ROM download.
 type RegisterInstalledRequest struct {
 	Code        string       `json:"code,omitempty"`
 	Console     *string      `json:"console,omitempty"`
@@ -109,29 +101,27 @@ type RegisterInstalledRequest struct {
 	Game        *GameDetails `json:"game,omitempty"`
 }
 
-// InstalledGamesResponse lists all installed games discovered under ROMSDir.
 type InstalledGamesResponse struct {
 	ROMSDir string                  `json:"roms_dir"`
 	Games   []InstalledGameManifest `json:"games"`
 }
 
-// ServerDownloadTask mirrors the frontend DownloadTask contract for backend-managed ROM downloads.
 type ServerDownloadTask struct {
-	ID            string  `json:"id"`
-	Source        string  `json:"source"`
-	GameURL       string  `json:"gameUrl"`
-	FileIndex     int     `json:"fileIndex"`
-	Title         string  `json:"title"`
-	Icon          *string `json:"icon"`
-	Filename      string  `json:"filename"`
-	Size          *string `json:"size"`
-	Status        string  `json:"status"`
-	ReceivedBytes int64   `json:"receivedBytes"`
-	TotalBytes    *int64  `json:"totalBytes"`
-	StartedAt     string  `json:"startedAt"`
-	CompletedAt   *string `json:"completedAt"`
-	Destination   *string `json:"destination"`
-	Error         *string `json:"error"`
+	ID                string           `json:"id"`
+	Source            string           `json:"source"`
+	GameURL           string           `json:"gameUrl"`
+	FileIndex         int              `json:"fileIndex"`
+	Title             string           `json:"title"`
+	Icon              *string          `json:"icon"`
+	Filename          string           `json:"filename"`
+	Size              *string          `json:"size"`
+	Status            string           `json:"status"`
+	ReceivedBytes     int64            `json:"receivedBytes"`
+	TotalBytes        *int64           `json:"totalBytes"`
+	StartedAt         string           `json:"startedAt"`
+	CompletedAt       *string          `json:"completedAt"`
+	Destination       *string          `json:"destination"`
+	Error             *string          `json:"error"`
 	Platform          string           `json:"platform"`
 	RomCode           *string          `json:"romCode,omitempty"`
 	ConsoleName       *string          `json:"consoleName,omitempty"`

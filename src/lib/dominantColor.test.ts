@@ -192,7 +192,6 @@ describe('peekCoverAccent e deduplicação em voo', () => {
         { r: 217, g: 58, b: 47 },
       );
 
-      // Simula recarregamento em memória mantendo apenas o localStorage persistido.
       clearCoverAccentCacheForTests({ keepStorage: true });
 
       expect(

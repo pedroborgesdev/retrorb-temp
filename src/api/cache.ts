@@ -13,7 +13,6 @@ export const cacheStatsSchema = z.object({
   thumb_entries: z.number().int().nonnegative().optional().default(0),
   thumb_bytes: z.number().int().nonnegative().optional().default(0),
 });
-export type CacheStats = z.infer<typeof cacheStatsSchema>;
 export type CacheScope = 'all' | 'thumbs' | 'data' | 'search' | 'game_meta' | 'ai_desc';
 
 export function formatCacheBytes(bytes: number): string {

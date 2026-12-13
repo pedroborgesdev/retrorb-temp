@@ -520,7 +520,7 @@ func TestRequestRunner_BodyLimitStatusTimeoutAndTLS(t *testing.T) {
 		baseTransport := srv.Client().Transport.(*http.Transport).Clone()
 		baseTransport.TLSClientConfig = &tls.Config{
 			RootCAs:            baseTransport.TLSClientConfig.RootCAs,
-			InsecureSkipVerify: true, // local test server cert is issued for 127.0.0.1/example.com
+			InsecureSkipVerify: true,
 		}
 		srvAddr := srv.Listener.Addr().String()
 

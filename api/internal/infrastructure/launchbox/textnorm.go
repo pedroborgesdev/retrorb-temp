@@ -10,8 +10,6 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Normalize folds accents (NFD), lowercases text, strips punctuation into spaces,
-// and collapses repeated whitespace so comparisons are accent- and case-insensitive.
 func Normalize(s string) string {
 	if s == "" {
 		return ""
@@ -38,16 +36,6 @@ func Normalize(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
-// Tokenize splits normalized text into alphanumeric tokens.
-func Tokenize(s string) []string {
-	n := Normalize(s)
-	if n == "" {
-		return nil
-	}
-	return strings.Fields(n)
-}
-
-// DamerauLevenshtein computes the optimal string alignment edit distance between two strings.
 func DamerauLevenshtein(a, b string) int {
 	ra := []rune(a)
 	rb := []rune(b)
@@ -97,8 +85,6 @@ func DamerauLevenshtein(a, b string) int {
 	return d[la*cols+lb]
 }
 
-// FuzzyScore computes a normalized [0, 1] similarity between normalized query and target strings
-// combining full-string similarity and per-token best-match alignment.
 func FuzzyScore(queryNorm, targetNorm string) float64 {
 	if queryNorm == "" || targetNorm == "" {
 		return 0
@@ -154,12 +140,10 @@ func FuzzyScore(queryNorm, targetNorm string) float64 {
 	return combined
 }
 
-// EscapeFTSPhrase escapes quotes for a safe SQLite FTS5 phrase token.
 func EscapeFTSPhrase(tok string) string {
 	return strings.ReplaceAll(tok, `"`, `""`)
 }
 
-// BuildFTSQuery builds an FTS5 AND query from normalized tokens with prefix matching on 2+ rune tokens.
 func BuildFTSQuery(tokens []string) string {
 	parts := make([]string, 0, len(tokens))
 	for _, tok := range tokens {

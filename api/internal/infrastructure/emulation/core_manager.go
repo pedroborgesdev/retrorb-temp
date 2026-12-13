@@ -13,7 +13,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// CoreManager handles installing, versioning, importing, and safely removing Libretro cores.
 type CoreManager struct {
 	registry  *RegistryStore
 	catalog   *CoreCatalog
@@ -240,8 +239,6 @@ func (m *CoreManager) ListVersions(
 	return domain.CoreVersionsResponse{}, domain.NotFound(fmt.Sprintf("Core %s not found.", coreID))
 }
 
-// InstallCore downloads and installs a core build into cores/<os>-<arch>/<coreId>/<installKey>/,
-// always preserving older versions and distinguishing builds with matching nominal versions by buildId/hash.
 func (m *CoreManager) InstallCore(
 	ctx context.Context,
 	env domain.EmulationEnvironment,
@@ -286,7 +283,7 @@ func (m *CoreManager) InstallCore(
 				fmt.Sprintf("Version %s of core %s is no longer available in the remote catalog (buildbot only distributes recent builds). You can manually import the compatible binary.", firstNonEmpty(req.Version, req.InstallKey), entry.DisplayName),
 			)
 		}
-		// Fallback to deterministic latest nightly URL for Libretro.
+
 		baseDirURL := fmt.Sprintf("%s%s/%s/latest/", m.catalog.nightlyBaseURL, env.LibretroOS, env.LibretroArch)
 		remoteTarget = domain.CoreVersionInfo{
 			CoreID:      coreID,
@@ -300,7 +297,6 @@ func (m *CoreManager) InstallCore(
 		}
 	}
 
-	// Ensure same nominal version with a distinct build/CRC/SHA never collides with an existing directory.
 	installKey := makeInstallKey(remoteTarget.Version, remoteTarget.BuildID)
 	if existingSameKey, exists := findCoreByInstallKey(snap.Cores, coreID, env, installKey); exists {
 		if existingSameKey.CRC32 != "" && remoteTarget.CRC32 != "" && !strings.EqualFold(existingSameKey.CRC32, remoteTarget.CRC32) {
@@ -314,8 +310,7 @@ func (m *CoreManager) InstallCore(
 
 	destDir := filepath.Join(m.registry.CoresDir(), PlatformKey(env), coreID, installKey)
 	expectedSuffix := "_libretro" + env.CoreExtension
-	// Libretro nightly .index-extended entries carry build identifiers / uncompressed core CRCs that may
-	// briefly lag behind latest/*.zip rebuilds; ZIP extraction still enforces entry CRC32, plus ELF/PE & AV checks.
+
 	expectedCRC32 := remoteTarget.CRC32
 	if strings.EqualFold(remoteTarget.Channel, "nightly") {
 		expectedCRC32 = ""
@@ -357,7 +352,7 @@ func (m *CoreManager) InstallCore(
 	}
 
 	buildID := firstNonEmpty(remoteTarget.BuildID, shortHex(coreBinSHA, 8))
-	// Check again post-download in case same nominal version + same buildId actually produced a different binary hash.
+
 	finalInstallKey := installKey
 	if existingSameKey, exists := findCoreByInstallKey(snap.Cores, coreID, env, finalInstallKey); exists {
 		if existingSameKey.SHA256 != "" && !strings.EqualFold(existingSameKey.SHA256, coreBinSHA) {
@@ -404,7 +399,6 @@ func (m *CoreManager) InstallCore(
 	return installed, nil
 }
 
-// ImportCoreBinary imports a user-provided local core binary (.so/.dll or .zip) into a distinct manual build folder.
 func (m *CoreManager) ImportCoreBinary(
 	ctx context.Context,
 	env domain.EmulationEnvironment,

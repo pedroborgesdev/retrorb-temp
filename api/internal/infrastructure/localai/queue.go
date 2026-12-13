@@ -49,7 +49,7 @@ func (m *Manager) Generate(ctx context.Context, input domain.DescriptionInput, o
 		m.jobs[key] = job
 		m.pending = append(m.pending, job)
 	} else {
-		// The currently viewed game goes to the front of the pending work.
+
 		for n, p := range m.pending {
 			if p == job {
 				m.pending = append(append(m.pending[:n], m.pending[n+1:]...), job)

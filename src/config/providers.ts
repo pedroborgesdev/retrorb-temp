@@ -72,10 +72,6 @@ export interface ProviderDefinition<Id extends string = string> {
   readonly logo_url?: string;
 }
 
-/**
- * No built-in providers: every search provider is discovered dynamically from `/api/providers`
- * (populated from YAML manifests in the backend import folder).
- */
 export const PROVIDER_DEFINITIONS = [] as const satisfies readonly ProviderDefinition[];
 
 export const FALLBACK_PROVIDERS: readonly ProviderDescriptor[] = [];
@@ -193,14 +189,6 @@ export function getSourceLogo(
 
 const LEGACY_V2_SOURCES: readonly string[] = [];
 
-export type MergeableProvider = Source | Pick<ProviderDescriptor, 'id' | 'enabled_by_default'>;
-
-/**
- * Reconciles persisted enabled/known sources against discovered providers without destroying
- * saved user preferences for temporarily absent dynamic providers. Newly discovered providers
- * with `enabled_by_default !== false` are enabled automatically while respecting providers
- * the user explicitly disabled previously.
- */
 export function mergeEnabledSources<S extends string>(
   enabled: readonly S[],
   known: readonly S[] | undefined,
@@ -231,7 +219,6 @@ export function mergeEnabledSources<S extends string>(
     }
   }
 
-  // Preserve previously known/enabled IDs even if a dynamic provider is temporarily absent.
   for (const id of mergedEnabled) {
     pushKnown(id);
   }
@@ -247,7 +234,6 @@ export function mergeEnabledSources<S extends string>(
   };
 }
 
-/** Validates whether an HTTPS URL belongs to the configured provider domain (including subdomains). */
 export function matchesSourceDomain(
   rawUrl: string,
   source: Source,

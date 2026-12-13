@@ -245,9 +245,6 @@ func newTestLibretroFixture(t *testing.T) *testLibretroFixture {
 		http.NotFound(w, r)
 	})
 
-	// Force zip extension on runtime download URL in test by overriding RuntimeArtifact via env if needed,
-	// or serve zip bytes directly on RetroArch.7z while naming zip fallback inside installer? Wait:
-	// installer inspects filename suffix (.zip vs .7z). Wait: let's support .zip test runtime OR wrap zip nicely!
 	mux.HandleFunc("/nightly/", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		ver := f.mgbaVersion
@@ -427,7 +424,7 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	if err != nil {
 		t.Fatalf("NewEmulationManager: %v", err)
 	}
-	// Use linux x86_64 test env with .zip runtime artifact so stdlib archive/zip extracts cleanly without needing external 7z binary assumptions.
+
 	testEnv := EnvironmentFor("linux", "amd64")
 	testEnv.RuntimeArtifact = "RetroArch.zip"
 	adapter := &fakeAdapter{}
@@ -435,12 +432,10 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		WithCatalogURLs(fix.server.URL+"/stable/", fix.server.URL+"/nightly/", fix.server.URL+"/assets/").
 		RegisterAdapter(adapter)
 
-	// 1. Standalone platform check (Xbox 360) must explain standalone requirement instead of forcing RetroArch.
 	if _, err := mgr.LaunchGame(ctx, x360.Code); err == nil || !strings.Contains(err.Error(), "standalone") {
 		t.Fatalf("expected standalone requirement notice for Xbox 360, got %v", err)
 	}
 
-	// 2. Interrupted core download must NOT leave an incomplete installation in registry.
 	fix.mu.Lock()
 	fix.failNextCore = true
 	fix.mu.Unlock()
@@ -457,7 +452,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	fix.failNextCore = false
 	fix.mu.Unlock()
 
-	// 3. Criterion: First GBA game downloads RetroArch and mGBA automatically.
 	if _, err := mgr.LaunchGame(ctx, gba1.Code); err != nil {
 		t.Fatalf("LaunchGame gba1: %v", err)
 	}
@@ -467,11 +461,11 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	if st := mgr.GameStatus(gba1.Code); st.State != "running" || st.PID == 0 {
 		t.Fatalf("expected gba1 running with PID, got %+v", st)
 	}
-	// Duplicate launch / same saves folder must be blocked while running.
+
 	if _, err := mgr.LaunchGame(ctx, gba1.Code); err == nil {
 		t.Fatalf("expected duplicate simultaneous run to fail with conflict")
 	}
-	// Stop gba1 gracefully and verify StopGame returns final idle state.
+
 	stopSt, err := mgr.StopGame(ctx, gba1.Code, false)
 	if err != nil {
 		t.Fatalf("StopGame gba1: %v", err)
@@ -480,7 +474,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		t.Fatalf("expected StopGame to return idle state directly, got %q", stopSt.State)
 	}
 
-	// Verify retrorb.json, retroarch.json, and retroarch.cfg isolation rules.
 	updatedGBA1, err := libSvc.GetInstalled(ctx, gba1.Code)
 	if err != nil {
 		t.Fatalf("GetInstalled gba1: %v", err)
@@ -514,7 +507,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		t.Fatalf("expected nested duplicate assets/assets directory to be flattened away")
 	}
 
-	// Verify optional support bundle installation & flattened structure.
 	if bInfo, err := mgr.InstallSupportBundle(ctx, "shaders_slang"); err != nil || !bInfo.Installed {
 		t.Fatalf("InstallSupportBundle shaders_slang failed: info=%+v err=%v", bInfo, err)
 	}
@@ -522,8 +514,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		t.Fatalf("expected flattened shaders_slang contents: %v", err)
 	}
 
-	// 4. Criterion: Second GBA game reuses already installed RetroArch & mGBA without re-downloading
-	// or emitting spurious downloading SSE events on the fast path.
 	rtDownloadsBefore := fix.downloadsCount["runtime:/stable/1.22.2/linux/x86_64/RetroArch.zip"]
 	mgbaDownloadsBefore := fix.downloadsCount["core:mgba"]
 	subCtx, subCancel := context.WithCancel(ctx)
@@ -547,7 +537,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		t.Fatalf("expected zero extra downloads when launching second GBA game")
 	}
 
-	// 5. Criterion: First DS game downloads ONLY melonDS DS (reusing compatible RetroArch runtime).
 	if _, err := mgr.LaunchGame(ctx, ds1.Code); err != nil {
 		t.Fatalf("LaunchGame ds1: %v", err)
 	}
@@ -560,7 +549,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		t.Fatalf("expected DS game to reuse compatible runtime without re-downloading")
 	}
 
-	// 6. Criterion: Update mGBA (including SAME nominal version date 2026-12-01 with different build hash!).
 	fix.mu.Lock()
 	fix.mgbaBuildTag = "mgba-build-2-new-hash"
 	fix.mu.Unlock()
@@ -578,13 +566,12 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	if len(versRes.InstalledVersions) != 2 {
 		t.Fatalf("expected both mGBA builds preserved (even with same date version), got %d: %+v", len(versRes.InstalledVersions), versRes.InstalledVersions)
 	}
-	// Existing game GBA1 MUST keep its previous profile unchanged!
+
 	stillGBA1, _ := libSvc.GetInstalled(ctx, gba1.Code)
 	if stillGBA1.ActiveEmulationProfile != updatedGBA1.ActiveEmulationProfile {
 		t.Fatalf("core update must NEVER alter existing game's active profile (%s vs %s)", stillGBA1.ActiveEmulationProfile, updatedGBA1.ActiveEmulationProfile)
 	}
 
-	// 7. Create saves & states in GBA1 v1, then test failed migration rollback, then successful migration.
 	saveFile1 := filepath.Join(profile1Dir, "saves", "Pokemon Emerald.sav")
 	stateFile1 := filepath.Join(profile1Dir, "states", "Pokemon Emerald.state1")
 	_ = os.WriteFile(saveFile1, []byte("SAVE-V1-PROGRESS"), 0o644)
@@ -598,7 +585,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		}
 	}
 
-	// Simulate migration failure mid-copy: active profile MUST stay on v1.
 	mgr.mig.copyHook = func(_, _ string) error { return errors.New("simulated disk write failure") }
 	if _, err := mgr.SwitchGameProfile(ctx, gba1.Code, domain.SwitchGameProfileRequest{
 		CoreID:         "mgba",
@@ -612,7 +598,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		t.Fatalf("failed migration altered active profile unexpectedly")
 	}
 
-	// Now run successful transactional migration to newestBuild.
 	swRes, err := mgr.SwitchGameProfile(ctx, gba1.Code, domain.SwitchGameProfileRequest{
 		CoreID:         "mgba",
 		CoreInstallKey: newestBuild.InstallKey,
@@ -625,10 +610,9 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	if err != nil || string(v2SaveBytes) != "SAVE-V1-PROGRESS" {
 		t.Fatalf("copied save content mismatch: %q err=%v", string(v2SaveBytes), err)
 	}
-	// Modify v2 save so rollback conflict detects distinct destination progress.
+
 	_ = os.WriteFile(filepath.Join(profile2Dir, "saves", "Pokemon Emerald.sav"), []byte("SAVE-V2-NEWER"), 0o644)
 
-	// 8. Criterion: Returning to older version with existing saves triggers conflict -> supports restore_existing & import_current.
 	olderBuild := versRes.InstalledVersions[1]
 	if olderBuild.InstallKey == newestBuild.InstallKey {
 		olderBuild = versRes.InstalledVersions[0]
@@ -640,7 +624,7 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	if err != nil || conflictRes.Status != "conflict" || conflictRes.Conflict == nil || conflictRes.Conflict.DefaultStrategy != "restore_existing" {
 		t.Fatalf("expected save conflict defaulting to restore_existing, got res=%+v err=%v", conflictRes, err)
 	}
-	// Restore previous progress (keeps SAVE-V1-PROGRESS intact).
+
 	restoreRes, err := mgr.SwitchGameProfile(ctx, gba1.Code, domain.SwitchGameProfileRequest{
 		CoreID:           "mgba",
 		CoreInstallKey:   olderBuild.InstallKey,
@@ -653,7 +637,7 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	if string(restoredBytes) != "SAVE-V1-PROGRESS" {
 		t.Fatalf("expected original v1 save untouched after restore_existing, got %q", string(restoredBytes))
 	}
-	// Switch back to v2 importing current saves -> must create backup in v2/backups/!
+
 	importRes, err := mgr.SwitchGameProfile(ctx, gba1.Code, domain.SwitchGameProfileRequest{
 		CoreID:           "mgba",
 		CoreInstallKey:   newestBuild.InstallKey,
@@ -667,12 +651,10 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		t.Fatalf("expected pre-import backup of destination save, got %q", string(backupSave))
 	}
 
-	// 9. Criterion: Uninstall core version in use MUST be blocked even for historical profiles.
 	if err := mgr.UninstallCoreVersion(ctx, "mgba", olderBuild.InstallKey); err == nil {
 		t.Fatalf("expected uninstall of mGBA version referenced by historical profile to fail")
 	}
 
-	// 10. Criterion: Offline execution works even when Libretro remote endpoints are shut down.
 	fix.server.Close()
 	if stOffline, err := mgr.LaunchGame(ctx, gba1.Code); err != nil || stOffline.State != "running" {
 		t.Fatalf("expected offline launch of configured GBA1 to succeed cleanly, got st=%+v err=%v", stOffline, err)
@@ -680,12 +662,11 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	_, _ = mgr.StopGame(ctx, gba1.Code, false)
 	time.Sleep(25 * time.Millisecond)
 
-	// 11. Criterion: Moving game folder on disk re-resolves ROM relative paths dynamically.
 	movedDir := filepath.Join(romsDir, "Game Boy Advance", "RO1-moved01")
 	if err := os.Rename(updatedGBA1.InstallDir, movedDir); err != nil {
 		t.Fatalf("rename game dir to simulate move: %v", err)
 	}
-	// Wait a tiny bit, update manifest code on moved folder to RO1-moved01 or inspect ResolveContentPath directly.
+
 	var movedRetro domain.GameEmulationManifest
 	rawMoved, _ := os.ReadFile(filepath.Join(movedDir, importRes.ActiveProfileID, "retroarch.json"))
 	_ = json.Unmarshal(rawMoved, &movedRetro)
@@ -699,8 +680,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 		t.Fatalf("expected ResolveContentPath to locate moved ROM, got %q err=%v", resolvedMovedROM, err)
 	}
 
-	// 12. Dynamic .info firmware check: NES/Mega Drive/pcsx_rearmed require ZERO manual BIOS,
-	// while pcsx2 and mednafen_psx_hw dynamically report their .info requirements.
 	if nesMissing := mgr.firmware.MissingForCoreAndPlatform("mesen", "Nintendo Entertainment System", nil); len(nesMissing) != 0 {
 		t.Fatalf("expected NES/mesen to require zero BIOS, got %+v", nesMissing)
 	}
@@ -729,7 +708,6 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	_, _ = mgr.StopGame(ctx, psx1.Code, false)
 	time.Sleep(25 * time.Millisecond)
 
-	// Pre-seed mednafen_psx_hw, switch PS1 to it, verify missing scph5501.bin check, then import BIOS and launch.
 	psxCoreDir := filepath.Join(emulatorsDir, "retroarch", "cores", PlatformKey(testEnv), "mednafen_psx_hw", "2026-12-01")
 	_ = os.MkdirAll(psxCoreDir, 0o755)
 	psxBinPath := filepath.Join(psxCoreDir, "mednafen_psx_hw_libretro.so")
@@ -755,14 +733,13 @@ func TestEmulationFullLifecycle_InstallReuseOfflineUpdateMigrationFirmwareAndUni
 	if _, err := mgr.ImportFirmware(ctx, "scph5501.bin", "", bytes.NewReader([]byte("PS1-BIOS-DATA"))); err != nil {
 		t.Fatalf("ImportFirmware: %v", err)
 	}
-	// Regional BIOS rule: importing only scph5501.bin (US) satisfies Beetle PSX HW even without scph5500/scph5502!
+
 	if stPSX, err := mgr.LaunchGame(ctx, psx1.Code); err != nil || stPSX.State != "running" {
 		t.Fatalf("expected PS1 launch after importing one regional required BIOS to succeed, got st=%+v err=%v", stPSX, err)
 	}
 	_, _ = mgr.StopGame(ctx, psx1.Code, false)
 	time.Sleep(25 * time.Millisecond)
 
-	// 13. Verify uninstall preserving saves moves per-profile saves to preserved-saves/.
 	if err := libSvc.UninstallInstalledWithOptions(ctx, gba2.Code, true); err != nil {
 		t.Fatalf("UninstallInstalledWithOptions keep_saves=true: %v", err)
 	}
@@ -854,7 +831,6 @@ func TestBuildLaunchEnv_LinuxWaylandFallback(t *testing.T) {
 		return val, count == 1
 	}
 
-	// 1. Linux + Wayland + XWayland (DISPLAY): forces empty WAYLAND_DISPLAY and SDL_VIDEODRIVER=x11.
 	env1 := buildLaunchEnv("linux", "/opt/retroarch", []string{"WAYLAND_DISPLAY=wayland-0", "DISPLAY=:0"}, true)
 	if env1 == nil {
 		t.Fatal("expected XWayland override env when WAYLAND_DISPLAY and DISPLAY are set")
@@ -866,17 +842,14 @@ func TestBuildLaunchEnv_LinuxWaylandFallback(t *testing.T) {
 		t.Fatalf("expected SDL_VIDEODRIVER='x11', got (%q, %v)", v, ok)
 	}
 
-	// 2. Pure Wayland without DISPLAY: keep native Wayland intact.
 	if env2 := buildLaunchEnv("linux", "/opt/retroarch", []string{"WAYLAND_DISPLAY=wayland-0"}, true); env2 != nil {
 		t.Fatalf("expected nil env when DISPLAY is absent, got %v", env2)
 	}
 
-	// 3. Explicit opt-out via RETRORB_ALLOW_WAYLAND=1: keep native Wayland intact.
 	if env3 := buildLaunchEnv("linux", "/opt/retroarch", []string{"WAYLAND_DISPLAY=wayland-0", "DISPLAY=:0", "RETRORB_ALLOW_WAYLAND=1"}, true); env3 != nil {
 		t.Fatalf("expected nil env when RETRORB_ALLOW_WAYLAND=1, got %v", env3)
 	}
 
-	// 4. AppImage without fusermount + Wayland + XWayland: sets XWayland overrides + APPIMAGE_EXTRACT_AND_RUN=1.
 	env4 := buildLaunchEnv("linux", "/opt/RetroArch-Linux-x86_64.AppImage", []string{"WAYLAND_DISPLAY=wayland-0", "DISPLAY=:0"}, false)
 	if env4 == nil {
 		t.Fatal("expected non-nil env for AppImage without fusermount")
@@ -940,8 +913,6 @@ func TestInstallerAndCoreCRC32Semantics(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// 1 & 2. CoreManager.InstallCore succeeds when .index-extended carries uncompressed binary CRC32
-	// AND when .index-extended lags behind latest/*.zip.
 	root := t.TempDir()
 	cat := NewCoreCatalog(srv.Client()).
 		WithBaseURLs(srv.URL+"/stable/", srv.URL+"/nightly/", srv.URL+"/assets/")
@@ -960,7 +931,6 @@ func TestInstallerAndCoreCRC32Semantics(t *testing.T) {
 		t.Fatalf("expected recorded CRC32 %s, got %s", binCRC, installed1.CRC32)
 	}
 
-	// Simulate lagging .index-extended whose CRC32 doesn't match either the zip or binary.
 	indexCRC.Store("deadbeef")
 	installed2, err := coreMgr.InstallCore(ctx, env, "melondsds", domain.InstallCoreRequest{Version: "2026-12-01", BuildID: "deadbeef"}, nil)
 	if err != nil {
@@ -970,8 +940,6 @@ func TestInstallerAndCoreCRC32Semantics(t *testing.T) {
 		t.Fatalf("expected recorded lagging CRC32 deadbeef, got %s", installed2.CRC32)
 	}
 
-	// 3. Direct ArtifactInstaller strict expectedCRC32 accepts extracted binary CRC32 or archive CRC32,
-	// and rejects a mismatch with the expected error while removing partial state.
 	findCore := func(extracted string) (string, error) {
 		return filepath.Join(extracted, "melondsds_libretro.so"), nil
 	}
@@ -1044,7 +1012,6 @@ func TestEmulationBuiltinAntivirusSkipsNativeCoresButScansFirmware(t *testing.T)
 	coreMgr := NewCoreManager(reg, cat, installer, NewVersionResolver(reg))
 	fwMgr := NewFirmwareManager(reg, cat, avMgr)
 
-	// 1. Remote .so.zip core download must NOT be falsely quarantined by retrorb-av.
 	installed, err := coreMgr.InstallCore(ctx, env, "melondsds", domain.InstallCoreRequest{}, nil)
 	if err != nil {
 		t.Fatalf("expected InstallCore with builtin retrorb-av to succeed, got: %v", err)
@@ -1053,7 +1020,6 @@ func TestEmulationBuiltinAntivirusSkipsNativeCoresButScansFirmware(t *testing.T)
 		t.Fatalf("expected installed core metadata, got %+v", installed)
 	}
 
-	// 2. Local manual .so core import must NOT be falsely quarantined by retrorb-av.
 	imported, err := coreMgr.ImportCoreBinary(ctx, env, "mgba", "mgba_libretro.so", bytes.NewReader(validELFBytes("mgba-manual-av")))
 	if err != nil {
 		t.Fatalf("expected ImportCoreBinary with builtin retrorb-av to succeed, got: %v", err)
@@ -1062,7 +1028,6 @@ func TestEmulationBuiltinAntivirusSkipsNativeCoresButScansFirmware(t *testing.T)
 		t.Fatalf("expected imported core metadata, got %+v", imported)
 	}
 
-	// 3. Firmware import with EICAR signature MUST still be rejected/quarantined by retrorb-av.
 	eicarTest := "X5O!P%@AP[4\\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 	if _, err := fwMgr.Import("bios7.bin", "", strings.NewReader(eicarTest)); err == nil || !strings.Contains(err.Error(), "antivirus") {
 		t.Fatalf("expected EICAR firmware to be rejected by builtin antivirus, got: %v", err)
@@ -1098,7 +1063,6 @@ func TestPS2BIOSRequirementZipExtractionAndFailureSummary(t *testing.T) {
 		WithCatalogURLs(fix.server.URL+"/stable/", fix.server.URL+"/nightly/", fix.server.URL+"/assets/").
 		RegisterAdapter(adapter)
 
-	// 1. Launching PS2 with LRPS2 without BIOS must dynamically read `pcsx2/bios` from pcsx2_libretro.info and fail cleanly.
 	if _, err := mgr.LaunchGame(ctx, ps2.Code); err != nil {
 		t.Fatalf("LaunchGame initial trigger: %v", err)
 	}
@@ -1111,7 +1075,6 @@ func TestPS2BIOSRequirementZipExtractionAndFailureSummary(t *testing.T) {
 		t.Fatalf("expected failed launch with dynamic directory requirement pcsx2/bios, got %+v", stMissing)
 	}
 
-	// 2. Targeted import with ANY filename saves directly into pcsx2/bios/ without filename heuristics.
 	fwRes, err := mgr.ImportFirmware(ctx, "any_custom_dump.bin", "pcsx2/bios", bytes.NewReader(bytes.Repeat([]byte{0x42}, 32*1024)))
 	if err != nil {
 		t.Fatalf("ImportFirmware targeted pcsx2/bios: %v", err)
@@ -1123,7 +1086,6 @@ func TestPS2BIOSRequirementZipExtractionAndFailureSummary(t *testing.T) {
 		t.Fatalf("expected BIOS saved under firmware/pcsx2/bios/: %v", err)
 	}
 
-	// 3. Re-launching automatically extracts Downhill Domination (USA).iso from .zip and passes .iso path to RetroArch.
 	if _, err := mgr.LaunchGame(ctx, ps2.Code); err != nil {
 		t.Fatalf("LaunchGame after PS2 BIOS import: %v", err)
 	}
@@ -1141,7 +1103,6 @@ func TestPS2BIOSRequirementZipExtractionAndFailureSummary(t *testing.T) {
 	_, _ = mgr.StopGame(ctx, ps2.Code, false)
 	time.Sleep(25 * time.Millisecond)
 
-	// Verify retroarch.json updated to ../Downhill Domination (USA).iso so second run skips extraction.
 	profilesResp, err := mgr.GetGameProfiles(ctx, ps2.Code)
 	if err != nil || len(profilesResp.Profiles) == 0 {
 		t.Fatalf("GetGameProfiles: %v", err)
@@ -1156,7 +1117,6 @@ func TestPS2BIOSRequirementZipExtractionAndFailureSummary(t *testing.T) {
 	_, _ = mgr.StopGame(ctx, ps2.Code, false)
 	time.Sleep(25 * time.Millisecond)
 
-	// 4. Dolphin game auto-downloads firmware0_url (Dolphin.zip -> dolphin-emu/Sys/codehandler.bin) non-destructively!
 	if _, err := mgr.LaunchGame(ctx, gc.Code); err != nil {
 		t.Fatalf("LaunchGame GameCube: %v", err)
 	}
@@ -1171,12 +1131,11 @@ func TestPS2BIOSRequirementZipExtractionAndFailureSummary(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(emulatorsDir, "retroarch", "firmware", "dolphin-emu", "Sys", "codehandler.bin")); err != nil {
 		t.Fatalf("expected auto-downloaded dolphin system asset: %v", err)
 	}
-	// Verify existing PS2 BIOS was preserved during Dolphin.zip extraction.
+
 	if _, err := os.Stat(filepath.Join(emulatorsDir, "retroarch", "firmware", "pcsx2", "bios", "any_custom_dump.bin")); err != nil {
 		t.Fatalf("expected non-destructive extraction preserving existing BIOS: %v", err)
 	}
 
-	// 5. Verify summarizeEmulatorFailure highlights root-cause error lines cleanly.
 	msg := summarizeEmulatorFailure(1, []string{
 		"[INFO] RetroArch starting...",
 		"[ERROR] Failed to load content",
@@ -1196,7 +1155,6 @@ func TestPS2BIOSRequirementZipExtractionAndFailureSummary(t *testing.T) {
 func TestWelcomeOverlayGenerationAndUDPDismiss(t *testing.T) {
 	profileDir := t.TempDir()
 
-	// Build a sample 760x132 RGBA image with opaque corner pixels and encode as data URI.
 	img := image.NewNRGBA(image.Rect(0, 0, 760, 132))
 	for y := 0; y < 132; y++ {
 		for x := 0; x < 760; x++ {
@@ -1233,7 +1191,6 @@ func TestWelcomeOverlayGenerationAndUDPDismiss(t *testing.T) {
 		}
 	}
 
-	// Verify alpha monotonically decreases across frames 0..3 and empty frame is transparent.
 	var prevAlpha uint8 = 255
 	for i := 0; i < 4; i++ {
 		p := filepath.Join(profileDir, "config", "retrorb-welcome-"+string(rune('0'+i))+".png")
@@ -1268,13 +1225,11 @@ func TestWelcomeOverlayGenerationAndUDPDismiss(t *testing.T) {
 		t.Fatalf("expected transparent empty PNG pixel, got alpha=%d", c.A)
 	}
 
-	// Verify config directives map includes input_overlay and network_cmd_port.
 	dirs := spec.configDirectives()
 	if dirs["input_overlay_enable"] != "true" || dirs["network_cmd_enable"] != "true" || dirs["input_overlay"] != spec.ConfigPath {
 		t.Fatalf("unexpected welcome config directives: %+v", dirs)
 	}
 
-	// Start a mock RetroArch UDP listener verifying GET_STATUS handshake + 4 OVERLAY_NEXT packets.
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -1477,7 +1432,7 @@ func TestExtractPlayable7z_Integration(t *testing.T) {
 	if len(progress) < 2 || progress[0] != 0 || progress[len(progress)-1] != 100 {
 		t.Fatalf("expected progress starting at 0 and ending at 100, got %v", progress)
 	}
-	// Subsequent lookup should immediately return the extracted .3ds without re-extracting.
+
 	if found := pm.FindExtractedPlayableContent(gameDir, []string{"3ds", "cci", "cxi"}); found != extracted {
 		t.Fatalf("FindExtractedPlayableContent = %q, want %q", found, extracted)
 	}
@@ -1521,7 +1476,6 @@ func TestExtractPlayable7z_ReextractsTruncatedROM(t *testing.T) {
 		t.Fatalf("7z pack failed: %v (%s)", packErr, strings.TrimSpace(string(out)))
 	}
 
-	// Simulate an interrupted earlier extraction leaving a half-sized truncated .3ds file.
 	truncatedPath := filepath.Join(gameDir, romName)
 	if err := os.WriteFile(truncatedPath, wantContent[:len(wantContent)/2], 0o644); err != nil {
 		t.Fatalf("write truncated rom: %v", err)

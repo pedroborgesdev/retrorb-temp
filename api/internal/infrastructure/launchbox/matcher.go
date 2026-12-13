@@ -39,7 +39,6 @@ type cachedMatch struct {
 	summary GameSummary
 }
 
-// Enricher connects Retrorb's catalog & details flows to the offline LaunchBox SQLite metadata database.
 type Enricher struct {
 	svc           *Service
 	importer      *Importer
@@ -51,8 +50,6 @@ type Enricher struct {
 	matchCache    map[string]cachedMatch
 }
 
-// NewEnricher opens an existing LaunchBox SQLite DB in dataDir if available and ready.
-// If launchbox.db does not exist yet or cannot be opened, it returns a non-ready Enricher without failing startup.
 func NewEnricher(dataDir string, catalogRepo ports.ConsoleCatalogRepository, logger *slog.Logger) *Enricher {
 	imp := NewImporter(dataDir)
 	e := &Enricher{
@@ -102,7 +99,6 @@ func NewEnricher(dataDir string, catalogRepo ports.ConsoleCatalogRepository, log
 	return e
 }
 
-// IsReady reports whether an initialized LaunchBox database is active.
 func (e *Enricher) IsReady() bool {
 	if e == nil {
 		return false
@@ -112,7 +108,6 @@ func (e *Enricher) IsReady() bool {
 	return e.ready && e.svc != nil && e.svc.HasDB()
 }
 
-// Service exposes the underlying LaunchBox query service (stats, search, details).
 func (e *Enricher) Service() *Service {
 	if e == nil {
 		return nil
@@ -120,7 +115,6 @@ func (e *Enricher) Service() *Service {
 	return e.svc
 }
 
-// DataDir returns the configured LaunchBox storage directory.
 func (e *Enricher) DataDir() string {
 	if e == nil || e.importer == nil {
 		return ""
@@ -128,7 +122,6 @@ func (e *Enricher) DataDir() string {
 	return e.importer.DataDir()
 }
 
-// Close releases the underlying SQLite connection cleanly.
 func (e *Enricher) Close() error {
 	if e == nil {
 		return nil
@@ -144,7 +137,6 @@ func (e *Enricher) Close() error {
 	return nil
 }
 
-// ClearCache discards cached platform and game match lookups without closing the DB handle.
 func (e *Enricher) ClearCache() {
 	if e == nil {
 		return
@@ -155,8 +147,6 @@ func (e *Enricher) ClearCache() {
 	e.mu.Unlock()
 }
 
-// Refresh imports Metadata.zip atomically (downloading if forceDownload is true or Metadata.zip is absent)
-// and swaps the active database handle on success.
 func (e *Enricher) Refresh(ctx context.Context, forceDownload bool) (*ImportResult, error) {
 	return e.RefreshWithProgress(ctx, forceDownload, nil)
 }
@@ -182,8 +172,6 @@ func (e *Enricher) RefreshWithProgress(ctx context.Context, forceDownload bool, 
 	return res, nil
 }
 
-// EnrichSearchResults overlays LaunchBox metadata onto individual provider search results
-// while preserving raw provider titles/icons in OriginalTitle/OriginalIcon for similarity grouping.
 func (e *Enricher) EnrichSearchResults(ctx context.Context, results []domain.SearchResult, ctxConsole string) []domain.SearchResult {
 	if !e.IsReady() || len(results) == 0 {
 		return results
@@ -253,8 +241,6 @@ func (e *Enricher) EnrichSearchResults(ctx context.Context, results []domain.Sea
 	return out
 }
 
-// EnrichGroupedGames overlays LaunchBox metadata onto grouped canonical game results by (name + platform),
-// keeping aggregated download counts, sizes, and variants intact.
 func (e *Enricher) EnrichGroupedGames(ctx context.Context, groups []domain.GroupedGame) []domain.GroupedGame {
 	if !e.IsReady() || len(groups) == 0 {
 		return groups
@@ -360,7 +346,6 @@ func applySummaryOverlay(
 	}
 }
 
-// ResolveGameDetails resolves full LaunchBox metadata and artwork for a game hint without any provider input.
 func (e *Enricher) ResolveGameDetails(ctx context.Context, hint ports.GameLookupHint) (domain.GameDetails, bool) {
 	if !e.IsReady() {
 		return domain.GameDetails{}, false
@@ -372,8 +357,6 @@ func (e *Enricher) ResolveGameDetails(ctx context.Context, hint ports.GameLookup
 	return details, true
 }
 
-// EnrichGameDetails overlays LaunchBox metadata onto a provider's GameDetails response while keeping
-// provider Downloads untouched and falling back to provider fields when LaunchBox lacks values.
 func (e *Enricher) EnrichGameDetails(ctx context.Context, details domain.GameDetails, hint ports.GameLookupHint) domain.GameDetails {
 	if !e.IsReady() {
 		return details
@@ -487,7 +470,6 @@ func (e *Enricher) EnrichGameDetails(ctx context.Context, details domain.GameDet
 	return details
 }
 
-// GameMedia summarizes LaunchBox artwork URLs resolved for hover preloading without touching provider pages.
 type GameMedia struct {
 	Found       bool     `json:"found"`
 	LaunchBoxID *int64   `json:"launchbox_id,omitempty"`
@@ -498,7 +480,6 @@ type GameMedia struct {
 	Screenshots []string `json:"screenshots,omitempty"`
 }
 
-// ResolveGameMedia queries the local LaunchBox SQLite database using the exact same artwork selection rules as EnrichGameDetails.
 func (e *Enricher) ResolveGameMedia(ctx context.Context, hint ports.GameLookupHint) GameMedia {
 	if !e.IsReady() || (hint.LaunchBoxID <= 0 && strings.TrimSpace(hint.Title) == "") {
 		return GameMedia{Found: false}
@@ -604,7 +585,7 @@ func (e *Enricher) matchGameSummary(ctx context.Context, rawTitle, rawPlatform s
 			return GameSummary{}, false
 		}
 		if resolvedPlatform == "" {
-			// Platform was explicitly given but does not map cleanly to any LaunchBox platform.
+
 			return GameSummary{}, false
 		}
 	}
@@ -672,13 +653,12 @@ func selectBestLaunchBoxCandidate(cleanQuery string, hasPlatform bool, candidate
 	bestScore := -1.0
 
 	for i, cand := range candidates {
-		// Exact or alternate exact matches on the canonical title win immediately when compatible.
+
 		cNT := similarity.NormalizeTitle(cand.Name)
 		if cand.MatchType == "exact" || cand.MatchType == "alternate_exact" {
 			return cand, true
 		}
 
-		// Without a resolved platform, do not risk imprecise fuzzy cross-platform matching.
 		if !hasPlatform {
 			continue
 		}

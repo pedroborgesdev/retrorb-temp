@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Security enforces trusted Host validation, strict Origin/CORS rules, and defensive headers.
 func Security(trustedHosts, corsOrigins []string) gin.HandlerFunc {
 	hostSet := make(map[string]struct{}, len(trustedHosts))
 	for _, h := range trustedHosts {

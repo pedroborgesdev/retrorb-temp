@@ -13,7 +13,6 @@ import (
 	"time"
 )
 
-// QuarantineRecord persists origin and threat metadata alongside a quarantined payload.
 type QuarantineRecord struct {
 	ID              string `json:"id"`
 	ROMCode         string `json:"rom_code,omitempty"`
@@ -24,12 +23,10 @@ type QuarantineRecord struct {
 	QuarantinedAt   string `json:"quarantined_at"`
 }
 
-// QuarantineVault isolates flagged files into a non-executable vault directory.
 type QuarantineVault struct {
 	dir string
 }
 
-// NewQuarantineVault returns a QuarantineVault storing files under dir.
 func NewQuarantineVault(dir string) *QuarantineVault {
 	cleaned := strings.TrimSpace(dir)
 	if cleaned != "" {
@@ -42,7 +39,6 @@ func NewQuarantineVault(dir string) *QuarantineVault {
 
 func (q *QuarantineVault) Dir() string { return q.dir }
 
-// Isolate moves filePath into QuarantineDir with 0600 permissions and records metadata.
 func (q *QuarantineVault) Isolate(filePath, threatName, sha256Hex, romCode string) (QuarantineRecord, error) {
 	if q.dir == "" {
 		return QuarantineRecord{}, errors.New("quarantine directory not configured")
@@ -78,7 +74,6 @@ func (q *QuarantineVault) Isolate(filePath, threatName, sha256Hex, romCode strin
 	return rec, nil
 }
 
-// Restore returns a quarantined file to destPath after verifying destPath remains inside allowedRoot.
 func (q *QuarantineVault) Restore(quarantineID, destPath, allowedRoot string) error {
 	cleanID, ok := sanitizeID(quarantineID)
 	if !ok {
@@ -109,7 +104,6 @@ func (q *QuarantineVault) Restore(quarantineID, destPath, allowedRoot string) er
 	return nil
 }
 
-// Delete permanently removes a quarantined payload and its metadata record.
 func (q *QuarantineVault) Delete(quarantineID string) error {
 	cleanID, ok := sanitizeID(quarantineID)
 	if !ok {

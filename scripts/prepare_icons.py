@@ -21,7 +21,6 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent
 BRAND_DIR = ROOT / "src" / "assets" / "brand"
-# ICO entries encode dimensions in one byte: 0 represents 256, not 512/1024.
 ICO_SIZES = (16, 20, 24, 28, 32, 40, 48, 64, 96, 128, 256)
 PNG_SIZES = tuple(sorted(set(ICO_SIZES) | {72, 144, 152, 180, 192, 384, 512, 1024}))
 PRIMARY_NAME = "retrorb"

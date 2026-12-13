@@ -40,9 +40,6 @@ func (b *docBudget) consume(n int) error {
 	return nil
 }
 
-// ApplyStringTransforms runs a bounded sequence of pure string transforms on val.
-// It rejects inputs/outputs exceeding MaxIntermediateValueBytes before allocating
-// and rejects transform chains longer than MaxTransformsPerField.
 func ApplyStringTransforms(val string, transforms []TransformSpec, pageURL *url.URL) (string, error) {
 	if len(transforms) > MaxTransformsPerField {
 		return "", &Error{
@@ -117,7 +114,6 @@ func ApplyStringTransforms(val string, transforms []TransformSpec, pageURL *url.
 	return cur, nil
 }
 
-// ApplyIntTransforms runs string transforms followed by optional parse_int.
 func ApplyIntTransforms(val string, transforms []TransformSpec, pageURL *url.URL) (int, error) {
 	if len(transforms) > MaxTransformsPerField {
 		return 0, &Error{
@@ -144,7 +140,6 @@ func ApplyIntTransforms(val string, transforms []TransformSpec, pageURL *url.URL
 	return n, nil
 }
 
-// ApplyFloatTransforms runs string transforms followed by optional parse_float.
 func ApplyFloatTransforms(val string, transforms []TransformSpec, pageURL *url.URL) (float64, error) {
 	if len(transforms) > MaxTransformsPerField {
 		return 0, &Error{
@@ -254,7 +249,7 @@ func applyReplace(val string, cfg *ReplaceTransformSpec) (string, error) {
 	}
 	delta := len(cfg.New) - len(cfg.Old)
 	if delta > 0 {
-		// Check for overflow and intermediate limit BEFORE allocating replacement string.
+
 		if occurrences > (MaxIntermediateValueBytes-len(val))/delta {
 			return "", &Error{
 				Category: CategoryTransform,

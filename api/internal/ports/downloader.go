@@ -6,7 +6,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// DownloadEngineConfig tunes parallel segmented downloads, adaptive concurrency, chunk splitting, and resume behavior.
 type DownloadEngineConfig struct {
 	AdaptiveConcurrency   bool  `json:"adaptive_concurrency"`
 	InitialConnections    int   `json:"initial_connections"`
@@ -22,7 +21,6 @@ type DownloadEngineConfig struct {
 	MaxBytesPerSecond     int64 `json:"max_bytes_per_second"`
 }
 
-// DownloadProgress reports live progress and adaptive telemetry during an active download.
 type DownloadProgress struct {
 	Filename          string
 	ReceivedBytes     int64
@@ -33,7 +31,6 @@ type DownloadProgress struct {
 	Resumed           bool
 }
 
-// DownloadEngineRequest describes one download execution handed to a DownloadEngine adapter.
 type DownloadEngineRequest struct {
 	Target             domain.ResolvedDownloadTarget
 	ResolveFreshTarget func(ctx context.Context) (domain.ResolvedDownloadTarget, error)
@@ -44,25 +41,22 @@ type DownloadEngineRequest struct {
 	OnProgress         func(DownloadProgress)
 }
 
-// DownloadEngineResult summarizes the completed and integrity-checked download on disk.
 type DownloadEngineResult struct {
-	Filename          string
-	FinalPath         string
-	TotalBytes        int64
-	SHA256            string
-	Segmented         bool
-	Resumed           bool
-	PeakConnections   int
-	AvgSpeedBytesSec  float64
+	Filename         string
+	FinalPath        string
+	TotalBytes       int64
+	SHA256           string
+	Segmented        bool
+	Resumed          bool
+	PeakConnections  int
+	AvgSpeedBytesSec float64
 }
 
-// DownloadEngine abstracts the adaptive parallel download adapter from application services.
 type DownloadEngine interface {
 	Download(ctx context.Context, req DownloadEngineRequest) (DownloadEngineResult, error)
 	Config() DownloadEngineConfig
 }
 
-// DownloadTargetResolver optionally resolves provider URLs, cookies, and host allowlists before streaming.
 type DownloadTargetResolver interface {
 	ResolveTarget(ctx context.Context, source, gameURL string, fileIndex int, expectedFilename *string) (domain.ResolvedDownloadTarget, error)
 }

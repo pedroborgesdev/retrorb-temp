@@ -71,16 +71,13 @@ func languageProfileFor(raw string) languageProfile {
 }
 
 func buildPrompt(input domain.DescriptionInput, simplified bool) []chatMessage {
-	// Keep space for the chat template and 768 output tokens in a 2048-token
-	// context, including for descriptions in languages with denser tokenization.
+
 	profile := languageProfileFor(input.Language)
 	user := fmt.Sprintf("Game: %s\n", truncate(input.Name, 120))
 	if input.Platform != "" {
 		user += "Platform: " + truncate(input.Platform, 80) + "\n"
 	}
-	// Tiny models can turn the word "cooperative" in JSON's
-	// "cooperative:false" into an affirmative gameplay claim. Present concise
-	// positive facts instead; the validator still checks the original booleans.
+
 	facts := []string{}
 	if len(input.Metadata.Genres) > 0 {
 		facts = append(facts, "Genres: "+strings.Join(input.Metadata.Genres, ", "))

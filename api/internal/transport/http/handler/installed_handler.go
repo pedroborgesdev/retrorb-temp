@@ -9,17 +9,14 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// InstalledHandler exposes HTTP endpoints for ROM installation folders, retrorb.json manifests, and server downloads.
 type InstalledHandler struct {
 	service ports.InstalledLibraryService
 }
 
-// NewInstalledHandler constructs an InstalledHandler.
 func NewInstalledHandler(service ports.InstalledLibraryService) *InstalledHandler {
 	return &InstalledHandler{service: service}
 }
 
-// Prepare resolves canonical console directory + unified RO1- code before download starts.
 func (h *InstalledHandler) Prepare(c *gin.Context) {
 	var req domain.InstallPrepareRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -35,7 +32,6 @@ func (h *InstalledHandler) Prepare(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-// Register saves or updates retrorb.json inside ROMS/<Console>/<Code>/.
 func (h *InstalledHandler) Register(c *gin.Context) {
 	var req domain.RegisterInstalledRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -51,7 +47,6 @@ func (h *InstalledHandler) Register(c *gin.Context) {
 	c.JSON(http.StatusOK, manifest)
 }
 
-// ListInstalled returns all installed games discovered under ROMS/.
 func (h *InstalledHandler) ListInstalled(c *gin.Context) {
 	resp, err := h.service.ListInstalled(c.Request.Context())
 	if err != nil {
@@ -62,7 +57,6 @@ func (h *InstalledHandler) ListInstalled(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-// GetInstalled returns a single installed game's retrorb.json manifest by its RO1- code.
 func (h *InstalledHandler) GetInstalled(c *gin.Context) {
 	code := c.Param("code")
 	manifest, err := h.service.GetInstalled(c.Request.Context(), code)
@@ -74,7 +68,6 @@ func (h *InstalledHandler) GetInstalled(c *gin.Context) {
 	c.JSON(http.StatusOK, manifest)
 }
 
-// StartDownload triggers a backend-managed download into ROMS/<Console>/<RO1>/ (used in web mode).
 func (h *InstalledHandler) StartDownload(c *gin.Context) {
 	var req domain.RegisterInstalledRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -90,12 +83,10 @@ func (h *InstalledHandler) StartDownload(c *gin.Context) {
 	c.JSON(http.StatusAccepted, task)
 }
 
-// ListDownloads returns active and recent backend-managed downloads.
 func (h *InstalledHandler) ListDownloads(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"downloads": h.service.ListDownloads()})
 }
 
-// CancelDownload cancels a running backend-managed download task.
 func (h *InstalledHandler) CancelDownload(c *gin.Context) {
 	id := c.Param("id")
 	task, err := h.service.CancelDownload(id)
@@ -107,7 +98,6 @@ func (h *InstalledHandler) CancelDownload(c *gin.Context) {
 	c.JSON(http.StatusOK, task)
 }
 
-// PauseDownload pauses an active backend-managed download while keeping partial files for resume.
 func (h *InstalledHandler) PauseDownload(c *gin.Context) {
 	id := c.Param("id")
 	task, err := h.service.PauseDownload(id)
@@ -119,7 +109,6 @@ func (h *InstalledHandler) PauseDownload(c *gin.Context) {
 	c.JSON(http.StatusOK, task)
 }
 
-// ResumeDownload resumes a paused or failed backend-managed download task.
 func (h *InstalledHandler) ResumeDownload(c *gin.Context) {
 	id := c.Param("id")
 	task, err := h.service.ResumeDownload(c.Request.Context(), id)
@@ -131,7 +120,6 @@ func (h *InstalledHandler) ResumeDownload(c *gin.Context) {
 	c.JSON(http.StatusAccepted, task)
 }
 
-// RetryDownload resumes or retries a failed backend-managed download task.
 func (h *InstalledHandler) RetryDownload(c *gin.Context) {
 	id := c.Param("id")
 	task, err := h.service.RetryDownload(c.Request.Context(), id)
@@ -143,12 +131,10 @@ func (h *InstalledHandler) RetryDownload(c *gin.Context) {
 	c.JSON(http.StatusAccepted, task)
 }
 
-// AntivirusStatus returns the local antivirus engine metadata and quarantine directory status.
 func (h *InstalledHandler) AntivirusStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, h.service.AntivirusStatus())
 }
 
-// Rescan triggers a manual antivirus verification on an installed game's primary file.
 func (h *InstalledHandler) Rescan(c *gin.Context) {
 	code := c.Param("code")
 	manifest, err := h.service.RescanInstalled(c.Request.Context(), code)
@@ -160,7 +146,6 @@ func (h *InstalledHandler) Rescan(c *gin.Context) {
 	c.JSON(http.StatusOK, manifest)
 }
 
-// KeepRisky restores a quarantined file to its ROMS folder after the user explicitly accepts responsibility.
 func (h *InstalledHandler) KeepRisky(c *gin.Context) {
 	code := c.Param("code")
 	var req struct {
@@ -179,7 +164,6 @@ func (h *InstalledHandler) KeepRisky(c *gin.Context) {
 	c.JSON(http.StatusOK, manifest)
 }
 
-// Discard removes a quarantined/risky game and cleans up its ROMS/<Console>/<Code>/ directory.
 func (h *InstalledHandler) Discard(c *gin.Context) {
 	code := c.Param("code")
 	if err := h.service.DiscardQuarantinedInstalled(c.Request.Context(), code); err != nil {
@@ -190,7 +174,6 @@ func (h *InstalledHandler) Discard(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
 }
 
-// Uninstall permanently removes an installed game's directory and cleans up empty console directories.
 func (h *InstalledHandler) Uninstall(c *gin.Context) {
 	code := c.Param("code")
 	keepSaves := c.Query("keep_saves") == "true" || c.Query("keep_saves") == "1"
@@ -202,7 +185,6 @@ func (h *InstalledHandler) Uninstall(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "deleted", "keep_saves": keepSaves})
 }
 
-// OpenFolder opens the installed game's folder in the host operating system's file manager.
 func (h *InstalledHandler) OpenFolder(c *gin.Context) {
 	code := c.Param("code")
 	folder, err := h.service.OpenInstalledFolder(c.Request.Context(), code)
@@ -214,7 +196,6 @@ func (h *InstalledHandler) OpenFolder(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "opened", "path": folder})
 }
 
-// SaveAccent persists a validated dominant accent hex color (#rrggbb) in the installed game's retrorb.json.
 func (h *InstalledHandler) SaveAccent(c *gin.Context) {
 	code := c.Param("code")
 	var req struct {

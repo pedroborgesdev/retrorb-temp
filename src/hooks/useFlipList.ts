@@ -45,11 +45,6 @@ function cancelAllAnimations(activeAnims: Map<string, Animation>) {
   activeAnims.clear();
 }
 
-/**
- * Scroll-invariant FLIP layout gliding for existing cards using Web Animations API.
- * Safe under `<React.StrictMode>` double-effect mounts (entrances are driven via CSS `.retro-rise`,
- * and `ResizeObserver` only resets cached positions when container width changes).
- */
 export function useFlipList(
   containerRef: RefObject<HTMLElement | null>,
   orderedKeys: readonly string[],

@@ -3,7 +3,6 @@ import catalog from './color-catalogue.json';
 import { sourcePalettes, sourceTextures } from '../config/providers';
 import { tCore, type CoreMessageKey } from '../i18n/core';
 
-// The JSON is the source of truth. Components use roles, never copied hex values.
 export const brand = catalog.identidade;
 export const retroColors = {
   teal: brand.turquesa,

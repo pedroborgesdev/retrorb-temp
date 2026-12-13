@@ -54,7 +54,6 @@ func TestImageService_ResizesCachesAndCoalescesRequests(t *testing.T) {
 
 	svc := NewImageService(opener).WithCache(localCache)
 
-	// 1. Concurrent requests for the same URL & bucket width coalesce into 1 upstream fetch.
 	const callers = 6
 	var wg sync.WaitGroup
 	for i := 0; i < callers; i++ {
@@ -90,9 +89,8 @@ func TestImageService_ResizesCachesAndCoalescesRequests(t *testing.T) {
 		t.Fatalf("expected SingleFlight to fetch upstream once, got %d hits", hits.Load())
 	}
 
-	// 2. Subsequent call serves straight from disk cache with 0 additional upstream requests.
 	rcCached, ctCached, err := svc.FetchImageWithOptions(context.Background(), "https://images.launchbox-app.com/cover.png", ports.ImageFetchOptions{
-		Width: 350, // buckets to 360
+		Width: 350,
 	})
 	if err != nil {
 		t.Fatalf("cached fetch failed: %v", err)
@@ -174,7 +172,6 @@ func TestImageService_FetchImageBatchParallelAndPartialErrors(t *testing.T) {
 		}
 	}
 
-	// Second batch on cached items must serve directly from disk cache with zero new upstream hits.
 	hitsBefore := hits.Load()
 	cachedOrder := make([]string, 0, 3)
 	if err := svc.FetchImageBatch(context.Background(), items[:3], func(res ports.ImageBatchResult) {

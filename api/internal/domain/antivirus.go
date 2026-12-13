@@ -1,6 +1,5 @@
 package domain
 
-// Antivirus scan states stored inside retrorb.json and streamed on download tasks.
 const (
 	AVStatusPending      = "pending"
 	AVStatusScanning     = "scanning"
@@ -12,7 +11,6 @@ const (
 	AVStatusError        = "error"
 )
 
-// AntivirusReport describes the security verification outcome for an installed ROM file.
 type AntivirusReport struct {
 	Status          string  `json:"status"`
 	ThreatName      *string `json:"threat_name,omitempty"`
@@ -29,7 +27,6 @@ type AntivirusReport struct {
 	Error           *string `json:"error,omitempty"`
 }
 
-// AntivirusEngineStatus summarizes the active local antivirus adapter state.
 type AntivirusEngineStatus struct {
 	Enabled         bool   `json:"enabled"`
 	Engine          string `json:"engine"`

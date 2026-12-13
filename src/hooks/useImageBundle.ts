@@ -34,7 +34,7 @@ export function useImageBundle(requests: ImageBundleRequest[]): {
       if (deduped.length >= MAX_IMAGE_BUNDLE_ITEMS) break;
     }
     return deduped;
-    // Keyed by normalized serialized signature so new array references with identical URLs never abort in-flight streams.
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rawSignature]);
 

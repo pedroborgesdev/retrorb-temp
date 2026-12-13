@@ -56,7 +56,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	// Validate console mappings against canonical console catalog if present.
 	resolvedCatalog := strings.TrimSpace(*catalogPath)
 	if resolvedCatalog == "" {
 		resolvedCatalog = config.Load().ConsoleCatalogPath

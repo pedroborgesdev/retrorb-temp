@@ -10,14 +10,10 @@ import (
 	"strings"
 )
 
-// Loader reads, decodes, and validates declarative provider manifests from a directory atomically.
 type Loader struct {
 	Dir string
 }
 
-// Load reads all regular .yaml/.yml files directly inside l.Dir in lexicographical order.
-// Subdirectories (such as examples/ or schema/) are skipped; symlinks, oversized files,
-// invalid manifests, or duplicate provider IDs fail the entire load atomically.
 func (l Loader) Load() ([]Manifest, error) {
 	if strings.TrimSpace(l.Dir) == "" {
 		return nil, &Error{
@@ -60,15 +56,13 @@ func (l Loader) Load() ([]Manifest, error) {
 			continue
 		}
 
-		// Skip subdirectories (e.g., examples/, schema/).
 		if info.IsDir() {
 			continue
 		}
 
 		ext := strings.ToLower(filepath.Ext(name))
 		if ext != ".yaml" && ext != ".yml" {
-			// Non-YAML regular files (such as README.md) are ignored,
-			// but symlinks with YAML extensions are explicitly rejected below.
+
 			continue
 		}
 
@@ -134,7 +128,6 @@ func (l Loader) Load() ([]Manifest, error) {
 	return manifests, nil
 }
 
-// LoadDir is a convenience wrapper around Loader{Dir: dir}.Load().
 func LoadDir(dir string) ([]Manifest, error) {
 	return Loader{Dir: dir}.Load()
 }

@@ -2,7 +2,6 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-/** Allows React Fast Refresh's inline preamble only during `vite` dev server, keeping production CSP strict. */
 function devCspHmrPlugin(): Plugin {
   return {
     name: 'dev-csp-hmr',

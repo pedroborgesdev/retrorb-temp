@@ -233,7 +233,6 @@ export function PageBackdropHost() {
     [],
   );
 
-  // Sync visual property changes on the same active image, or start exit when cleared.
   useEffect(() => {
     const prev = displayedRef.current;
     if (!activeSpecUsable) {
@@ -269,7 +268,6 @@ export function PageBackdropHost() {
     }
   }, [activeSpecUsable, animate]);
 
-  // If animations are disabled mid-transition, snap layers immediately.
   useEffect(() => {
     if (animate) return;
     setExiting(null);
@@ -287,7 +285,6 @@ export function PageBackdropHost() {
         activeSpecUsable.src !== displayed.spec.src),
   );
 
-  // Handle already-cached preload images cleanly without waiting for an extra onLoad event.
   useLayoutEffect(() => {
     if (!needsPreload || !activeSpecUsable) return;
     const img = preloadImgRef.current;
@@ -296,7 +293,6 @@ export function PageBackdropHost() {
     }
   }, [needsPreload, activeSpecUsable, commitLoaded]);
 
-  // Animate entering layer and simultaneously start fading out the exiting layer on the same frame.
   useEffect(() => {
     if (!displayed || displayed.visible) return;
     return scheduleDoubleFrame(() => {

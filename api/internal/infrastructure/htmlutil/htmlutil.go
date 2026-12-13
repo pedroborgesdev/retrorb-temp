@@ -12,12 +12,10 @@ import (
 
 var spaceCollapseRe = regexp.MustCompile(`\s+`)
 
-// ParseHTML parses an HTML document or fragment into a DOM tree.
 func ParseHTML(raw string) (*html.Node, error) {
 	return html.Parse(strings.NewReader(raw))
 }
 
-// FindFirst performs a depth-first search and returns the first matching element node.
 func FindFirst(root *html.Node, match func(*html.Node) bool) *html.Node {
 	if root == nil {
 		return nil
@@ -40,7 +38,6 @@ func FindFirst(root *html.Node, match func(*html.Node) bool) *html.Node {
 	return found
 }
 
-// FindAll collects all element nodes matching the predicate in document order.
 func FindAll(root *html.Node, match func(*html.Node) bool) []*html.Node {
 	if root == nil {
 		return nil
@@ -59,7 +56,6 @@ func FindAll(root *html.Node, match func(*html.Node) bool) []*html.Node {
 	return out
 }
 
-// Attr returns the named attribute value on node (case-insensitive).
 func Attr(node *html.Node, key string) (string, bool) {
 	if node == nil {
 		return "", false
@@ -73,7 +69,6 @@ func Attr(node *html.Node, key string) (string, bool) {
 	return "", false
 }
 
-// HasClass checks whether className is one of the space-separated classes on node.
 func HasClass(node *html.Node, className string) bool {
 	cls, ok := Attr(node, "class")
 	if !ok {
@@ -87,7 +82,6 @@ func HasClass(node *html.Node, className string) bool {
 	return false
 }
 
-// HasClassSubstring checks whether marker appears in the node's raw class attribute.
 func HasClassSubstring(node *html.Node, marker string) bool {
 	cls, ok := Attr(node, "class")
 	if !ok {
@@ -96,12 +90,10 @@ func HasClassSubstring(node *html.Node, marker string) bool {
 	return strings.Contains(cls, marker)
 }
 
-// CollapseSpaces normalizes whitespace runs to single spaces and trims ends.
 func CollapseSpaces(s string) string {
 	return strings.TrimSpace(spaceCollapseRe.ReplaceAllString(s, " "))
 }
 
-// Text extracts visible text within node, ignoring script/style/svg subtrees.
 func Text(node *html.Node) string {
 	if node == nil {
 		return ""
@@ -129,7 +121,6 @@ func Text(node *html.Node) string {
 	return CollapseSpaces(b.String())
 }
 
-// ParagraphText extracts visible text preserving <br> line breaks and <p> paragraph breaks.
 func ParagraphText(node *html.Node) string {
 	if node == nil {
 		return ""
@@ -169,7 +160,6 @@ func ParagraphText(node *html.Node) string {
 	return strings.Join(paragraphs, "\n\n")
 }
 
-// ExtractJSONLDVideoGame returns the first VideoGame schema object found in JSON-LD script tags.
 func ExtractJSONLDVideoGame(root *html.Node) map[string]any {
 	scripts := FindAll(root, func(n *html.Node) bool {
 		if n.Data != "script" {
@@ -227,7 +217,6 @@ func isVideoGameType(value any) bool {
 	return false
 }
 
-// SafeURLJoin resolves candidate relative to baseURL, returning empty string on parse failure.
 func SafeURLJoin(baseURL, candidate string) string {
 	base, err := url.Parse(baseURL)
 	if err != nil {
@@ -240,8 +229,6 @@ func SafeURLJoin(baseURL, candidate string) string {
 	return base.ResolveReference(ref).String()
 }
 
-// ValidateGameURL checks that rawURL uses HTTPS, belongs to domain (or optional www.<domain>),
-// has no credentials, custom port, control characters, backslash, fragment, or empty path.
 func ValidateGameURL(rawURL, domain string) bool {
 	if rawURL == "" || len(rawURL) > 2048 || strings.Contains(rawURL, "\\") {
 		return false
@@ -273,22 +260,4 @@ func ValidateGameURL(rawURL, domain string) bool {
 		return false
 	}
 	return true
-}
-
-// StrPtr returns a pointer to s when non-empty, or nil otherwise.
-func StrPtr(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-// IntPtr returns a pointer to v.
-func IntPtr(v int) *int {
-	return &v
-}
-
-// FloatPtr returns a pointer to v.
-func FloatPtr(v float64) *float64 {
-	return &v
 }

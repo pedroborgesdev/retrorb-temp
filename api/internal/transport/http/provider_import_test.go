@@ -70,7 +70,6 @@ func TestProviderImportReloadDelete_Lifecycle(t *testing.T) {
 		t.Fatalf("read example-roms.yaml: %v", err)
 	}
 
-	// 1. Starts empty with import_dir exposed
 	req := httptest.NewRequest(http.MethodGet, "/api/providers", nil)
 	req.Host = "127.0.0.1:5000"
 	rec := httptest.NewRecorder()
@@ -86,7 +85,6 @@ func TestProviderImportReloadDelete_Lifecycle(t *testing.T) {
 		t.Fatalf("unexpected initial providers response: %+v", initial)
 	}
 
-	// 2. Import via multipart form upload
 	var bodyBuf bytes.Buffer
 	writer := multipart.NewWriter(&bodyBuf)
 	part, err := writer.CreateFormFile("file", "custom.yaml")
@@ -122,7 +120,6 @@ func TestProviderImportReloadDelete_Lifecycle(t *testing.T) {
 		t.Fatalf("expected persisted YAML file on disk: %v", err)
 	}
 
-	// 3. Console catalog dynamically includes example_roms overlay on Game Boy Advance
 	conReq := httptest.NewRequest(http.MethodGet, "/api/consoles", nil)
 	conReq.Host = "127.0.0.1:5000"
 	conRec := httptest.NewRecorder()
@@ -148,7 +145,6 @@ func TestProviderImportReloadDelete_Lifecycle(t *testing.T) {
 		t.Fatal("expected example_roms in /api/consoles Game Boy Advance providers after import")
 	}
 
-	// 4. Reject invalid JSON YAML import cleanly with 400 and leave active providers intact
 	badJSON := `{"filename":"bad.yaml","yaml":"schema_version: 99\n"}`
 	badReq := httptest.NewRequest(http.MethodPost, "/api/providers/import", strings.NewReader(badJSON))
 	badReq.Host = "127.0.0.1:5000"
@@ -159,7 +155,6 @@ func TestProviderImportReloadDelete_Lifecycle(t *testing.T) {
 		t.Fatalf("expected 400 on invalid YAML import, got %d body=%s", badRec.Code, badRec.Body.String())
 	}
 
-	// 5. Reload directory
 	reloadReq := httptest.NewRequest(http.MethodPost, "/api/providers/reload", nil)
 	reloadReq.Host = "127.0.0.1:5000"
 	reloadRec := httptest.NewRecorder()
@@ -178,7 +173,6 @@ func TestProviderImportReloadDelete_Lifecycle(t *testing.T) {
 		t.Fatalf("expected logo URL to survive reload: %+v", reloaded)
 	}
 
-	// 6. Delete provider and verify disk + runtime state are updated
 	delReq := httptest.NewRequest(http.MethodDelete, "/api/providers/example_roms", nil)
 	delReq.Host = "127.0.0.1:5000"
 	delRec := httptest.NewRecorder()
@@ -197,7 +191,6 @@ func TestProviderImportReloadDelete_Lifecycle(t *testing.T) {
 		t.Fatalf("expected example_roms.yaml to be deleted from disk, stat err=%v", err)
 	}
 
-	// 7. Deleting missing provider returns 404
 	missReq := httptest.NewRequest(http.MethodDelete, "/api/providers/example_roms", nil)
 	missReq.Host = "127.0.0.1:5000"
 	missRec := httptest.NewRecorder()

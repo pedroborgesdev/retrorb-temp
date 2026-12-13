@@ -12,19 +12,16 @@ import (
 	"retrorb/api/internal/infrastructure/netsec"
 )
 
-// TemplateScope defines which placeholders are permitted when expanding a request template.
 type TemplateScope int
 
 const (
-	// ScopeSearch allows {{query}} and {{page}} in path and query templates.
 	ScopeSearch TemplateScope = iota
-	// ScopeConsoleSearch allows {{query}}, {{page}}, and {{console}} in path and query templates.
+
 	ScopeConsoleSearch
-	// ScopeDetails allows only URL == "{{game_url}}".
+
 	ScopeDetails
 )
 
-// TemplateVars carries runtime values for allowed URL placeholders.
 type TemplateVars struct {
 	Query   string
 	Page    int
@@ -32,7 +29,6 @@ type TemplateVars struct {
 	GameURL string
 }
 
-// RequestTemplate describes the URL components of a declarative GET or POST request.
 type RequestTemplate struct {
 	Method          string
 	Path            string
@@ -42,8 +38,6 @@ type RequestTemplate struct {
 	OmitPageOnFirst bool
 }
 
-// ExpandRequestURL expands tmpl against baseURL using component-level escaping.
-// It never performs raw substitution over a full URL string before parsing.
 func ExpandRequestURL(baseURL string, tmpl RequestTemplate, scope TemplateScope, vars TemplateVars) (string, error) {
 	parsedBase, err := validateBaseURL(baseURL)
 	if err != nil {
@@ -113,8 +107,6 @@ func ExpandRequestURL(baseURL string, tmpl RequestTemplate, scope TemplateScope,
 	return finalURL, nil
 }
 
-// ExpandConsolePath expands only {{console}} in pathTemplate against baseURL.
-// It is used when compiling console_search mappings into domain.ConsoleProvider.
 func ExpandConsolePath(baseURL string, pathTemplate string, consoleValue string) (string, error) {
 	parsedBase, err := validateBaseURL(baseURL)
 	if err != nil {
@@ -457,7 +449,6 @@ func containsControlChars(s string) bool {
 	return false
 }
 
-// ExpandDynamicTemplate substitutes {{var_name}}, {{now_ms}}, and {{md5_now_ms}} placeholders.
 func ExpandDynamicTemplate(tmpl string, vars map[string]string) string {
 	if tmpl == "" || !strings.Contains(tmpl, "{{") {
 		return tmpl
@@ -499,8 +490,6 @@ func ExpandDynamicTemplate(tmpl string, vars map[string]string) string {
 	return out.String()
 }
 
-// ExpandStepRequest builds a validated HTTPS URL, query, form body, and extra headers
-// for a declarative pipeline step while enforcing exact navigation-host boundaries.
 func ExpandStepRequest(
 	baseURL string,
 	req RequestSpec,

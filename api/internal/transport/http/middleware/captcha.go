@@ -14,8 +14,6 @@ const (
 	maxCaptchaAPIKeyBytes = 4096
 )
 
-// CaptchaCredential moves the local UI credential into request context without exposing it
-// to provider URLs, logs, query strings, or declarative template variables.
 func CaptchaCredential() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		key := strings.TrimSpace(c.GetHeader(CaptchaAPIKeyHeader))

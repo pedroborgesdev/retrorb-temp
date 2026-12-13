@@ -12,12 +12,10 @@ import (
 
 const maxClientLogBatch = 100
 
-// LogHandler exposes persistent application logs and client telemetry ingestion.
 type LogHandler struct {
 	store *applog.Store
 }
 
-// NewLogHandler constructs a LogHandler backed by store.
 func NewLogHandler(store *applog.Store) *LogHandler {
 	return &LogHandler{store: store}
 }
@@ -35,7 +33,6 @@ type clientLogBatchRequest struct {
 	Events []clientLogEvent `json:"events"`
 }
 
-// List returns filtered persistent logs newest-first.
 func (h *LogHandler) List(c *gin.Context) {
 	if h == nil || h.store == nil {
 		c.JSON(http.StatusOK, applog.QueryResult{Entries: []applog.Entry{}})
@@ -65,7 +62,6 @@ func (h *LogHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
-// IngestClient records batched UI events (clicks, navigation, client errors) into the shared .log file.
 func (h *LogHandler) IngestClient(c *gin.Context) {
 	var req clientLogBatchRequest
 	if err := c.ShouldBindJSON(&req); err != nil || len(req.Events) == 0 {
@@ -111,7 +107,6 @@ func (h *LogHandler) IngestClient(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{"accepted": accepted})
 }
 
-// Clear truncates the active .log file and clears the in-memory log buffer.
 func (h *LogHandler) Clear(c *gin.Context) {
 	if h == nil || h.store == nil {
 		c.JSON(http.StatusOK, gin.H{"status": "cleared"})

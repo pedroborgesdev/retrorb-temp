@@ -12,7 +12,6 @@ export const emulationEnvironmentSchema = z.object({
   supported: z.boolean(),
   unsupported_note: z.string().optional(),
 });
-export type EmulationEnvironment = z.infer<typeof emulationEnvironmentSchema>;
 
 export const runtimeVersionSchema = z.object({
   version: z.string(),
@@ -35,7 +34,6 @@ export const runtimeVersionSchema = z.object({
   is_repairable: z.boolean().optional(),
   legacy_note: z.string().optional(),
 });
-export type RuntimeVersionInfo = z.infer<typeof runtimeVersionSchema>;
 
 export const runtimeStatusResponseSchema = z.object({
   environment: emulationEnvironmentSchema,
@@ -51,7 +49,6 @@ export const runtimeStatusResponseSchema = z.object({
   core_info_installed: z.boolean(),
   autoconfig_installed: z.boolean(),
 });
-export type RuntimeStatusResponse = z.infer<typeof runtimeStatusResponseSchema>;
 
 export const coreVersionSchema = z.object({
   core_id: z.string(),
@@ -133,7 +130,6 @@ export const emulationCoresResponseSchema = z.object({
   cores: z.array(coreSummarySchema).nullable().transform((v) => v ?? []),
   offline_notice: z.string().optional(),
 });
-export type EmulationCoresResponse = z.infer<typeof emulationCoresResponseSchema>;
 
 export const coreVersionsResponseSchema = z.object({
   core: coreSummarySchema,
@@ -142,7 +138,6 @@ export const coreVersionsResponseSchema = z.object({
   preferred_version_key: z.string().optional(),
   offline_notice: z.string().optional(),
 });
-export type CoreVersionsResponse = z.infer<typeof coreVersionsResponseSchema>;
 
 export const emulationStorageResponseSchema = z.object({
   emulators_dir: z.string(),
@@ -155,7 +150,6 @@ export const emulationStorageResponseSchema = z.object({
   core_version_count: z.number().int().nonnegative(),
   firmware_count: z.number().int().nonnegative(),
 });
-export type EmulationStorageResponse = z.infer<typeof emulationStorageResponseSchema>;
 
 export const emulationUpdateItemSchema = z.object({
   kind: z.string(),
@@ -186,7 +180,6 @@ export const firmwareCatalogResponseSchema = z.object({
   items: z.array(firmwareRequirementSchema).nullable().transform((v) => v ?? []),
   disk_bytes: z.number().nonnegative(),
 });
-export type FirmwareCatalogResponse = z.infer<typeof firmwareCatalogResponseSchema>;
 
 export const gameEmulationManifestSchema = z.object({
   schemaVersion: z.number().int(),
@@ -243,7 +236,6 @@ export const gameProfileSummarySchema = z.object({
   runtime_installed: z.boolean(),
   missing_note: z.string().optional(),
 });
-export type GameProfileSummary = z.infer<typeof gameProfileSummarySchema>;
 
 export const gameProfilesResponseSchema = z.object({
   game_code: z.string(),
@@ -258,7 +250,6 @@ export const gameProfilesResponseSchema = z.object({
   compatible_cores: z.array(coreSummarySchema).nullable().transform((v) => v ?? []),
   missing_firmware: z.array(firmwareRequirementSchema).nullable().optional(),
 });
-export type GameProfilesResponse = z.infer<typeof gameProfilesResponseSchema>;
 
 export const saveConflictDetailsSchema = z.object({
   conflict: z.boolean(),
@@ -286,7 +277,7 @@ export const switchGameProfileResponseSchema = z.object({
   backup_dir: z.string().optional(),
   conflict: saveConflictDetailsSchema.nullable().optional(),
 });
-export type SwitchGameProfileResponse = z.infer<typeof switchGameProfileResponseSchema>;
+type SwitchGameProfileResponse = z.infer<typeof switchGameProfileResponseSchema>;
 
 export const emulationStepStatusSchema = z.object({
   id: z.string(),
@@ -295,7 +286,6 @@ export const emulationStepStatusSchema = z.object({
   detail: z.string().optional(),
   progress_percent: z.number().optional(),
 });
-export type EmulationStepStatus = z.infer<typeof emulationStepStatusSchema>;
 
 export const gameEmulationStatusSchema = z.object({
   game_code: z.string(),
@@ -359,12 +349,10 @@ export const supportBundleInfoSchema = z.object({
   updated_at: z.string().optional(),
   path: z.string().optional(),
 });
-export type SupportBundleInfo = z.infer<typeof supportBundleInfoSchema>;
 
 export const supportBundlesResponseSchema = z.object({
   bundles: z.array(supportBundleInfoSchema).nullable().transform((v) => v ?? []),
 });
-export type SupportBundlesResponse = z.infer<typeof supportBundlesResponseSchema>;
 
 export class EmulationConflictError extends ApiError {
   constructor(
@@ -560,7 +548,7 @@ export function subscribeEmulationEvents(onEvent: (evt: EmulationEvent) => void)
         onEvent(parsed.data);
       }
     } catch {
-      // Ignore malformed SSE frames.
+
     }
   };
   for (const name of ['game_status', 'install_progress', 'update_progress', 'storage_updated', 'message']) {

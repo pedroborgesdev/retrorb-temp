@@ -677,7 +677,6 @@ func TestPlugAndPlayFifthProvider_SearchConsoleGameAndRomCode(t *testing.T) {
 
 	reg := providers.NewRegistry(fifth)
 
-	// Custom catalog containing the 5th provider validates cleanly through NewFileRepositoryForRegistry
 	tmpDir := t.TempDir()
 	catFile := filepath.Join(tmpDir, "consoles.json")
 	catJSON := `{"consoles":[{"name":"Game Boy Advance","correlative_names":["GBA"],"providers":[{"name":"customsrc","console_name":"GBA","consult":{"method":"GET","url":"https://customroms.example/list","params":{"sys":"GBA"},"search":{"param":"keyword"},"pagination":{"mode":"query","page_param":"p"}}}]}]}`
@@ -976,7 +975,7 @@ func TestSearchService_ConsoleSearchRestoresCanonicalNameWhenMappingUsesShortCod
 				domain: "custom.example",
 			},
 			consoleSearchFn: func(_ context.Context, _ domain.ConsoleEntry, _ domain.ConsoleProvider, _ string, page int) (domain.SearchPage, error) {
-				// Simulate a provider returning Console == nil (e.g. Vimm search table)
+
 				return domain.SearchPage{
 					Results: []domain.SearchResult{{Title: &title, URL: &gameURL}},
 					Page:    page,
@@ -1149,7 +1148,7 @@ func TestSearchAndGameService_LaunchBoxEnricherPolicyAndStagePreservation(t *tes
 	if enricher.lastHint.Platform != "Game Boy Advance" {
 		t.Fatalf("expected platform hint forwarded, got %+v", enricher.lastHint)
 	}
-	// LaunchBox overrides Name/Description, provider Publisher fallback & Downloads link/ROM code remain intact
+
 	if resp.Game.Description == nil || *resp.Game.Description != "LaunchBox canonical overview" {
 		t.Fatalf("expected LaunchBox description, got %v", resp.Game.Description)
 	}
@@ -1160,7 +1159,6 @@ func TestSearchAndGameService_LaunchBoxEnricherPolicyAndStagePreservation(t *tes
 		t.Fatalf("expected provider DownloadDetails + RO code preserved, got %+v", resp.Game.Downloads)
 	}
 
-	// Global search enriches per-source results (for by_provider mode) while keeping grouped variants raw.
 	globalResp, err := searchSvc.Search(context.Background(), domain.ConsoleQuery{Query: "sapphire", Page: 1})
 	if err != nil {
 		t.Fatalf("global Search failed: %v", err)
@@ -1188,7 +1186,6 @@ func TestSearchAndGameService_LaunchBoxEnricherPolicyAndStagePreservation(t *tes
 		t.Fatalf("expected grouped variant to preserve raw provider title/icon, got %+v", globalResp.Groups)
 	}
 
-	// Console-filtered search also enriches per-source results.
 	vimmURL := "https://vimm.net/vault/5627"
 	vimmConsoleProv := customConsoleProvider{
 		fakeProvider: fakeProvider{id: "vimm_flaresolverr", label: "Vimm", domain: "vimm.net"},
@@ -1253,7 +1250,6 @@ func TestLocalCache_SearchGameMetaWithoutDownloadsAndAI(t *testing.T) {
 	}
 	defer localCache.Close()
 
-	// 1. SearchService caches successful provider pages and skips cache when Refresh=true.
 	var searchCalls atomic.Int32
 	title := "Chrono Trigger"
 	gameURL := "https://romsfun.com/roms/snes/chrono.html"
@@ -1303,7 +1299,6 @@ func TestLocalCache_SearchGameMetaWithoutDownloadsAndAI(t *testing.T) {
 		t.Fatalf("expected Refresh=true to bypass cache and hit upstream again, got %d", searchCalls.Load())
 	}
 
-	// 2. GameService caches metadata WITHOUT download links, emits cached details first, and fetches fresh downloads.
 	gameSvc := NewGameService(reg, nil).WithCache(localCache)
 	if _, err := gameSvc.GetDetails(ctx, "romsfun", gameURL); err != nil {
 		t.Fatalf("first GetDetails failed: %v", err)
@@ -1317,7 +1312,6 @@ func TestLocalCache_SearchGameMetaWithoutDownloadsAndAI(t *testing.T) {
 		t.Fatalf("download links must NEVER be persisted in localCache, got %+v", storedMeta.Downloads)
 	}
 
-	// Force clear RAM cache so second StreamDetails hits disk cache.GameService emits cached details immediately.
 	gameSvc.ClearCache()
 	var stageOrder []string
 	var firstStageHasDownloads bool
@@ -1337,7 +1331,6 @@ func TestLocalCache_SearchGameMetaWithoutDownloadsAndAI(t *testing.T) {
 		t.Fatalf("expected fresh live downloads on final stage, got %+v", resp.Game.Downloads)
 	}
 
-	// 3. AIService caches description and bypasses cache on ForceRefresh=true.
 	aiClient := &fakeCachedAIClient{}
 	aiSvc := NewAIService(aiClient, "hf_server_token").WithCache(localCache)
 	if _, err := aiSvc.DescribeGame(ctx, domain.DescribeRequest{Provider: "api", Title: &title}); err != nil {
@@ -1356,7 +1349,6 @@ func TestLocalCache_SearchGameMetaWithoutDownloadsAndAI(t *testing.T) {
 		t.Fatalf("expected ForceRefresh=true to invoke AI again, got %d", aiClient.calls.Load())
 	}
 
-	// Exact cached input is served without a token; changing models must not reuse it.
 	aiNoToken := NewAIService(&fakeCachedAIClient{}, "").WithCache(localCache)
 	requestedModel := ""
 	cachedResp, err := aiNoToken.DescribeGame(ctx, domain.DescribeRequest{Provider: "api", Title: &title, Model: &requestedModel})
@@ -1577,7 +1569,7 @@ func TestGameServiceDoesNotCacheFailedProbeResponses(t *testing.T) {
 	}
 
 	opener := fakeDownloadOpener(func(_ context.Context, _ string, _ ports.OpenPinnedOptions) (io.ReadCloser, int, http.Header, error) {
-		// Fail once with non-transient 403 (no single-slot retry) on the first GetDetails call.
+
 		if probeCalls.Add(1) == 1 {
 			return nil, 0, nil, domain.BadGateway("The remote server rejected the download (HTTP 403).", &netsec.RemoteHTTPStatusError{StatusCode: http.StatusForbidden})
 		}

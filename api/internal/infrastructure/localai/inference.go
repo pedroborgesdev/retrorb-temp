@@ -63,7 +63,7 @@ func (r *engineRuntime) infer(ctx context.Context, input domain.DescriptionInput
 			"max_tokens":     localMaxTokens,
 			"stream":         false,
 			"cache_prompt":   false,
-			// Constrain the opening heading; the model still writes its own prose.
+
 			"grammar": grammar,
 		}
 		raw, err := json.Marshal(payload)

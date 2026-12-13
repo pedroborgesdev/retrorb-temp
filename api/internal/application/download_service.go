@@ -15,13 +15,11 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// DownloadService resolves file download targets and opens safe pinned streams.
 type DownloadService struct {
 	registry ports.ProviderRegistry
 	opener   ports.DownloadOpener
 }
 
-// NewDownloadService constructs a DownloadService with injected registry and downloader.
 func NewDownloadService(registry ports.ProviderRegistry, opener ports.DownloadOpener) *DownloadService {
 	return &DownloadService{
 		registry: registry,
@@ -29,7 +27,6 @@ func NewDownloadService(registry ports.ProviderRegistry, opener ports.DownloadOp
 	}
 }
 
-// ResolveTarget validates parameters, resolves the provider download URL/method, and returns HTTP metadata for download engines.
 func (s *DownloadService) ResolveTarget(
 	ctx context.Context,
 	source, gameURL string,
@@ -108,7 +105,6 @@ func (s *DownloadService) ResolveTarget(
 	}, nil
 }
 
-// OpenDownload validates parameters, resolves the provider file, and opens a DNS-pinned remote stream.
 func (s *DownloadService) OpenDownload(
 	ctx context.Context,
 	source, gameURL string,

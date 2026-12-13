@@ -2,31 +2,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/**
- * @typedef {{
- *   dataDir: string;
- *   romsDir: string;
- *   emulatorsDir: string;
- *   pluginsDir: string;
- *   logsDir: string;
- *   catalogPath: string;
- *   apiBinaryPath: string;
- * }} RetrorbPaths
- *
- * @typedef {{
- *   appDataDir: string;
- *   appPath: string;
- *   resourcesPath: string;
- *   isPackaged: boolean;
- *   platform?: NodeJS.Platform;
- *   env?: NodeJS.ProcessEnv;
- * }} ResolvePathsOptions
- */
-
-/**
- * @param {ResolvePathsOptions} opts
- * @returns {RetrorbPaths}
- */
 export function resolveRetrorbPaths(opts) {
   const env = opts.env ?? process.env;
   const platform = opts.platform ?? process.platform;
@@ -56,10 +31,6 @@ export function resolveRetrorbPaths(opts) {
   };
 }
 
-/**
- * @param {RetrorbPaths} paths
- * @returns {void}
- */
 export function ensureRetrorbDirectories(paths) {
   for (const dir of [paths.dataDir, paths.romsDir, paths.emulatorsDir, paths.pluginsDir, paths.logsDir]) {
     if (!dir) continue;
@@ -67,20 +38,10 @@ export function ensureRetrorbDirectories(paths) {
   }
 }
 
-/**
- * @param {string} root
- * @param {string} candidate
- * @returns {boolean}
- */
 function withinRoot(root, candidate) {
   return candidate === root || candidate.startsWith(root + path.sep);
 }
 
-/**
- * @param {string} candidate
- * @param {string[]} allowedRoots
- * @returns {boolean}
- */
 export function isWithinAllowedDirs(candidate, allowedRoots) {
   const target = path.resolve(candidate);
   const existsTarget = fs.existsSync(target);

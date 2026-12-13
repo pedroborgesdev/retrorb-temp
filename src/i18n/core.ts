@@ -2,28 +2,24 @@ import { createTranslator } from './index';
 
 const coreMessages = {
   'pt-BR': {
-    // Library store notices
+
     'library.notice.saved': 'Jogo salvo na biblioteca.',
     'library.notice.removed': 'Jogo removido da biblioteca.',
 
-    // ErrorBoundary
     'errorBoundary.title': 'Não foi possível exibir esta página.',
     'errorBoundary.description': 'Recarregue para tentar novamente. Seus dados locais serão preservados.',
     'errorBoundary.reload': 'Recarregar',
 
-    // Accent colors
     'accent.brand': 'laranja da logo',
     'accent.coral': 'coral da logo',
     'accent.blue': 'azul',
     'accent.green': 'verde',
 
-    // Title bar
     'titlebar.minimize': 'Minimizar',
     'titlebar.maximize': 'Maximizar ou restaurar',
     'titlebar.close': 'Fechar janela',
     'titlebar.webEdition': 'Edição web',
 
-    // Navigation & shell
     'nav.mainMenu': 'Menu principal',
     'nav.homeAria': 'Retrorb — Início',
     'nav.primaryNav': 'Navegação principal',
@@ -42,8 +38,10 @@ const coreMessages = {
     'nav.collapseNav': 'Recolher navegação',
     'nav.expandNav': 'Expandir navegação',
     'nav.collapseMenu': 'Recolher menu',
+    'nav.discordTitle': 'Discord do Retrorb',
+    'nav.discordDescription': 'Entre no nosso servidor',
+    'nav.discordAria': 'Entrar no servidor do Discord do Retrorb',
 
-    // Header
     'header.back': 'Voltar',
     'header.backTitle': 'Voltar (Alt+←)',
     'header.forward': 'Avançar',
@@ -54,7 +52,6 @@ const coreMessages = {
     'header.submitSearchTitle': 'Buscar (Enter)',
     'header.invalidRomCode': 'Código de ROM inválido.',
 
-    // Shell notices & accessibility
     'shell.skipToContent': 'Ir para o conteúdo',
     'shell.closeNotice': 'Fechar aviso',
     'shell.storageUnavailable': 'O armazenamento local está indisponível. As alterações durarão apenas nesta sessão.',
@@ -62,18 +59,15 @@ const coreMessages = {
     'shell.downloadQuarantinedNotice': 'Risco detectado em {{title}}: arquivo movido para quarentena.',
     'shell.downloadVerifiedNotice': '{{title}} verificado (seguro) e adicionado à biblioteca.',
 
-    // Shared UI components
     'ui.imageUnavailable': 'Imagem indisponível',
     'ui.retry': 'Tentar novamente',
     'ui.loading': 'Carregando…',
     'ui.close': 'Fechar',
 
-    // Listbox
     'listbox.all': 'Todos',
     'listbox.none': 'Nenhum',
     'listbox.selectedCount': '{{count}} selecionados',
 
-    // Pagination
     'pagination.of': 'de',
     'pagination.pageLabel': 'Página',
     'pagination.pageAria': 'Página {{page}}',
@@ -83,7 +77,6 @@ const coreMessages = {
     'pagination.nextAria': 'Próxima página',
     'pagination.next': 'Próxima',
 
-    // Console / Gamepad navigation HUD
     'gamepad.controlsAria': 'Comandos do controle',
     'gamepad.confirm': 'Confirmar',
     'gamepad.select': 'Selecionar',
@@ -92,7 +85,6 @@ const coreMessages = {
     'gamepad.optionsHint': '↑ / ↓ · Opções',
     'gamepad.tabsHint': 'LB / RB · Abas',
 
-    // API & Desktop fallback errors
     'api.networkError': 'Não foi possível conectar à API. Verifique se o servidor está em execução.',
     'api.httpError': 'A consulta falhou (HTTP {{status}}).',
     'api.invalidFormat': 'A API retornou dados em um formato inesperado.',
@@ -101,7 +93,6 @@ const coreMessages = {
     'desktop.localDownloadsOnly': 'Downloads locais só estão disponíveis no aplicativo.',
     'desktop.linkUnavailable': 'Este link não está disponível.',
 
-    // Settings page
     'settings.eyebrow': 'Do seu jeito',
     'settings.title': 'Configurações',
     'settings.description': 'Personalize sua experiência no Retrorb.',
@@ -174,7 +165,6 @@ const coreMessages = {
     'settings.cat.updates': 'Atualizações',
     'settings.cat.about': 'Sobre',
 
-    // Settings: General
     'settings.general.autostartTitle': 'Iniciar com o sistema',
     'settings.general.autostartDesc': 'A inicialização automática ainda não está integrada ao ambiente desktop.',
     'settings.general.unavailable': 'Indisponível',
@@ -188,7 +178,6 @@ const coreMessages = {
     'settings.general.clearingCache': 'Limpando…',
     'settings.general.clearCache': 'Limpar cache',
 
-    // Settings: Language
     'settings.language.title': 'Idioma da interface',
     'settings.language.description': 'Escolha o idioma usado em todo o Retrorb. A alteração é aplicada instantaneamente.',
     'settings.language.active': 'Ativo',
@@ -199,7 +188,6 @@ const coreMessages = {
     'settings.language.noteTitle': 'Conteúdo das fontes',
     'settings.language.noteDesc': 'Títulos de jogos, nomes de consoles e descrições vindas dos provedores permanecem no idioma original de cada fonte.',
 
-    // Settings: Appearance
     'settings.appearance.themeTitle': 'Tema',
     'settings.appearance.themeDesc': 'Escolha a aparência da interface.',
     'settings.appearance.themeDark': 'Escuro',
@@ -220,14 +208,12 @@ const coreMessages = {
     'settings.appearance.scaleIncreaseAria': 'Aumentar escala da interface',
     'settings.appearance.scaleReset': 'Restaurar 1.00x',
 
-    // Settings: Performance
     'settings.performance.animationsTitle': 'Animações da interface',
     'settings.performance.animationsDesc': 'Desative para remover todas as animações, transições, rolagem suave e efeitos visuais em todo o aplicativo, priorizando fluidez e menor uso de CPU/GPU.',
     'settings.performance.enabled': 'Ativadas',
     'settings.performance.disabled': 'Desativadas',
     'settings.performance.toggleAria': 'Ativar animações da interface',
 
-    // Settings: Downloads
     'settings.downloads.folderTitle': 'Pasta de destino',
     'settings.downloads.folderDescDesktop': 'Os pacotes são gravados na pasta retrorb/roms/ dentro dos dados do usuário, sem extração.',
     'settings.downloads.folderDescWeb': 'Na edição web, o navegador escolhe a pasta e salva o arquivo sem sair da página do jogo.',
@@ -238,7 +224,6 @@ const coreMessages = {
     'settings.downloads.progressDesktopBadge': 'Na tela Downloads',
     'settings.downloads.progressWebBadge': 'No navegador',
 
-    // Settings: Sources
     'settings.sources.manageTitle': 'Gerenciar arquivos .yaml',
     'settings.sources.manageDesc': 'Importe novos provedores declarativos, recarregue a pasta monitorada ou remova fontes existentes.',
     'settings.sources.manageButton': 'Gerenciar e importar fontes YAML',
@@ -252,7 +237,6 @@ const coreMessages = {
     'settings.sources.exploreAria': 'Explorar jogos de {{label}}',
     'settings.sources.explore': 'Explorar',
 
-    // Settings: CAPTCHAS
     'settings.captchas.intro': 'Algumas fontes protegem páginas com Cloudflare Turnstile; outras exigem verificação em arquivos específicos. A chave abaixo é usada nos desafios declarados pelos manifestos. Fontes com CAPTCHA obrigatório precisam dela para funcionar. Nos downloads opcionais, a verificação tenta liberar os arquivos automaticamente ao carregar os detalhes do jogo. A chave fica salva apenas neste perfil local e nunca é enviada ao site da fonte.',
     'settings.captchas.keyTitle': 'Chave da API 2Captcha',
     'settings.captchas.keyDesc': 'Usada por fontes YAML que declaram captcha.solver: 2captcha ou network.download_challenge.resolver: browser_2captcha. O serviço pode cobrar por desafio resolvido.',
@@ -263,7 +247,6 @@ const coreMessages = {
     'settings.captchas.configured': 'Resolvedor configurado',
     'settings.captchas.notConfigured': 'Chave não configurada',
 
-    // Settings: AI
     'settings.ai.hfKeyTitle': 'Chave do Hugging Face',
     'settings.ai.hfKeyDesc': 'Usada pelo backend local para consultar o Inference Router do Hugging Face ao gerar descrições na página do jogo. Fica salva apenas neste navegador.',
     'settings.ai.configured': 'Configurada',
@@ -275,7 +258,6 @@ const coreMessages = {
     'settings.ai.restoreDefaultModel': 'Restaurar modelo padrão',
     'settings.ai.defaultSuffix': ' · padrão',
 
-    // Settings: About
     'settings.about.appDesc': 'Um lugar para encontrar, organizar e redescobrir seus jogos retrô.',
     'settings.about.yourDataTitle': 'Seus dados',
     'settings.about.yourDataDesc': 'Biblioteca e preferências ficam no armazenamento local deste perfil. Limpar os dados do navegador remove essa coleção.',
@@ -292,7 +274,6 @@ const coreMessages = {
     'settings.about.emulatorsFolderTitle': 'Pasta de emuladores',
     'settings.about.emulatorsFolderDesc': 'Runtimes, cores, BIOS e assets do RetroArch em emulators/.',
 
-    // Settings: Updates
     'settings.updates.versionTitle': 'Versão atual',
     'settings.updates.statusIdle': 'Pronto para verificar atualizações via GitHub Releases.',
     'settings.updates.statusChecking': 'Verificando novas versões no GitHub Releases…',
@@ -319,7 +300,6 @@ const coreMessages = {
     'settings.updates.blockedDownloadsActive': 'Aguarde ou pause os downloads ativos antes de reiniciar para atualizar.',
     'settings.updates.webUnavailable': 'Atualizações automáticas estão disponíveis apenas no aplicativo desktop.',
 
-    // AppShell update banner
     'updater.bannerAvailable': 'Nova versão {{version}} do Retrorb disponível.',
     'updater.bannerDownloaded': 'Atualização {{version}} baixada e pronta para aplicar.',
     'updater.bannerDownload': 'Baixar',
@@ -327,7 +307,6 @@ const coreMessages = {
     'updater.bannerDetails': 'Detalhes',
     'updater.bannerDismiss': 'Dispensar aviso de atualização',
 
-    // Logs & observability
     'logs.title': 'Logs e Rastreabilidade',
     'logs.fileLabel': 'Arquivo',
     'logs.autoRefresh': 'Ao vivo',
@@ -388,6 +367,9 @@ const coreMessages = {
     'nav.collapseNav': 'Collapse navigation',
     'nav.expandNav': 'Expand navigation',
     'nav.collapseMenu': 'Collapse menu',
+    'nav.discordTitle': 'Retrorb Discord',
+    'nav.discordDescription': 'Join our community server',
+    'nav.discordAria': 'Join the Retrorb Discord server',
 
     'header.back': 'Back',
     'header.backTitle': 'Back (Alt+←)',
@@ -621,7 +603,6 @@ const coreMessages = {
     'settings.about.emulatorsFolderTitle': 'Emulators folder',
     'settings.about.emulatorsFolderDesc': 'RetroArch runtimes, cores, BIOS, and assets under emulators/.',
 
-    // Settings: Updates
     'settings.updates.versionTitle': 'Current version',
     'settings.updates.statusIdle': 'Ready to check for updates via GitHub Releases.',
     'settings.updates.statusChecking': 'Checking for new releases on GitHub…',
@@ -648,7 +629,6 @@ const coreMessages = {
     'settings.updates.blockedDownloadsActive': 'Wait for or pause active downloads before restarting to apply the update.',
     'settings.updates.webUnavailable': 'Automatic updates are only available in the desktop app.',
 
-    // AppShell update banner
     'updater.bannerAvailable': 'Retrorb {{version}} is available.',
     'updater.bannerDownloaded': 'Update {{version}} downloaded and ready to install.',
     'updater.bannerDownload': 'Download',
@@ -656,7 +636,6 @@ const coreMessages = {
     'updater.bannerDetails': 'Details',
     'updater.bannerDismiss': 'Dismiss update notice',
 
-    // Logs & observability
     'logs.title': 'Logs & Traceability',
     'logs.fileLabel': 'File',
     'logs.autoRefresh': 'Live',
@@ -717,6 +696,9 @@ const coreMessages = {
     'nav.collapseNav': 'Contraer navegación',
     'nav.expandNav': 'Expandir navegación',
     'nav.collapseMenu': 'Contraer menú',
+    'nav.discordTitle': 'Discord de Retrorb',
+    'nav.discordDescription': 'Únete a nuestro servidor',
+    'nav.discordAria': 'Unirse al servidor de Discord de Retrorb',
 
     'header.back': 'Atrás',
     'header.backTitle': 'Atrás (Alt+←)',
@@ -950,7 +932,6 @@ const coreMessages = {
     'settings.about.emulatorsFolderTitle': 'Carpeta de emuladores',
     'settings.about.emulatorsFolderDesc': 'Runtimes, cores, BIOS y recursos de RetroArch en emulators/.',
 
-    // Settings: Updates
     'settings.updates.versionTitle': 'Versión actual',
     'settings.updates.statusIdle': 'Listo para comprobar actualizaciones en GitHub Releases.',
     'settings.updates.statusChecking': 'Comprobando nuevas versiones en GitHub Releases…',
@@ -977,7 +958,6 @@ const coreMessages = {
     'settings.updates.blockedDownloadsActive': 'Espera o pausa las descargas activas antes de reiniciar para actualizar.',
     'settings.updates.webUnavailable': 'Las actualizaciones automáticas solo están disponibles en la aplicación de escritorio.',
 
-    // AppShell update banner
     'updater.bannerAvailable': 'Nueva versión {{version}} de Retrorb disponible.',
     'updater.bannerDownloaded': 'Actualización {{version}} descargada y lista para aplicar.',
     'updater.bannerDownload': 'Descargar',
@@ -985,7 +965,6 @@ const coreMessages = {
     'updater.bannerDetails': 'Detalles',
     'updater.bannerDismiss': 'Descartar aviso de actualización',
 
-    // Logs & observability
     'logs.title': 'Registros y Trazabilidad',
     'logs.fileLabel': 'Archivo',
     'logs.autoRefresh': 'En vivo',
@@ -1046,6 +1025,9 @@ const coreMessages = {
     'nav.collapseNav': 'Navigation einklappen',
     'nav.expandNav': 'Navigation ausklappen',
     'nav.collapseMenu': 'Menü einklappen',
+    'nav.discordTitle': 'Retrorb Discord',
+    'nav.discordDescription': 'Tritt unserem Server bei',
+    'nav.discordAria': 'Dem Retrorb Discord-Server beitreten',
 
     'header.back': 'Zurück',
     'header.backTitle': 'Zurück (Alt+←)',
@@ -1279,7 +1261,6 @@ const coreMessages = {
     'settings.about.emulatorsFolderTitle': 'Emulatoren-Ordner',
     'settings.about.emulatorsFolderDesc': 'RetroArch-Runtimes, Cores, BIOS und Assets unter emulators/.',
 
-    // Settings: Updates
     'settings.updates.versionTitle': 'Aktuelle Version',
     'settings.updates.statusIdle': 'Bereit, über GitHub Releases nach Updates zu suchen.',
     'settings.updates.statusChecking': 'Suche nach neuen Versionen auf GitHub Releases…',
@@ -1306,7 +1287,6 @@ const coreMessages = {
     'settings.updates.blockedDownloadsActive': 'Warte auf aktive Downloads oder pausiere sie, bevor du neu startest.',
     'settings.updates.webUnavailable': 'Automatische Updates sind nur in der Desktop-App verfügbar.',
 
-    // AppShell update banner
     'updater.bannerAvailable': 'Retrorb {{version}} ist verfügbar.',
     'updater.bannerDownloaded': 'Update {{version}} heruntergeladen und bereit zur Installation.',
     'updater.bannerDownload': 'Herunterladen',
@@ -1314,7 +1294,6 @@ const coreMessages = {
     'updater.bannerDetails': 'Details',
     'updater.bannerDismiss': 'Update-Hinweis schließen',
 
-    // Logs & observability
     'logs.title': 'Protokolle & Rückverfolgbarkeit',
     'logs.fileLabel': 'Datei',
     'logs.autoRefresh': 'Live',

@@ -102,14 +102,12 @@ describe('GamePage grouped mode', () => {
     expect(html).toContain('gamesdb.launchbox-app.com%2FResources%2FImages%2Flogo.png');
     expect(html).toContain('Nintendo EAD');
 
-    // Breadcrumb, hero pill, and Details table must NOT single out the first provider (RomsFun).
     const statusBarIdx = html.indexOf('<section aria-label="Provider status"');
     expect(statusBarIdx).toBeGreaterThan(-1);
     const aboveStatusBar = html.slice(0, statusBarIdx);
     expect(aboveStatusBar).not.toContain('RomsFun');
     expect(aboveStatusBar).not.toContain('9,999');
 
-    // Both grouped providers appear equally in the neutral ProviderStatusBar.
     const statusBarSection = html.slice(statusBarIdx);
     expect(statusBarSection).toContain('RomsFun');
     expect(statusBarSection).toContain('Vimm&#x27;s Lair');

@@ -256,8 +256,6 @@ export function useCatalog(
     [activeSources, fetchedPagesBySource, query, consoleName],
   );
 
-  // Single `useQueries` call over all active (source, page) pairs so React hook count never varies
-  // when providers are added/removed dynamically at runtime.
   const queryResults = useQueries({
     queries: specs.map((spec) => ({
       queryKey: spec.queryKey,

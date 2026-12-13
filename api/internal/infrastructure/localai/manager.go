@@ -137,13 +137,10 @@ func (m *Manager) Configure(options domain.LocalAIOptions) error {
 	}
 	m.pauseWhileGaming = *options.PauseWhileGaming
 	m.mu.Unlock()
-	// No active game-page request exists while the settings page is mounted.
-	// Unloading also applies CPU/idle changes to the next process immediately.
+
 	return m.Stop()
 }
 
-// BeforeGameLaunch is an optional generic lifecycle hook. The emulation module
-// does not know whether AI exists. The short reservation covers process startup.
 func (m *Manager) BeforeGameLaunch() {
 	m.mu.Lock()
 	pause := m.pauseWhileGaming

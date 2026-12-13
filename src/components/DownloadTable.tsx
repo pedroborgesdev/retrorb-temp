@@ -285,7 +285,6 @@ export function DownloadTable({
                   <div role="cell" className="hidden min-w-0 justify-center min-[700px]:flex">
                     {formatLabel ? (
                       <span
-                        title={formatLabel}
                         className="retro-glass-subtle inline-flex max-w-full truncate rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-ink"
                       >
                         {formatLabel}
@@ -294,13 +293,12 @@ export function DownloadTable({
                       <span className="font-mono text-xs text-muted">—</span>
                     )}
                   </div>
-                  <span role="cell" title={file.size || undefined} className="hidden min-w-0 truncate text-right font-mono text-xs tabular-nums text-muted min-[700px]:block">{file.size || '—'}</span>
+                  <span role="cell" className="hidden min-w-0 truncate text-right font-mono text-xs tabular-nums text-muted min-[700px]:block">{file.size || '—'}</span>
                   <div role="cell" className="flex items-center justify-end gap-1.5">
                     {file.code && (
                       <button
                         type="button"
                         onClick={() => void copyCode(file.code!, originalIndex)}
-                        title={t('downloadTable.copyCodeTitle', { code: file.code })}
                         aria-label={t('downloadTable.copyCodeAria', { name: file.filename || originalIndex + 1 })}
                         className={`${iconButton} retro-field-in retro-glass-subtle size-8 border sm:size-9`}
                       >
@@ -313,7 +311,6 @@ export function DownloadTable({
                         aria-describedby={`${listId}-${originalIndex}`}
                         disabled
                         className={`${button} min-h-8 whitespace-nowrap rounded-[10px] sm:min-h-9`}
-                        title={t('downloadTable.resolvingTitle')}
                       >
                         <LoaderCircle className="animate-spin text-accent" size={13} aria-hidden="true" />
                         {t('downloadTable.preparing')}
@@ -328,7 +325,6 @@ export function DownloadTable({
                             ? 'retro-field-in inline-flex min-h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent shadow-sm transition-all duration-150 hover:brightness-110 active:scale-[0.97] active:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-9 sm:gap-2 sm:px-3.5 sm:py-2'
                             : `${button} min-h-8 whitespace-nowrap rounded-[10px] sm:min-h-9`
                         }`}
-                        title={!live ? t('downloadTable.reloadLinkTitle') : !isAvailable ? t('downloadTable.linkUnavailableTitle') : t('downloadTable.downloadActionTitle')}
                       >
                         {pending === originalIndex ? <LoaderCircle className="animate-spin" size={13} /> : <ArrowDownToLine size={13} />}
                         {isAvailable ? t('downloadTable.download') : t('downloadTable.unavailable')}

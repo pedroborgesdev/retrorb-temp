@@ -50,6 +50,10 @@ describe('AppShell Header search', () => {
     expect(filledHtml).toContain('href="/downloads"');
     expect(filledHtml).toContain('aria-label="Logs"');
     expect(filledHtml.indexOf('href="/downloads"')).toBeLessThan(filledHtml.indexOf('aria-label="Logs"'));
+    expect(emptyHtml).toContain('href="https://discord.gg/drfVX2UrDQ"');
+    expect(emptyHtml).toContain('aria-label="Join the Retrorb Discord server"');
+    expect(emptyHtml).toContain('Retrorb Discord');
+    expect(emptyHtml).not.toContain(' title="');
   });
 });
 

@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// byteRateLimiter implements a thread-safe token bucket limiter for aggregate download throughput.
 type byteRateLimiter struct {
 	mu          sync.Mutex
 	bytesPerSec float64
@@ -35,7 +34,6 @@ func newByteRateLimiter(bytesPerSec int64) *byteRateLimiter {
 	}
 }
 
-// WaitN blocks until n bytes of bandwidth quota are available or ctx is cancelled.
 func (l *byteRateLimiter) WaitN(ctx context.Context, n int) error {
 	if l == nil || n <= 0 {
 		return nil

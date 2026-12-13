@@ -161,11 +161,9 @@ func TestFileRepository_WithProviderMappings_ValidImmutableAndRepeatedLoads(t *t
 
 	overlayRepo := baseRepo.WithProviderMappings(inputMappings)
 
-	// Mutating caller map after WithProviderMappings must not affect overlayRepo.
 	inputMappings["Game Boy Advance"][0].Consult.Params["fmt"] = "tampered"
 	paginated = true
 
-	// Base repo must remain untouched.
 	baseCat, err := baseRepo.Load()
 	if err != nil {
 		t.Fatalf("baseRepo.Load() error = %v", err)
@@ -174,7 +172,6 @@ func TestFileRepository_WithProviderMappings_ValidImmutableAndRepeatedLoads(t *t
 		t.Fatalf("baseRepo was mutated: got %d providers, want 1", len(baseCat.Consoles[0].Providers))
 	}
 
-	// Repeated Load() calls on overlayRepo must return identical results without duplication.
 	for attempt := 1; attempt <= 3; attempt++ {
 		got, err := overlayRepo.Load()
 		if err != nil {

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useProviders } from '../hooks/useProviders';
 import type { Source } from '../types/contracts';
 
-/** Provider names remain in adjacent text; images are decorative for screen readers. */
 export function SourceMark({ source, large = false, sidebar = false }: {
   source: Source;
   large?: boolean;

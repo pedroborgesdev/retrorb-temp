@@ -264,7 +264,7 @@ function CoreVersionsModal({
                         : t('coreVersions.availableForInstall')}
                     </p>
                     {v.sha256 && (
-                      <p className="truncate font-mono text-[10px] text-muted/80" title={v.sha256}>
+                      <p className="truncate font-mono text-[10px] text-muted/80">
                         SHA-256: {v.sha256.slice(0, 16)}…
                       </p>
                     )}
@@ -300,7 +300,6 @@ function CoreVersionsModal({
                       <button
                         type="button"
                         disabled={busyKey !== null}
-                        title={t('coreVersions.reinstallTitle')}
                         onClick={() => void handleInstall(v.version, v.build_id, v.install_key, v.version)}
                         className={button}
                       >
@@ -312,7 +311,7 @@ function CoreVersionsModal({
                       <button
                         type="button"
                         disabled={busyKey !== null}
-                        title={
+                        aria-label={
                           v.linked_games > 0
                             ? t('coreVersions.protectedTitle', { count: v.linked_games })
                             : t('coreVersions.uninstallTitle')
@@ -529,7 +528,7 @@ function RuntimeVersionsModal({
                       disabled={busyKey !== null}
                       onClick={() => void handleInstall(rt.version, rt.build_id, rt.install_key, true)}
                       className={button}
-                      title={t('runtimeVersions.repairTitle')}
+                      aria-label={t('runtimeVersions.repairTitle')}
                     >
                       <Wrench size={13} aria-hidden="true" />
                     </button>
@@ -539,7 +538,7 @@ function RuntimeVersionsModal({
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => void handleUninstall(rt.install_key)}
-                      title={t('runtimeVersions.removeUnusedTitle')}
+                      aria-label={t('runtimeVersions.removeUnusedTitle')}
                       className="inline-flex min-h-9 items-center justify-center rounded-[10px] border border-danger/35 bg-danger/10 px-2.5 py-1.5 text-danger hover:bg-danger/20 disabled:opacity-40"
                     >
                       <Trash2 size={13} aria-hidden="true" />

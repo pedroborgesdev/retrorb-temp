@@ -68,7 +68,6 @@ describe('groupedStabilizer', () => {
     expect(batch1[0].source).toBe('romspure');
     expect(batch1[0].icon).toBeNull();
 
-    // Novo provedor "romsfun" chega na frente do cluster e traz capa + título variante
     const batch2 = stabilizeGroupedGames(state, 'pokemon|Nintendo DS', [
       makeGroup(
         'g-banjo-recomputed',
@@ -83,7 +82,7 @@ describe('groupedStabilizer', () => {
     ]);
     expect(batch2).toHaveLength(1);
     expect(batch2[0].groupKey).toBe('g-banjo-1');
-    // Metadados primários (source, title, url) permanecem fixos sem flickering; icon faltante é preenchido
+
     expect(batch2[0].source).toBe('romspure');
     expect(batch2[0].title).toBe('Banjo-Kazooie');
     expect(batch2[0].url).toBe('https://romspure.cc/roms/banjo/');

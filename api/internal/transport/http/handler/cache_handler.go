@@ -9,14 +9,12 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// CacheHandler exposes inspection and clearing endpoints for the local disk/SQLite cache.
 type CacheHandler struct {
 	cache   ports.LocalCache
 	onClear func()
 	logger  *slog.Logger
 }
 
-// NewCacheHandler constructs a CacheHandler backed by localCache (which may be nil when disabled).
 func NewCacheHandler(localCache ports.LocalCache, onClear func(), logger *slog.Logger) *CacheHandler {
 	return &CacheHandler{
 		cache:   localCache,
@@ -25,7 +23,6 @@ func NewCacheHandler(localCache ports.LocalCache, onClear func(), logger *slog.L
 	}
 }
 
-// Stats returns counts and disk usage for thumbnails and cached KV namespaces.
 func (h *CacheHandler) Stats(c *gin.Context) {
 	if h.cache == nil {
 		c.JSON(http.StatusOK, ports.CacheStats{Enabled: false})
@@ -42,7 +39,6 @@ func (h *CacheHandler) Stats(c *gin.Context) {
 	c.JSON(http.StatusOK, stats)
 }
 
-// Clear removes cached entries matching the optional JSON scope (default: "all") and clears in-memory caches.
 func (h *CacheHandler) Clear(c *gin.Context) {
 	if h.cache == nil {
 		if h.onClear != nil {

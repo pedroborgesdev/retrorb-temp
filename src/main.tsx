@@ -23,4 +23,16 @@ syncDocumentLang(useLibrary.getState().preferences.language);
 initFrontendTracing();
 logInfo('ui.lifecycle', 'Application initialized', { desktop: desktopApi.available });
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('dragstart', (event) => {
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      (target.tagName === 'IMG' || target.closest('img') !== null || target.querySelector('img') !== null)
+    ) {
+      event.preventDefault();
+    }
+  });
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);

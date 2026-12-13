@@ -35,19 +35,15 @@ func logUpstreamFailure(logger *slog.Logger, ctx context.Context, msg string, er
 	logger.Error(msg, args...)
 }
 
-// GameHandler handles GET /api/game (both JSON and progressive SSE streaming).
 type GameHandler struct {
 	service ports.GameService
 	logger  *slog.Logger
 }
 
-// NewGameHandler creates a GameHandler with an injected GameService.
 func NewGameHandler(service ports.GameService, logger *slog.Logger) *GameHandler {
 	return &GameHandler{service: service, logger: logger}
 }
 
-// Get fetches and normalizes details for a single game page.
-// When the client accepts text/event-stream (or passes stream=1), progressive stages are streamed via SSE.
 func (h *GameHandler) Get(c *gin.Context) {
 	source := c.Query("source")
 	gameURL := c.Query("url")

@@ -20,8 +20,6 @@ const (
 	scanCacheTTL       = 30 * 24 * time.Hour
 )
 
-// Manager runs bounded concurrent local antivirus scans, deduplicates pending files,
-// caches clean/infected SHA-256 outcomes per DB version, and isolates threats to quarantine.
 type Manager struct {
 	engine     ports.AntivirusEngine
 	engineMu   sync.RWMutex
@@ -40,7 +38,6 @@ type Manager struct {
 	cancel  context.CancelFunc
 }
 
-// NewManager initializes the AntivirusEngine, creates the QuarantineVault, and starts worker goroutines.
 func NewManager(
 	engine ports.AntivirusEngine,
 	quarantineDir string,
@@ -107,7 +104,7 @@ func (m *Manager) EnqueueScan(req ports.AntivirusScanRequest) {
 	select {
 	case m.queue <- req:
 	default:
-		// Fallback to executing asynchronously without dropping if queue temporarily saturates.
+
 		go m.executeRequest(req)
 	}
 }
@@ -131,7 +128,6 @@ func (m *Manager) ReloadDatabase(ctx context.Context) error {
 	return m.engine.ReloadDatabase(ctx)
 }
 
-// ReplaceEngine initializes and atomically activates a new scanner after in-flight scans finish.
 func (m *Manager) ReplaceEngine(engine ports.AntivirusEngine) error {
 	if engine == nil {
 		return fmt.Errorf("antivirus engine is required")

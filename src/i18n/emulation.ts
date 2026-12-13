@@ -2,18 +2,16 @@ import { createTranslator, type LocaleDictionary } from './index';
 
 export const emulationDict = {
   'pt-BR': {
-    // API errors
+
     'api.switchConflict': 'Conflito ao alterar a versão do emulador.',
     'api.switchError': 'Não foi possível alterar o perfil (HTTP {{status}}).',
     'api.switchUnexpectedResponse': 'Resposta inesperada da API ao alterar perfil.',
     'api.launchError': 'Não foi possível iniciar o jogo (HTTP {{status}}).',
     'api.launchUnexpectedResponse': 'Resposta inesperada ao iniciar emulador.',
 
-    // Welcome banner
     'welcomeBanner.defaultTitle': 'Jogo em execução',
     'welcomeBanner.subtitle': 'Obrigado por usar o Retrorb!',
 
-    // LaunchProgressModal
     'launch.title': 'Preparando seu jogo',
     'launch.progress': 'Progresso',
     'launch.missingBiosTitle': 'BIOS obrigatória ausente',
@@ -27,7 +25,6 @@ export const emulationDict = {
     'launch.retry': 'Tentar novamente',
     'launch.close': 'Fechar',
 
-    // EmulatorConfigModal
     'config.conflict.restore.label': 'Restaurar progresso anterior',
     'config.conflict.restore.description': 'Utiliza os arquivos originais já salvos nesta versão.',
     'config.conflict.import.label': 'Importar progresso atual',
@@ -63,7 +60,6 @@ export const emulationDict = {
     'config.cancel': 'Cancelar',
     'config.saveChange': 'Salvar alteração',
 
-    // RetroArchSidebar & shared sections
     'sidebar.ariaLabel': 'Seções do RetroArch',
     'sidebar.ready': 'Pronto',
     'sidebar.automatic': 'Automático',
@@ -75,14 +71,12 @@ export const emulationDict = {
     'section.runtime': 'Runtime e pacotes',
     'section.storage': 'Armazenamento',
 
-    // RetroArchPage subtitles
     'subtitle.basic': 'Visão simples dos seus emuladores',
     'subtitle.firmware': 'Arquivos de sistema opcionais',
     'subtitle.cores': 'Catálogo completo de cores e versões',
     'subtitle.runtime': 'Runtime, interface Ozone, controles e extras',
     'subtitle.storage': 'Espaço usado pelos componentes',
 
-    // CoreVersionsModal
     'coreVersions.title': '{{name}} · Gerenciamento de versões',
     'coreVersions.description':
       'Atualizar um core instala uma nova versão sem substituir os binários anteriores. Jogos existentes permanecem vinculados à versão escolhida até você alterá-los manualmente.',
@@ -112,7 +106,6 @@ export const emulationDict = {
     'coreVersions.manualImportedNotice': 'Core manual {{key}} importado com sucesso.',
     'coreVersions.manualImportError': 'Não foi possível importar o arquivo do core.',
 
-    // RuntimeVersionsModal
     'runtimeVersions.title': 'RetroArch Runtime · Versões',
     'runtimeVersions.description':
       'Versões instaladas permanecem preservadas para garantir que perfis antigos continuem reproduzíveis.',
@@ -132,7 +125,6 @@ export const emulationDict = {
     'runtimeVersions.removedNotice': 'Runtime RetroArch {{key}} removido.',
     'runtimeVersions.removeError': 'Runtime em uso por perfis de jogos.',
 
-    // RetroArchPage notices & actions
     'page.bundleInstalledNotice': '{{name}} instalado com sucesso.',
     'page.bundleInstallError': 'Não foi possível instalar {{name}}.',
     'page.offlineCatalogNotice': 'Catálogo remoto inacessível; usando cache local.',
@@ -151,7 +143,6 @@ export const emulationDict = {
     'page.missingBundlesInstalledNotice': 'Interface e controles do RetroArch instalados.',
     'page.missingBundlesInstallError': 'Não foi possível instalar os pacotes obrigatórios.',
 
-    // RetroArchPage header & status
     'page.checkUpdates': 'Buscar atualizações',
     'page.updateAll': 'Atualizar tudo',
     'page.unsupportedOsTitle': 'Sistema operacional ainda não suportado ({{os}}/{{arch}})',
@@ -160,7 +151,6 @@ export const emulationDict = {
     'page.loadingAria': 'Carregando RetroArch',
     'page.loadError': 'Não foi possível carregar os dados do RetroArch.',
 
-    // Basic tab
     'basic.missingBiosTitle': 'Falta BIOS para jogar',
     'basic.missingBiosCount': '{{count}} arquivo(s) obrigatório(s) ausente(s).',
     'basic.openBios': 'Abrir BIOS',
@@ -185,7 +175,6 @@ export const emulationDict = {
       'Nenhum emulador instalado ainda. Eles são baixados automaticamente quando você abre um jogo.',
     'basic.readyBadge': 'Pronto',
 
-    // Runtime tab
     'runtime.title': 'RetroArch Runtime',
     'runtime.installedVersion': 'Versão instalada: {{version}}',
     'runtime.autoOnFirstGame': 'Instalação automática sob demanda no primeiro jogo',
@@ -210,7 +199,6 @@ export const emulationDict = {
     'runtime.optionalBundleInstalled': 'Instalado ({{size}})',
     'runtime.bundleReinstall': 'Reinstalar',
 
-    // Cores tab
     'cores.title': 'Emuladores (Cores)',
     'cores.summary': '{{installed}} instalado(s) · {{total}} catalogado(s) para compartilhamento entre jogos.',
     'cores.filterStatusAria': 'Filtrar status dos cores',
@@ -238,7 +226,6 @@ export const emulationDict = {
     'cores.install': 'Instalar',
     'cores.manageVersions': 'Gerenciar versões',
 
-    // Firmware tab
     'firmware.allReadyTitle': 'Tudo pronto!',
     'firmware.allReadyPrefix': 'Nenhum dos seus jogos instalados exige BIOS manual — basta clicar em ',
     'firmware.allReadyPlay': 'Jogar',
@@ -263,7 +250,6 @@ export const emulationDict = {
     'firmware.requiredWhenUsed': 'Obrigatória quando usada',
     'firmware.platformsLabel': 'Plataforma(s):',
 
-    // Storage tab
     'storage.title': 'Armazenamento de emulação',
     'storage.descriptionPrefix':
       'Todos os runtimes, cores, configurações globais e firmwares são compartilhados em ',
@@ -276,18 +262,16 @@ export const emulationDict = {
     'storage.firmwareCount': '{{count}} arquivo(s)',
   },
   en: {
-    // API errors
+
     'api.switchConflict': 'Conflict while switching the emulator version.',
     'api.switchError': 'Could not switch profile (HTTP {{status}}).',
     'api.switchUnexpectedResponse': 'Unexpected API response while switching profile.',
     'api.launchError': 'Could not launch the game (HTTP {{status}}).',
     'api.launchUnexpectedResponse': 'Unexpected response while starting the emulator.',
 
-    // Welcome banner
     'welcomeBanner.defaultTitle': 'Game running',
     'welcomeBanner.subtitle': 'Thanks for using Retrorb!',
 
-    // LaunchProgressModal
     'launch.title': 'Preparing your game',
     'launch.progress': 'Progress',
     'launch.missingBiosTitle': 'Required BIOS missing',
@@ -301,7 +285,6 @@ export const emulationDict = {
     'launch.retry': 'Try again',
     'launch.close': 'Close',
 
-    // EmulatorConfigModal
     'config.conflict.restore.label': 'Restore previous progress',
     'config.conflict.restore.description': 'Uses the original save files already stored in this version.',
     'config.conflict.import.label': 'Import current progress',
@@ -338,7 +321,6 @@ export const emulationDict = {
     'config.cancel': 'Cancel',
     'config.saveChange': 'Save change',
 
-    // RetroArchSidebar & shared sections
     'sidebar.ariaLabel': 'RetroArch sections',
     'sidebar.ready': 'Ready',
     'sidebar.automatic': 'Automatic',
@@ -350,14 +332,12 @@ export const emulationDict = {
     'section.runtime': 'Runtime & packages',
     'section.storage': 'Storage',
 
-    // RetroArchPage subtitles
     'subtitle.basic': 'Simple overview of your emulators',
     'subtitle.firmware': 'Optional system files',
     'subtitle.cores': 'Full catalog of cores and versions',
     'subtitle.runtime': 'Runtime, Ozone UI, controllers, and extras',
     'subtitle.storage': 'Disk space used by components',
 
-    // CoreVersionsModal
     'coreVersions.title': '{{name}} · Version management',
     'coreVersions.description':
       'Updating a core installs a new version without overwriting previous binaries. Existing games stay pinned to their chosen version until you change them manually.',
@@ -387,7 +367,6 @@ export const emulationDict = {
     'coreVersions.manualImportedNotice': 'Manual core {{key}} imported successfully.',
     'coreVersions.manualImportError': 'Could not import the core file.',
 
-    // RuntimeVersionsModal
     'runtimeVersions.title': 'RetroArch Runtime · Versions',
     'runtimeVersions.description':
       'Installed versions remain preserved so older game profiles continue to run reliably.',
@@ -407,7 +386,6 @@ export const emulationDict = {
     'runtimeVersions.removedNotice': 'RetroArch runtime {{key}} removed.',
     'runtimeVersions.removeError': 'Runtime is in use by game profiles.',
 
-    // RetroArchPage notices & actions
     'page.bundleInstalledNotice': '{{name}} installed successfully.',
     'page.bundleInstallError': 'Could not install {{name}}.',
     'page.offlineCatalogNotice': 'Remote catalog unreachable; using local cache.',
@@ -426,7 +404,6 @@ export const emulationDict = {
     'page.missingBundlesInstalledNotice': 'RetroArch UI and controller profiles installed.',
     'page.missingBundlesInstallError': 'Could not install required packages.',
 
-    // RetroArchPage header & status
     'page.checkUpdates': 'Check for updates',
     'page.updateAll': 'Update all',
     'page.unsupportedOsTitle': 'Operating system not yet supported ({{os}}/{{arch}})',
@@ -435,7 +412,6 @@ export const emulationDict = {
     'page.loadingAria': 'Loading RetroArch',
     'page.loadError': 'Could not load RetroArch data.',
 
-    // Basic tab
     'basic.missingBiosTitle': 'BIOS required to play',
     'basic.missingBiosCount': '{{count}} required file(s) missing.',
     'basic.openBios': 'Open BIOS',
@@ -460,7 +436,6 @@ export const emulationDict = {
       'No emulators installed yet. They are downloaded automatically when you launch a game.',
     'basic.readyBadge': 'Ready',
 
-    // Runtime tab
     'runtime.title': 'RetroArch Runtime',
     'runtime.installedVersion': 'Installed version: {{version}}',
     'runtime.autoOnFirstGame': 'Automatic on-demand setup on first launch',
@@ -485,7 +460,6 @@ export const emulationDict = {
     'runtime.optionalBundleInstalled': 'Installed ({{size}})',
     'runtime.bundleReinstall': 'Reinstall',
 
-    // Cores tab
     'cores.title': 'Emulators (Cores)',
     'cores.summary': '{{installed}} installed · {{total}} cataloged for sharing across games.',
     'cores.filterStatusAria': 'Filter core status',
@@ -513,7 +487,6 @@ export const emulationDict = {
     'cores.install': 'Install',
     'cores.manageVersions': 'Manage versions',
 
-    // Firmware tab
     'firmware.allReadyTitle': 'All set!',
     'firmware.allReadyPrefix': 'None of your installed games require a manual BIOS — just click ',
     'firmware.allReadyPlay': 'Play',
@@ -538,7 +511,6 @@ export const emulationDict = {
     'firmware.requiredWhenUsed': 'Required when used',
     'firmware.platformsLabel': 'Platform(s):',
 
-    // Storage tab
     'storage.title': 'Emulation storage',
     'storage.descriptionPrefix':
       'All runtimes, cores, global settings, and firmware are shared in ',
@@ -551,18 +523,16 @@ export const emulationDict = {
     'storage.firmwareCount': '{{count}} file(s)',
   },
   es: {
-    // API errors
+
     'api.switchConflict': 'Conflicto al cambiar la versión del emulador.',
     'api.switchError': 'No se pudo cambiar el perfil (HTTP {{status}}).',
     'api.switchUnexpectedResponse': 'Respuesta inesperada de la API al cambiar de perfil.',
     'api.launchError': 'No se pudo iniciar el juego (HTTP {{status}}).',
     'api.launchUnexpectedResponse': 'Respuesta inesperada al iniciar el emulador.',
 
-    // Welcome banner
     'welcomeBanner.defaultTitle': 'Juego en ejecución',
     'welcomeBanner.subtitle': '¡Gracias por usar Retrorb!',
 
-    // LaunchProgressModal
     'launch.title': 'Preparando tu juego',
     'launch.progress': 'Progreso',
     'launch.missingBiosTitle': 'Falta una BIOS obligatoria',
@@ -576,7 +546,6 @@ export const emulationDict = {
     'launch.retry': 'Intentar de nuevo',
     'launch.close': 'Cerrar',
 
-    // EmulatorConfigModal
     'config.conflict.restore.label': 'Restaurar progreso anterior',
     'config.conflict.restore.description': 'Usa los archivos originales ya guardados en esta versión.',
     'config.conflict.import.label': 'Importar progreso actual',
@@ -613,7 +582,6 @@ export const emulationDict = {
     'config.cancel': 'Cancelar',
     'config.saveChange': 'Guardar cambio',
 
-    // RetroArchSidebar & shared sections
     'sidebar.ariaLabel': 'Secciones de RetroArch',
     'sidebar.ready': 'Listo',
     'sidebar.automatic': 'Automático',
@@ -625,14 +593,12 @@ export const emulationDict = {
     'section.runtime': 'Runtime y paquetes',
     'section.storage': 'Almacenamiento',
 
-    // RetroArchPage subtitles
     'subtitle.basic': 'Vista sencilla de tus emuladores',
     'subtitle.firmware': 'Archivos de sistema opcionales',
     'subtitle.cores': 'Catálogo completo de núcleos y versiones',
     'subtitle.runtime': 'Runtime, interfaz Ozone, mandos y extras',
     'subtitle.storage': 'Espacio usado por los componentes',
 
-    // CoreVersionsModal
     'coreVersions.title': '{{name}} · Gestión de versiones',
     'coreVersions.description':
       'Actualizar un núcleo instala una nueva versión sin sobrescribir los binarios anteriores. Los juegos existentes permanecen vinculados a la versión elegida hasta que los cambies manualmente.',
@@ -662,7 +628,6 @@ export const emulationDict = {
     'coreVersions.manualImportedNotice': 'Núcleo manual {{key}} importado correctamente.',
     'coreVersions.manualImportError': 'No se pudo importar el archivo del núcleo.',
 
-    // RuntimeVersionsModal
     'runtimeVersions.title': 'RetroArch Runtime · Versiones',
     'runtimeVersions.description':
       'Las versiones instaladas se conservan para garantizar que los perfiles antiguos sigan funcionando.',
@@ -682,7 +647,6 @@ export const emulationDict = {
     'runtimeVersions.removedNotice': 'Runtime RetroArch {{key}} eliminado.',
     'runtimeVersions.removeError': 'Runtime en uso por perfiles de juegos.',
 
-    // RetroArchPage notices & actions
     'page.bundleInstalledNotice': '{{name}} instalado correctamente.',
     'page.bundleInstallError': 'No se pudo instalar {{name}}.',
     'page.offlineCatalogNotice': 'Catálogo remoto inaccesible; usando caché local.',
@@ -701,7 +665,6 @@ export const emulationDict = {
     'page.missingBundlesInstalledNotice': 'Interfaz y mandos de RetroArch instalados.',
     'page.missingBundlesInstallError': 'No se pudieron instalar los paquetes obligatorios.',
 
-    // RetroArchPage header & status
     'page.checkUpdates': 'Buscar actualizaciones',
     'page.updateAll': 'Actualizar todo',
     'page.unsupportedOsTitle': 'Sistema operativo aún no compatible ({{os}}/{{arch}})',
@@ -710,7 +673,6 @@ export const emulationDict = {
     'page.loadingAria': 'Cargando RetroArch',
     'page.loadError': 'No se pudieron cargar los datos de RetroArch.',
 
-    // Basic tab
     'basic.missingBiosTitle': 'Falta BIOS para jugar',
     'basic.missingBiosCount': 'Falta(n) {{count}} archivo(s) obligatorio(s).',
     'basic.openBios': 'Abrir BIOS',
@@ -735,7 +697,6 @@ export const emulationDict = {
       'Aún no hay emuladores instalados. Se descargan automáticamente cuando abres un juego.',
     'basic.readyBadge': 'Listo',
 
-    // Runtime tab
     'runtime.title': 'RetroArch Runtime',
     'runtime.installedVersion': 'Versión instalada: {{version}}',
     'runtime.autoOnFirstGame': 'Instalación automática bajo demanda en el primer juego',
@@ -760,7 +721,6 @@ export const emulationDict = {
     'runtime.optionalBundleInstalled': 'Instalado ({{size}})',
     'runtime.bundleReinstall': 'Reinstalar',
 
-    // Cores tab
     'cores.title': 'Emuladores (Cores)',
     'cores.summary': '{{installed}} instalado(s) · {{total}} catalogado(s) para compartir entre juegos.',
     'cores.filterStatusAria': 'Filtrar estado de los núcleos',
@@ -788,7 +748,6 @@ export const emulationDict = {
     'cores.install': 'Instalar',
     'cores.manageVersions': 'Gestionar versiones',
 
-    // Firmware tab
     'firmware.allReadyTitle': '¡Todo listo!',
     'firmware.allReadyPrefix': 'Ninguno de tus juegos instalados requiere BIOS manual — solo haz clic en ',
     'firmware.allReadyPlay': 'Jugar',
@@ -813,7 +772,6 @@ export const emulationDict = {
     'firmware.requiredWhenUsed': 'Obligatoria al usarse',
     'firmware.platformsLabel': 'Plataforma(s):',
 
-    // Storage tab
     'storage.title': 'Almacenamiento de emulación',
     'storage.descriptionPrefix':
       'Todos los runtimes, núcleos, ajustes globales y firmwares se comparten en ',
@@ -826,18 +784,16 @@ export const emulationDict = {
     'storage.firmwareCount': '{{count}} archivo(s)',
   },
   de: {
-    // API errors
+
     'api.switchConflict': 'Konflikt beim Wechseln der Emulator-Version.',
     'api.switchError': 'Profil konnte nicht gewechselt werden (HTTP {{status}}).',
     'api.switchUnexpectedResponse': 'Unerwartete API-Antwort beim Profilwechsel.',
     'api.launchError': 'Spiel konnte nicht gestartet werden (HTTP {{status}}).',
     'api.launchUnexpectedResponse': 'Unerwartete Antwort beim Starten des Emulators.',
 
-    // Welcome banner
     'welcomeBanner.defaultTitle': 'Spiel läuft',
     'welcomeBanner.subtitle': 'Danke, dass du Retrorb nutzt!',
 
-    // LaunchProgressModal
     'launch.title': 'Spiel wird vorbereitet',
     'launch.progress': 'Fortschritt',
     'launch.missingBiosTitle': 'Erforderliches BIOS fehlt',
@@ -851,7 +807,6 @@ export const emulationDict = {
     'launch.retry': 'Erneut versuchen',
     'launch.close': 'Schließen',
 
-    // EmulatorConfigModal
     'config.conflict.restore.label': 'Vorherigen Fortschritt wiederherstellen',
     'config.conflict.restore.description': 'Verwendet die bereits in dieser Version gespeicherten Originaldateien.',
     'config.conflict.import.label': 'Aktuellen Fortschritt importieren',
@@ -888,7 +843,6 @@ export const emulationDict = {
     'config.cancel': 'Abbrechen',
     'config.saveChange': 'Änderung speichern',
 
-    // RetroArchSidebar & shared sections
     'sidebar.ariaLabel': 'RetroArch-Bereiche',
     'sidebar.ready': 'Bereit',
     'sidebar.automatic': 'Automatisch',
@@ -900,14 +854,12 @@ export const emulationDict = {
     'section.runtime': 'Runtime & Pakete',
     'section.storage': 'Speicher',
 
-    // RetroArchPage subtitles
     'subtitle.basic': 'Einfache Übersicht deiner Emulatoren',
     'subtitle.firmware': 'Optionale Systemdateien',
     'subtitle.cores': 'Vollständiger Katalog der Cores und Versionen',
     'subtitle.runtime': 'Runtime, Ozone-Oberfläche, Controller und Extras',
     'subtitle.storage': 'Speicherplatz der Komponenten',
 
-    // CoreVersionsModal
     'coreVersions.title': '{{name}} · Versionsverwaltung',
     'coreVersions.description':
       'Beim Aktualisieren eines Cores wird eine neue Version installiert, ohne frühere Binärdateien zu überschreiben. Vorhandene Spiele bleiben an ihre gewählte Version gebunden, bis du sie manuell änderst.',
@@ -937,7 +889,6 @@ export const emulationDict = {
     'coreVersions.manualImportedNotice': 'Manueller Core {{key}} erfolgreich importiert.',
     'coreVersions.manualImportError': 'Die Core-Datei konnte nicht importiert werden.',
 
-    // RuntimeVersionsModal
     'runtimeVersions.title': 'RetroArch Runtime · Versionen',
     'runtimeVersions.description':
       'Installierte Versionen bleiben erhalten, damit ältere Spielprofile weiterhin zuverlässig laufen.',
@@ -957,7 +908,6 @@ export const emulationDict = {
     'runtimeVersions.removedNotice': 'RetroArch Runtime {{key}} entfernt.',
     'runtimeVersions.removeError': 'Runtime wird noch von Spielprofilen verwendet.',
 
-    // RetroArchPage notices & actions
     'page.bundleInstalledNotice': '{{name}} erfolgreich installiert.',
     'page.bundleInstallError': '{{name}} konnte nicht installiert werden.',
     'page.offlineCatalogNotice': 'Remote-Katalog nicht erreichbar; lokaler Cache wird verwendet.',
@@ -976,7 +926,6 @@ export const emulationDict = {
     'page.missingBundlesInstalledNotice': 'RetroArch-Oberfläche und Controller-Profile installiert.',
     'page.missingBundlesInstallError': 'Erforderliche Pakete konnten nicht installiert werden.',
 
-    // RetroArchPage header & status
     'page.checkUpdates': 'Nach Updates suchen',
     'page.updateAll': 'Alle aktualisieren',
     'page.unsupportedOsTitle': 'Betriebssystem noch nicht unterstützt ({{os}}/{{arch}})',
@@ -985,7 +934,6 @@ export const emulationDict = {
     'page.loadingAria': 'RetroArch wird geladen',
     'page.loadError': 'RetroArch-Daten konnten nicht geladen werden.',
 
-    // Basic tab
     'basic.missingBiosTitle': 'BIOS zum Spielen erforderlich',
     'basic.missingBiosCount': '{{count}} erforderliche Datei(en) fehlt/fehlen.',
     'basic.openBios': 'BIOS öffnen',
@@ -1010,7 +958,6 @@ export const emulationDict = {
       'Noch keine Emulatoren installiert. Sie werden automatisch heruntergeladen, sobald du ein Spiel startest.',
     'basic.readyBadge': 'Bereit',
 
-    // Runtime tab
     'runtime.title': 'RetroArch Runtime',
     'runtime.installedVersion': 'Installierte Version: {{version}}',
     'runtime.autoOnFirstGame': 'Automatische Einrichtung bei Bedarf beim ersten Spiel',
@@ -1035,7 +982,6 @@ export const emulationDict = {
     'runtime.optionalBundleInstalled': 'Installiert ({{size}})',
     'runtime.bundleReinstall': 'Neu installieren',
 
-    // Cores tab
     'cores.title': 'Emulatoren (Cores)',
     'cores.summary': '{{installed}} installiert · {{total}} katalogisiert zur gemeinsamen Nutzung.',
     'cores.filterStatusAria': 'Core-Status filtern',
@@ -1063,7 +1009,6 @@ export const emulationDict = {
     'cores.install': 'Installieren',
     'cores.manageVersions': 'Versionen verwalten',
 
-    // Firmware tab
     'firmware.allReadyTitle': 'Alles bereit!',
     'firmware.allReadyPrefix': 'Keines deiner installierten Spiele benötigt ein manuelles BIOS — klicke einfach auf ',
     'firmware.allReadyPlay': 'Spielen',
@@ -1088,7 +1033,6 @@ export const emulationDict = {
     'firmware.requiredWhenUsed': 'Bei Nutzung erforderlich',
     'firmware.platformsLabel': 'Plattform(en):',
 
-    // Storage tab
     'storage.title': 'Emulationsspeicher',
     'storage.descriptionPrefix':
       'Alle Runtimes, Cores, globalen Einstellungen und Firmware-Dateien werden geteilt unter ',

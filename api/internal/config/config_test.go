@@ -58,7 +58,6 @@ func TestLoadFromDotEnvPaths_Precedence(t *testing.T) {
 func TestResolveDataDirLayoutAndOverrides(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "retrorb")
 
-	// 1. Default layout puts roms/, emulators/, plugins/, and cache/ inside <dataDir>.
 	if got := resolveProviderManifestDir("", dataDir); got != filepath.Join(dataDir, "plugins") {
 		t.Fatalf("default plugins dir = %q, want %q", got, filepath.Join(dataDir, "plugins"))
 	}
@@ -75,7 +74,6 @@ func TestResolveDataDirLayoutAndOverrides(t *testing.T) {
 		t.Fatalf("default logs dir = %q, want %q", got, filepath.Join(dataDir, "logs"))
 	}
 
-	// 2. RETRORB_DATA_DIR propagates to all child folders when explicit overrides are unset.
 	t.Setenv("RETRORB_DATA_DIR", dataDir)
 	t.Setenv("PROVIDER_MANIFEST_DIR", "")
 	t.Setenv("RETRORB_ROMS_DIR", "")
@@ -93,7 +91,6 @@ func TestResolveDataDirLayoutAndOverrides(t *testing.T) {
 		t.Fatalf("unexpected layout from RETRORB_DATA_DIR=%q: %+v", dataDir, cfg)
 	}
 
-	// 3. Explicit overrides win over RETRORB_DATA_DIR and .env files.
 	envDir := t.TempDir()
 	envFile := filepath.Join(envDir, ".env")
 	if err := os.WriteFile(envFile, []byte("PROVIDER_MANIFEST_DIR=/from/dotenv\n"), 0o600); err != nil {

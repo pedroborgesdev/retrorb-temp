@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Fixtures are confined to tests. The app always uses the real HTTP API.
 const labels: Record<string, string> = { romsfun: 'RomsFun', romspure: 'RomsPure', romsgames: 'RomsGames', wowroms: 'WowRoms' };
 const domains: Record<string, string> = { romsfun: 'romsfun.com', romspure: 'romspure.cc', romsgames: 'romsgames.net', wowroms: 'wowroms.com' };
 const requests: Record<string, number> = {};

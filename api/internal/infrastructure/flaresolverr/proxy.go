@@ -14,9 +14,6 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// browserProxy pins public DNS addresses for every CONNECT, including redirects.
-// Only the current site and Turnstile may be contacted. This also prevents ad
-// frames from keeping Selenium's navigation pending indefinitely.
 type browserProxy struct {
 	resolver ports.IPResolver
 	mu       sync.Mutex
@@ -40,8 +37,7 @@ func newBrowserProxy(resolver ports.IPResolver) (*browserProxy, error) {
 func (p *browserProxy) setHost(host string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	// Drop tunnels from the previous job so Chrome cannot reuse a connection
-	// authorized for a different job (or a stale DNS address).
+
 	for c := range p.conns {
 		_ = c.Close()
 	}
@@ -84,7 +80,7 @@ func (p *browserProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.mu.Lock()
-	// Authorization may have changed while dialing.
+
 	if p.host == "" || (host != p.host && host != "challenges.cloudflare.com") {
 		p.mu.Unlock()
 		client.Close()

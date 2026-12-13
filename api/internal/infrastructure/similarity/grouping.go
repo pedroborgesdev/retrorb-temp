@@ -11,17 +11,13 @@ import (
 )
 
 const (
-	// MetadataPolicyNone marks groups without LaunchBox metadata enrichment.
 	MetadataPolicyNone = "none"
 
-	// MetadataPolicyLaunchBox marks grouped results enriched with LaunchBox metadata.
 	MetadataPolicyLaunchBox = "launchbox"
 
-	// MetadataPolicyLaunchBoxNote describes LaunchBox metadata enrichment in API responses.
 	MetadataPolicyLaunchBoxNote = "Metadata provided by LaunchBox."
 )
 
-// InputItem is a single provider result submitted to the in-memory similarity engine.
 type InputItem struct {
 	Provider      string
 	ProviderLabel string
@@ -35,9 +31,6 @@ type blockItem struct {
 	platformKey string
 }
 
-// Group normalizes, blocks by platform, validates incompatibilities, applies adaptive
-// Complete Linkage clustering, and chooses a Medoid representative title per group.
-// All temporary indices exist strictly in memory during the call.
 func Group(items []InputItem, contextConsole string) []domain.GroupedGame {
 	if len(items) == 0 {
 		return []domain.GroupedGame{}
@@ -62,7 +55,7 @@ func Group(items []InputItem, contextConsole string) []domain.GroupedGame {
 		} else if ctxPlatformNorm != "" {
 			bKey = "platform:" + ctxPlatformNorm
 		} else {
-			// Unknown platform: isolate so cross-platform merges cannot happen accidentally.
+
 			bKey = fmt.Sprintf("unknown:%d", idx)
 		}
 
@@ -83,7 +76,6 @@ func Group(items []InputItem, contextConsole string) []domain.GroupedGame {
 		})
 	}
 
-	// Preserve deterministic block order matching first appearance, and keep original appearance order for final groups.
 	type positionedGroup struct {
 		firstIdx int
 		group    domain.GroupedGame
@@ -135,7 +127,6 @@ func clusterBlock(bKey string, block []blockItem, contextConsole string) []struc
 	corpus := BuildTFIDF(docs)
 	candPairs := buildCandidatePairs(norms, grams)
 
-	// Evaluate all candidate pairs and track raw scores for adaptive Otsu separation.
 	allScores := make([]float64, 0, len(candPairs))
 	evaluated := make([]evaluatedPair, 0, len(candPairs))
 	for _, pair := range candPairs {
@@ -164,7 +155,6 @@ func clusterBlock(bKey string, block []blockItem, contextConsole string) []struc
 		thresholdPtr = &tCopy
 	}
 
-	// Reciprocal best scores among compatible pairs (used as safeguard when Otsu isn't bimodal).
 	bestFor := make([]float64, n)
 	for _, ep := range evaluated {
 		if ep.metrics.Combined > bestFor[ep.i] {
@@ -183,7 +173,7 @@ func clusterBlock(bKey string, block []blockItem, contextConsole string) []struc
 		case ep.reason == "exact_normalized" || ep.reason == "reordered_tokens":
 			merge = true
 		case ep.reason == "typo_match":
-			// Allow reciprocal typo matches or pairs passing Otsu separation.
+
 			reciprocal := ep.metrics.Combined == bestFor[ep.i] && ep.metrics.Combined == bestFor[ep.j]
 			if hasOtsu {
 				merge = ep.metrics.Combined >= threshold || (reciprocal && ep.metrics.NgramJaccard > 0)
@@ -191,7 +181,7 @@ func clusterBlock(bKey string, block []blockItem, contextConsole string) []struc
 				merge = reciprocal || ep.metrics.NgramJaccard >= 0.4
 			}
 		case ep.reason == "compatible_variant":
-			// Trailing shared-modifier variants (e.g. "Sapphire" vs "Sapphire Version", or with a 1-edit typo).
+
 			if hasOtsu {
 				merge = ep.metrics.Combined >= threshold && ep.metrics.NgramJaccard > 0
 			} else {
@@ -205,7 +195,6 @@ func clusterBlock(bKey string, block []blockItem, contextConsole string) []struc
 		}
 	}
 
-	// Sort merges descending by combined similarity with deterministic index tie-break.
 	sort.Slice(validMerges, func(a, b int) bool {
 		if validMerges[a].metrics.Combined != validMerges[b].metrics.Combined {
 			return validMerges[a].metrics.Combined > validMerges[b].metrics.Combined
@@ -216,8 +205,6 @@ func clusterBlock(bKey string, block []blockItem, contextConsole string) []struc
 		return validMerges[a].j < validMerges[b].j
 	})
 
-	// Complete Linkage agglomerative clustering: merge cluster(i) and cluster(j) ONLY if
-	// every member pair across both clusters is compatible.
 	clusterOf := make([]int, n)
 	clusters := make([][]int, n)
 	for i := 0; i < n; i++ {
@@ -233,7 +220,7 @@ func clusterBlock(bKey string, block []blockItem, contextConsole string) []struc
 		if !allCrossPairsCompatible(clusters[ca], clusters[cb], compat) {
 			continue
 		}
-		// Merge into the cluster with the lower minimum originalIdx for stability.
+
 		if block[clusters[cb][0]].originalIdx < block[clusters[ca][0]].originalIdx {
 			ca, cb = cb, ca
 		}
@@ -252,7 +239,7 @@ func clusterBlock(bKey string, block []blockItem, contextConsole string) []struc
 		if len(members) == 0 {
 			continue
 		}
-		// Keep member variants sorted in deterministic order.
+
 		sort.Slice(members, func(a, b int) bool {
 			return block[members[a]].originalIdx < block[members[b]].originalIdx
 		})
@@ -401,8 +388,6 @@ func buildGroupedGame(
 	}
 }
 
-// selectMedoid picks the existing member index whose clean title has the highest
-// aggregate similarity to all other members of the cluster.
 func selectMedoid(members []blockItem) int {
 	if len(members) <= 1 {
 		return 0
@@ -426,7 +411,7 @@ func selectMedoid(members []blockItem) int {
 			m := ComputePairMetrics(members[i].norm, members[j].norm, corpus.Vectors[i], corpus.Vectors[j], corpus.IDF, grams[i], grams[j])
 			sum += m.Combined
 		}
-		// Tie-break toward cleaner non-all-caps diacritic-preserving titles, then lower originalIdx.
+
 		if sum > bestScore+1e-9 || (absDiff(sum, bestScore) <= 1e-9 && members[i].norm.DisplayClean > members[bestIdx].norm.DisplayClean) {
 			bestScore = sum
 			bestIdx = i

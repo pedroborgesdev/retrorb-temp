@@ -14,7 +14,6 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// EmulationHandler exposes HTTP & SSE endpoints for RetroArch runtime, cores, firmware, saves migration, and execution.
 type EmulationHandler struct {
 	service ports.EmulationService
 }

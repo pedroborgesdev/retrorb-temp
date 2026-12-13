@@ -11,7 +11,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// RuntimeManager manages centralized RetroArch runtime installations, repairs, assets, and updates.
 type RuntimeManager struct {
 	registry  *RegistryStore
 	catalog   *CoreCatalog
@@ -117,7 +116,6 @@ func (m *RuntimeManager) catalogAvailableRuntimes(
 	return remotes
 }
 
-// Install downloads and installs a specific or latest RetroArch runtime version without removing previous versions.
 func (m *RuntimeManager) Install(
 	ctx context.Context,
 	env domain.EmulationEnvironment,
@@ -129,7 +127,7 @@ func (m *RuntimeManager) Install(
 	}
 
 	snap := m.registry.Snapshot()
-	// Check if already installed locally (unless Repair is requested).
+
 	if !req.Repair && (req.Version != "" || req.InstallKey != "") {
 		if existing, err := m.resolver.ResolveInstalledRuntime(env, req.Version, req.BuildID, "", req.InstallKey); err == nil {
 			if req.SetPreferred == nil || *req.SetPreferred {
@@ -140,7 +138,6 @@ func (m *RuntimeManager) Install(
 		}
 	}
 
-	// Resolve remote download candidate.
 	remotes, remoteErr := m.catalog.FetchRemoteRuntimes(ctx, env)
 	if remoteErr != nil {
 		remotes = snap.RemoteRuntimes
@@ -234,12 +231,10 @@ func (m *RuntimeManager) Install(
 		return domain.RuntimeVersionInfo{}, err
 	}
 
-	// Best-effort companion asset bundles (core-info & autoconfig) without failing runtime installation if offline/optional.
 	m.EnsureSupportBundles(ctx, env)
 	return installed, nil
 }
 
-// EnsureRuntimeAvailable guarantees a usable RetroArch runtime exists locally (offline reuse or first-run download).
 func (m *RuntimeManager) EnsureRuntimeAvailable(
 	ctx context.Context,
 	env domain.EmulationEnvironment,
@@ -249,7 +244,7 @@ func (m *RuntimeManager) EnsureRuntimeAvailable(
 	if existing, err := m.resolver.ResolveInstalledRuntime(env, requestedVersion, requestedBuildID, requestedSHA, requestedKey); err == nil {
 		return existing, false, nil
 	} else if requestedVersion != "" || requestedKey != "" || requestedSHA != "" {
-		// Exact historical runtime requested: only attempt install of that exact version, never silently upgrade.
+
 		installed, instErr := m.Install(ctx, env, InstallRuntimeRequestOr(requestedVersion, requestedBuildID, requestedKey), onProgress)
 		if instErr != nil {
 			return domain.RuntimeVersionInfo{}, false, err
@@ -334,7 +329,6 @@ func (m *RuntimeManager) Uninstall(env domain.EmulationEnvironment, installKey s
 	return nil
 }
 
-// EnsureSupportBundles downloads required Libretro assets, autoconfig, and core-info archives if empty.
 func (m *RuntimeManager) EnsureSupportBundles(ctx context.Context, env domain.EmulationEnvironment) {
 	_ = m.EnsureRequiredBundles(ctx, env, nil)
 }
@@ -552,7 +546,6 @@ func (m *RuntimeManager) installBundleSpec(
 		return domain.SupportBundleInfo{}, err
 	}
 
-	// Prevent duplicated root folders such as assets/assets/ or shaders_slang/shaders_slang/.
 	_ = flattenNestedWrapperDir(destDir, spec.FlattenNames...)
 
 	now := time.Now().UTC().Format(time.RFC3339)
@@ -613,7 +606,7 @@ func flattenNestedWrapperDir(destDir string, wrapperNames ...string) error {
 	if err != nil {
 		return err
 	}
-	// Guard against same-name child (e.g. wrapper/assets inside wrapper): temporarily rename wrapper.
+
 	tempWrapper := filepath.Join(destDir, ".flatten-"+onlyName+"-tmp")
 	_ = os.RemoveAll(tempWrapper)
 	if err := os.Rename(nestedDir, tempWrapper); err != nil {

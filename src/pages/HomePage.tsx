@@ -45,11 +45,11 @@ function HomeStartup({ content, dataReady, imagesReady, onComplete }: { content:
     const check = () => {
       if (cancelled) return;
       const images = Array.from(root.querySelectorAll('img'));
-      // Initial home artwork must start loading even when it is below the fold.
+
       images.forEach((image) => { if (image.loading === 'lazy') image.loading = 'eager'; });
       if (!finishing && fontsReady && wallpaperReady && images.every((image) => image.complete)) {
         finishing = true;
-        // Follow Retrorb's animation setting, as the other shell transitions do.
+
         if (areAnimationsEnabled()) {
           setExiting(true);
           exitTimer = setTimeout(onComplete, 700);

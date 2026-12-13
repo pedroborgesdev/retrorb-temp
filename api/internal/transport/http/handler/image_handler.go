@@ -20,18 +20,15 @@ const (
 	maxImageBatchItems        = 24
 )
 
-// ImageHandler handles GET /api/image?url=... for safe cover image fetching.
 type ImageHandler struct {
 	service ports.ImageProxyService
 	logger  *slog.Logger
 }
 
-// NewImageHandler creates an ImageHandler with an injected ImageProxyService.
 func NewImageHandler(service ports.ImageProxyService, logger *slog.Logger) *ImageHandler {
 	return &ImageHandler{service: service, logger: logger}
 }
 
-// Get validates url and streams image bytes with restrictive headers.
 func (h *ImageHandler) Get(c *gin.Context) {
 	targetURL := strings.TrimSpace(c.Query("url"))
 	if targetURL == "" {
@@ -75,7 +72,6 @@ func (h *ImageHandler) Get(c *gin.Context) {
 	_, _ = io.CopyBuffer(c.Writer, body, buf)
 }
 
-// Batch handles POST /api/images/batch and streams resized/cached images as NDJSON lines.
 func (h *ImageHandler) Batch(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxImageBatchRequestBytes)
 	var req struct {

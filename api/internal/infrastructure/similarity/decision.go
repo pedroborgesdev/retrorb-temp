@@ -7,11 +7,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// OtsuThreshold computes a dynamic separation threshold from a set of similarity scores
-// without any hardcoded percentage cutoffs. Returns ok=false if the distribution lacks spread.
-// OtsuThreshold computes a dynamic separation threshold from a set of similarity scores
-// without any hardcoded percentage cutoffs. Returns ok=false if the distribution lacks
-// contrast (e.g. too few pairs or no distinct non-matching lower mode).
 func OtsuThreshold(scores []float64, hasConflicts bool) (float64, bool) {
 	if len(scores) < 6 {
 		return 0, false
@@ -83,7 +78,6 @@ type evaluatedPair struct {
 	metrics domain.AlgorithmMetrics
 }
 
-// buildCandidatePairs uses an inverted 3-gram index inside a platform block to avoid O(n^2) comparisons.
 func buildCandidatePairs(norm []NormalizedTitle, grams []map[string]struct{}) [][2]int {
 	inv := make(map[string][]int)
 	exact := make(map[string][]int)

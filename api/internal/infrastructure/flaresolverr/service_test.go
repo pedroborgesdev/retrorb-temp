@@ -77,7 +77,7 @@ func TestFIFOAndCancellationNeverOverlapActiveBrowser(t *testing.T) {
 	if err := <-returned; !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	// First caller is gone, but its browser is STILL busy; queue another job.
+
 	second := make(chan error, 1)
 	go func() { _, e := s.Solve(context.Background(), "second"); second <- e }()
 	waitQueued(t, s, 1)

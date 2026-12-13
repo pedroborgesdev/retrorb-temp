@@ -18,7 +18,6 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// Clearance is scoped to one challenged file host and kept only in memory.
 type Clearance struct {
 	Cookie    string `json:"cookie"`
 	UserAgent string `json:"userAgent"`
@@ -28,8 +27,6 @@ type Resolver interface {
 	Resolve(context.Context, string, string) (Clearance, error)
 }
 
-// NodeResolver runs the browser challenge transaction in a hidden Chromium process.
-// The API key is sent on stdin, never in process arguments or logs.
 type NodeResolver struct{ Script string }
 
 func (r NodeResolver) Resolve(ctx context.Context, targetURL, apiKey string) (Clearance, error) {
@@ -84,8 +81,6 @@ type cachedClearance struct {
 	inFlight    chan struct{}
 }
 
-// Opener retries only explicitly declared challenged hosts. The game-details
-// probe opts in only after confirming a Cloudflare challenge and a configured key.
 type Opener struct {
 	base interface {
 		ports.DownloadOpener

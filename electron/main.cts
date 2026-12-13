@@ -11,7 +11,7 @@ import { computeConsoleZoomFactor } from './window-scale.cjs';
 type RetrorbPaths = ReturnType<typeof resolveRetrorbPaths>;
 
 const development = process.argv.includes('--dev');
-// Keep the existing Chromium profile when upgrading from the old product name.
+
 if (app.isPackaged) {
   const legacyProfile = path.join(app.getPath('appData'), 'RetroOrb');
   const currentProfile = app.getPath('userData');

@@ -1,5 +1,3 @@
-// aibench explicitly installs and evaluates the optional engine outside the UI.
-// It never runs in normal tests or at application startup.
 package main
 
 import (

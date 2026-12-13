@@ -18,10 +18,8 @@ import (
 
 const BrowserUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36"
 
-// HTTPClientFactory creates or returns an HTTPDoer (optionally backed by an isolated CookieJar).
 type HTTPClientFactory func(timeout time.Duration) ports.HTTPDoer
 
-// DefaultClientFactory returns a redirect-blocking HTTP client with an in-memory CookieJar.
 func DefaultClientFactory(timeout time.Duration) ports.HTTPDoer {
 	jar, _ := cookiejar.New(nil)
 	return &http.Client{
@@ -33,7 +31,6 @@ func DefaultClientFactory(timeout time.Duration) ports.HTTPDoer {
 	}
 }
 
-// DoGet performs a GET request with query params and headers, validating non-3xx 2xx responses.
 func DoGet(
 	ctx context.Context,
 	client ports.HTTPDoer,
@@ -79,7 +76,6 @@ func DoGet(
 	return string(body), nil
 }
 
-// DoPostForm performs a form-urlencoded POST request with optional query params and headers.
 func DoPostForm(
 	ctx context.Context,
 	client ports.HTTPDoer,
@@ -131,7 +127,6 @@ func DoPostForm(
 	return string(body), nil
 }
 
-// BuildHeaders merges base provider headers with per-request overrides.
 func BuildHeaders(base map[string]string, overrides ...string) map[string]string {
 	merged := make(map[string]string, len(base)+len(overrides)/2)
 	for k, v := range base {
@@ -143,19 +138,6 @@ func BuildHeaders(base map[string]string, overrides ...string) map[string]string
 	return merged
 }
 
-// SanitizeResultURL validates provider result links against expectedHost and provider rules.
-func SanitizeResultURL(rawURL, expectedHost, providerName string) bool {
-	if !validateBaseResultURL(rawURL, expectedHost) {
-		return false
-	}
-	if providerName == "romsgames" {
-		parsed, err := url.Parse(rawURL)
-		return err == nil && strings.Contains(parsed.Path, "-rom-")
-	}
-	return true
-}
-
-// SanitizeProviderResultURL validates result links using expectedHost and optional ResultURLValidator on prov.
 func SanitizeProviderResultURL(rawURL, expectedHost string, prov ports.Provider) bool {
 	if !validateBaseResultURL(rawURL, expectedHost) {
 		return false
@@ -189,7 +171,6 @@ func validateBaseResultURL(rawURL, expectedHost string) bool {
 	return parsed.Scheme == "https" && parsed.Hostname() == expectedHost && parsed.User == nil && parsed.Port() == ""
 }
 
-// ExtractConsoleSlugAndGamePath extracts the normalized console slug from mapping.Consult.URL and lowercased game path.
 func ExtractConsoleSlugAndGamePath(gameURL, consultURL string) (consoleSlug, lowerGamePath string, ok bool) {
 	categoryParsed, err := url.Parse(consultURL)
 	if err != nil {
@@ -209,7 +190,6 @@ func ExtractConsoleSlugAndGamePath(gameURL, consultURL string) (consoleSlug, low
 	return slug, strings.ToLower(strings.Trim(gamePath, "/")), true
 }
 
-// CleanSliceNil ensures empty string slices serialize cleanly or nil stays nil.
 func StrIfNotEmpty(s string) *string {
 	trimmed := strings.TrimSpace(s)
 	if trimmed == "" {
@@ -218,7 +198,6 @@ func StrIfNotEmpty(s string) *string {
 	return &trimmed
 }
 
-// BudgetDeadline computes a per-request deadline helper matching SEARCH_BUDGET_SECONDS.
 func BudgetDeadline(budgetSeconds int) (time.Time, func() bool) {
 	deadline := time.Now().Add(time.Duration(budgetSeconds) * time.Second)
 	return deadline, func() bool {
@@ -226,7 +205,6 @@ func BudgetDeadline(budgetSeconds int) (time.Time, func() bool) {
 	}
 }
 
-// ValidatePage ensures page is a positive integer.
 func ValidatePage(page int) error {
 	if page < 1 {
 		return domain.BadRequest("Page must be a positive integer.")
@@ -234,8 +212,6 @@ func ValidatePage(page int) error {
 	return nil
 }
 
-// CloneGameDetails copies a GameDetails value and its mutable slices so progressive
-// callbacks never race with concurrent workers updating download links.
 func CloneGameDetails(d domain.GameDetails) domain.GameDetails {
 	if d.Regions != nil {
 		copied := make([]string, len(d.Regions))
@@ -260,7 +236,6 @@ func CloneGameDetails(d domain.GameDetails) domain.GameDetails {
 	return d
 }
 
-// ResolveConcurrently runs work(i) across n items with bounded concurrency while respecting ctx cancellation.
 func ResolveConcurrently(ctx context.Context, n, maxWorkers int, work func(index int)) {
 	if n <= 0 {
 		return

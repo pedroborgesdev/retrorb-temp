@@ -105,7 +105,7 @@ function GameMetadataPanel({
     rows.push({
       label: t('meta.metadata'),
       value: (
-        <span className="inline-flex items-center justify-end" title="LaunchBox">
+        <span className="inline-flex items-center justify-end">
           <LaunchBoxLogo size={16} />
         </span>
       ),
@@ -1010,7 +1010,6 @@ export function GamePage() {
                   type="button"
                   aria-pressed={descriptionMode === 'source'}
                   aria-label={isLaunchBoxSource ? t('desc.modeLaunchBox') : undefined}
-                  title={isLaunchBoxSource ? t('desc.modeLaunchBox') : undefined}
                   onClick={selectSourceMode}
                   className={`relative z-10 inline-flex min-w-[88px] items-center justify-center rounded-[9px] px-2.5 py-1 transition-colors duration-200 ${
                     descriptionMode === 'source' ? 'text-on-accent' : 'text-muted hover:text-ink'

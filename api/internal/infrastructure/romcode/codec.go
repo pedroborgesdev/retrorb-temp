@@ -19,9 +19,8 @@ import (
 )
 
 const (
-	// Prefix identifies v1 compact RetroOrb ROM reference codes (providers 0..3).
 	Prefix = "RO1-"
-	// PrefixV2 identifies v2 compact RetroOrb ROM reference codes (5th+ registered or dynamic providers).
+
 	PrefixV2 = "RO2-"
 
 	v2FlagDynamic       = uint8(1 << 0)
@@ -48,7 +47,6 @@ var presetDict = []byte(
 		"-version-usa-europe-japan-rev-1-rom-.html",
 )
 
-// ProviderSpec defines compact URL prefix/suffix stripping rules for a ROM source.
 type ProviderSpec struct {
 	ID         uint8
 	Source     string
@@ -75,7 +73,6 @@ var (
 	nextSpecID uint8 = 4
 )
 
-// RegisterProviderSpec registers (or updates) a compact URL specification for a 5th+ provider.
 func RegisterProviderSpec(source, host, domainName, pathPrefix, pathSuffix string) (ProviderSpec, bool) {
 	source = strings.TrimSpace(source)
 	host = strings.ToLower(strings.TrimSpace(host))
@@ -133,7 +130,6 @@ func lookupByID(id uint8) (ProviderSpec, bool) {
 	return spec, ok
 }
 
-// DecodedRef represents the parsed identity extracted from a compact RO1/RO2 code.
 type DecodedRef struct {
 	Code      string
 	Source    string
@@ -143,14 +139,12 @@ type DecodedRef struct {
 	FileHash  [2]byte
 }
 
-// FilenameHash computes a stable 16-bit digest of a normalized ROM filename.
 func FilenameHash(filename string) [2]byte {
 	sanitized := strings.ToLower(netsec.SanitizeFilename(&filename, "download.zip"))
 	sum := sha256.Sum256([]byte(sanitized))
 	return [2]byte{sum[0], sum[1]}
 }
 
-// Encode packs provider, relative game path, file index, and filename digest into the unified RO1-... format (v2 wire layout).
 func Encode(source, gameURL string, fileIndex int, filename string) (string, error) {
 	if fileIndex < 0 {
 		return "", domain.BadRequest("Invalid file.")
@@ -269,7 +263,6 @@ func parseDynamicHTTPSURL(rawURL string) (host, rel string, ok bool) {
 	return hostname, relPath, true
 }
 
-// Decode validates checksum, unpacks RO1- or RO2- payloads, and reconstructs the verified game URL.
 func Decode(code string) (DecodedRef, error) {
 	trimmed := strings.TrimSpace(code)
 	if len(trimmed) > maxEncodedLength {

@@ -120,7 +120,7 @@ export class AppUpdaterManager {
         if (parsed?.channel === 'beta') return 'beta';
       }
     } catch {
-      // Ignore malformed updater config file and fall back to stable.
+
     }
     return 'stable';
   }
@@ -130,7 +130,7 @@ export class AppUpdaterManager {
       fs.mkdirSync(path.dirname(this.configPath), { recursive: true });
       fs.writeFileSync(this.configPath, JSON.stringify({ channel }, null, 2) + '\n', 'utf8');
     } catch {
-      // Non-fatal persistence error.
+
     }
   }
 

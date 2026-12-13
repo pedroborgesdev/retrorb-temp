@@ -16,8 +16,6 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// EmulationManager orchestrates runtime, core catalog/versions, firmware, profiles,
-// transactional save migration, CLI launch, and SSE events for Retrorb's emulation layer.
 type EmulationManager struct {
 	env       domain.EmulationEnvironment
 	registry  *RegistryStore
@@ -41,13 +39,11 @@ type EmulationManager struct {
 	beforeLaunch func()
 }
 
-// WithBeforeLaunch registers an optional resource-release hook, independent of AI.
 func (m *EmulationManager) WithBeforeLaunch(fn func()) *EmulationManager {
 	m.beforeLaunch = fn
 	return m
 }
 
-// NewEmulationManager constructs a complete centralized RetroArch/emulation manager.
 func NewEmulationManager(
 	emulatorsDir string,
 	library ports.InstalledLibraryService,
@@ -99,19 +95,16 @@ func NewEmulationManager(
 	}, nil
 }
 
-// WithEnvironment overrides OS/architecture detection (used in tests).
 func (m *EmulationManager) WithEnvironment(env domain.EmulationEnvironment) *EmulationManager {
 	m.env = env
 	return m
 }
 
-// WithCatalogURLs overrides Libretro stable/nightly/assets base URLs (used in tests).
 func (m *EmulationManager) WithCatalogURLs(stableBase, nightlyBase, assetsBase string) *EmulationManager {
 	m.catalog.WithBaseURLs(stableBase, nightlyBase, assetsBase)
 	return m
 }
 
-// RegisterAdapter plugs in additional engines (e.g., future standalone emulators or Android intent runners).
 func (m *EmulationManager) RegisterAdapter(adapter ports.EmulatorAdapter) {
 	if adapter != nil {
 		m.adapters[adapter.Engine()] = adapter
@@ -328,7 +321,6 @@ func (m *EmulationManager) CheckUpdates(ctx context.Context) (domain.EmulationUp
 			remoteByID[rc.CoreID] = rc
 		}
 
-		// Only inspect cores the user has ACTUALLY installed (never auto-install unused cores!).
 		installedByCore := make(map[string][]domain.CoreVersionInfo)
 		for _, ic := range snap.Cores {
 			if ic.OS == m.env.OS && ic.Arch == m.env.Arch {
@@ -574,7 +566,6 @@ func (m *EmulationManager) LaunchGameWithOptions(_ context.Context, code string,
 		return domain.GameEmulationStatus{}, domain.BadRequest(firstNonEmpty(m.env.UnsupportedNote, "Emulation engine unavailable on this system."))
 	}
 
-	// Reserve session to prevent duplicate runs of the same game/saves folder.
 	savesCheckDir := ""
 	if game.ActiveEmulationProfile != "" {
 		savesCheckDir = filepath.Join(gameDir, game.ActiveEmulationProfile, "saves")
@@ -601,7 +592,6 @@ func (m *EmulationManager) LaunchGameWithOptions(_ context.Context, code string,
 		return st, nil
 	}
 
-	// Initialize multi-step installation progress and download asynchronously so HTTP stays responsive.
 	coreEntry, _ := m.catalog.GetCore(mapping.PreferredCoreID)
 	coreTitle := firstNonEmpty(coreEntry.DisplayName, mapping.PreferredCoreID)
 	initial := m.pm.UpdateStatus(game.Code, func(s *domain.GameEmulationStatus) {
@@ -621,7 +611,6 @@ func (m *EmulationManager) LaunchGameWithOptions(_ context.Context, code string,
 	return initial, nil
 }
 
-// WaitPreparation blocks until an async first-run launch preparation finishes (useful in tests).
 func (m *EmulationManager) WaitPreparation(ctx context.Context, code string) error {
 	m.prepMu.Lock()
 	ch := m.prepDones[code]
@@ -734,8 +723,7 @@ func shouldExtractArchiveForCore(coreEntry CoreCatalogEntry, contentPath string)
 		}
 		return false
 	}
-	// Fallback for cores whose .info omits needs_fullpath when the core does not support .zip directly
-	// and the compressed package contains large disc/ISO media (>128 MiB uncompressed).
+
 	if containsFold(coreEntry.Extensions, "zip") {
 		return false
 	}
@@ -808,7 +796,6 @@ func (m *EmulationManager) executePrepareAndLaunch(
 	coreEntry, _ := m.catalog.GetCore(targetCoreID)
 	coreTitle := firstNonEmpty(coreEntry.DisplayName, targetCoreID)
 
-	// Step 1: Resolve or install RetroArch runtime
 	if asyncPrep {
 		m.pm.UpdateStatus(game.Code, func(s *domain.GameEmulationStatus) {
 			s.State = "downloading"
@@ -834,8 +821,6 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		m.publishStorageUpdated()
 	}
 
-	// Ensure mandatory frontend support bundles (assets.zip, autoconfig.zip, info.zip) exist locally;
-	// tolerate offline gracefully once runtime & core are already present.
 	if m.runtimes.HasMissingRequiredBundles() {
 		_ = m.runtimes.EnsureRequiredBundles(ctx, m.env, func(pct int, spec supportBundleSpec) {
 			overall := 45 + (pct*3)/100
@@ -850,7 +835,6 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		m.publishStorageUpdated()
 	}
 
-	// Step 2: Resolve or install Libretro core
 	if asyncPrep {
 		m.pm.UpdateStatus(game.Code, func(s *domain.GameEmulationStatus) {
 			s.State = "downloading"
@@ -865,7 +849,7 @@ func (m *EmulationManager) executePrepareAndLaunch(
 	if resolvedCore, cErr := m.resolver.ResolveInstalledCore(m.env, targetCoreID, reqCoreVer, reqCoreBuild, reqCoreSHA, ""); cErr == nil {
 		core = resolvedCore
 	} else if hasProfile {
-		// Try exact historical install before failing without silent fallback.
+
 		installedCore, instErr := m.cores.InstallCore(ctx, m.env, targetCoreID, domain.InstallCoreRequest{
 			Version: reqCoreVer,
 			BuildID: reqCoreBuild,
@@ -900,7 +884,6 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		m.publishStorageUpdated()
 	}
 
-	// Step 3: Refresh core-info metadata, fetch any auto-downloadable system packs, and check mandatory BIOS/firmware.
 	m.ensureCatalogEnrichedFromDisk()
 	if updatedEntry, ok := m.catalog.GetCore(core.CoreID); ok {
 		coreEntry = updatedEntry
@@ -927,7 +910,6 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		), missingFW)
 	}
 
-	// Step 4: Prepare profile directory, manifest, and retroarch.cfg
 	m.pm.UpdateStatus(game.Code, func(s *domain.GameEmulationStatus) {
 		s.State = "validating"
 		s.CoreVersion = core.Version
@@ -1040,7 +1022,6 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		}
 	}
 
-	// Step 5: Launch detached CLI process
 	m.pm.UpdateStatus(game.Code, func(s *domain.GameEmulationStatus) {
 		s.State = "launching"
 		s.ProfileID = profileID
@@ -1073,7 +1054,6 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		m.logger.Info("emulator process started", "source", "emulation", "category", "emulation.launch", "code", game.Code, "title", game.Title, "pid", proc.PID(), "core", core.CoreID, "core_version", core.Version, "runtime_version", rt.Version, "profile", profileID, "content_file", filepath.Base(contentPath), "fullscreen", spec.Fullscreen)
 	}
 
-	// Persist launch statistics on clean/unclean exit without blocking HTTP response.
 	m.pm.UpdateStatus(game.Code, func(s *domain.GameEmulationStatus) {
 		s.ProfileID = profileID
 		s.CoreID = core.CoreID

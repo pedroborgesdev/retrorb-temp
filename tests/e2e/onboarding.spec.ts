@@ -19,7 +19,7 @@ async function desktopOnboarding(page: Page) {
 }
 
 async function chooseResources(page: Page) {
-  // Open a secondary route to isolate onboarding from the Home's startup screen.
+
   await page.goto('/#/settings');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();

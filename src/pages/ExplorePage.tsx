@@ -164,7 +164,6 @@ function SourceSection({ result, sort }: { result: SourceQuery; sort: Sort }) {
       <div className="flex items-center gap-2">
         {result.isReady && ordered.some((item) => item.metadataSource === 'launchbox') && (
           <span
-            title={t('explore.grouped.metadataLaunchBox')}
             aria-label={t('explore.grouped.metadataLaunchBox')}
             className="retro-glass-subtle hidden items-center rounded-full border px-2.5 py-0.5 sm:inline-flex"
           >
@@ -343,7 +342,6 @@ function GroupedResultsSection({
         <div className="flex items-center gap-2">
           {groupQuery.data?.metadata_policy === 'launchbox' && (
             <span
-              title={groupQuery.data.metadata_note || t('explore.grouped.metadataLaunchBox')}
               aria-label={t('explore.grouped.metadataLaunchBox')}
               className="retro-glass-subtle hidden items-center rounded-full border px-2.5 py-0.5 sm:inline-flex"
             >

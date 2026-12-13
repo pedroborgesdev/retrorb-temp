@@ -10,7 +10,6 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// Solve lets the existing paid browser adapter also unlock provider HTML pages.
 func (r NodeResolver) Solve(ctx context.Context, target string) (ports.BrowserSession, error) {
 	key := session.CaptchaAPIKeyFromContext(ctx)
 	if key == "" {
@@ -30,8 +29,7 @@ func (r flareResolver) Resolve(ctx context.Context, target, _ string) (Clearance
 	if err != nil {
 		return Clearance{}, err
 	}
-	// Obtain host clearance without navigating Chromium to a multi-GB attachment.
-	// The original signed file URL is retried by the DNS-pinned downloader.
+
 	u.Path = "/"
 	u.RawPath = ""
 	u.RawQuery = ""

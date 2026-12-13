@@ -77,7 +77,7 @@ describe('LibrarySidebar', () => {
     expect(html).toContain('aria-current="page"');
     expect(html).toContain('Super Mario 64');
     expect(html).toContain('A Link to the Past');
-    // Alphabetical default: A Link to the Past renders before Super Mario 64 and Minish Cap
+
     expect(html.indexOf('A Link to the Past')).toBeLessThan(html.indexOf('Super Mario 64'));
     expect(html.indexOf('Super Mario 64')).toBeLessThan(html.indexOf('The Legend of Zelda: The Minish Cap'));
   });

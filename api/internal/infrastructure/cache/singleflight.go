@@ -8,13 +8,11 @@ type call[T any] struct {
 	err error
 }
 
-// SingleFlight coalesces concurrent duplicate calls for the same key so upstream work executes once.
 type SingleFlight[T any] struct {
 	mu    sync.Mutex
 	calls map[string]*call[T]
 }
 
-// Do executes fn at most once concurrently per key, sharing its result with overlapping callers.
 func (g *SingleFlight[T]) Do(key string, fn func() (T, error)) (T, error) {
 	g.mu.Lock()
 	if g.calls == nil {

@@ -22,7 +22,6 @@ func TestBuiltinEngine_CleanEICARZipAndExecutables(t *testing.T) {
 		t.Fatalf("Initialize failed: %v", err)
 	}
 
-	// 1. Clean GBA ROM should pass clean.
 	romPath := filepath.Join(dir, "Pokemon FireRed (USA).gba")
 	if err := os.WriteFile(romPath, []byte{0x2e, 0x00, 0x00, 0xea, 'P', 'O', 'K', 'E'}, 0o644); err != nil {
 		t.Fatal(err)
@@ -32,7 +31,6 @@ func TestBuiltinEngine_CleanEICARZipAndExecutables(t *testing.T) {
 		t.Fatalf("expected clean ROM, got %+v err=%v", resClean, err)
 	}
 
-	// 2. Raw EICAR test signature must be flagged infected.
 	eicarPath := filepath.Join(dir, "eicar.bin")
 	if err := os.WriteFile(eicarPath, []byte(eicarSignature), 0o644); err != nil {
 		t.Fatal(err)
@@ -42,7 +40,6 @@ func TestBuiltinEngine_CleanEICARZipAndExecutables(t *testing.T) {
 		t.Fatalf("expected infected for EICAR, got %+v err=%v", resEicar, err)
 	}
 
-	// 3. Zip containing an .exe must be flagged infected without extracting.
 	zipExePath := filepath.Join(dir, "rom-pack.zip")
 	writeTestZip(t, zipExePath, map[string][]byte{
 		"installer.exe": {'M', 'Z', 0x90, 0x00},
@@ -52,7 +49,6 @@ func TestBuiltinEngine_CleanEICARZipAndExecutables(t *testing.T) {
 		t.Fatalf("expected infected zip executable, got %+v err=%v", resZipExe, err)
 	}
 
-	// 4. Zip containing EICAR inside a nested entry must be flagged infected.
 	zipEicarPath := filepath.Join(dir, "eicar.zip")
 	writeTestZip(t, zipEicarPath, map[string][]byte{
 		"game.rom": []byte("prefix-" + eicarSignature + "-suffix"),
@@ -121,12 +117,10 @@ func TestManager_QuarantinesRestoresDeletesAndCachesCleanSHA256(t *testing.T) {
 		t.Fatalf("expected quarantined payload on disk, stat=%v", statErr)
 	}
 
-	// Path traversal restore outside romsRoot must fail.
 	if err := mgr.RestoreQuarantined(*finalRep.QuarantineID, filepath.Join(t.TempDir(), "escape.zip"), romsRoot); err == nil {
 		t.Fatal("expected restore outside ROMS root to fail")
 	}
 
-	// Explicit user risk acceptance restores file cleanly inside gameDir.
 	if err := mgr.RestoreQuarantined(*finalRep.QuarantineID, badFile, romsRoot); err != nil {
 		t.Fatalf("RestoreQuarantined failed: %v", err)
 	}
@@ -134,7 +128,6 @@ func TestManager_QuarantinesRestoresDeletesAndCachesCleanSHA256(t *testing.T) {
 		t.Fatalf("expected restored file at %q, stat=%v", badFile, statErr)
 	}
 
-	// Permanent quarantine deletion cleans vault artifacts.
 	badFile2 := filepath.Join(gameDir, "bad2.rom")
 	if err := os.WriteFile(badFile2, []byte(eicarSignature), 0o644); err != nil {
 		t.Fatal(err)

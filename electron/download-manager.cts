@@ -191,7 +191,7 @@ export class DownloadManager {
   async run(task, active, resumeOffset = 0) {
     let file;
     try {
-      // Yield one microtask so start()/retry() return the queued snapshot with running registered.
+
       await Promise.resolve();
       if (active.controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
       task.status = 'downloading';
@@ -207,7 +207,7 @@ export class DownloadManager {
         try {
           const body = await response.json();
           if (typeof body.error === 'string') message = body.error;
-        } catch { /* The response may not be JSON. */ }
+        } catch {  }
         throw new Error(message);
       }
       const length = response.headers.get('Content-Length');

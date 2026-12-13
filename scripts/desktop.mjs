@@ -70,7 +70,7 @@ function killChild(child, signal) {
   try {
     child.kill(process.platform === 'win32' && signal !== 'SIGKILL' ? undefined : signal);
   } catch {
-    // Ignore if already exited.
+
   }
 }
 
@@ -114,7 +114,7 @@ async function waitForEndpoint(url, check, deadline, failureMessage) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(1000) });
       if (await check(response)) return;
-    } catch { /* Service may still be starting. */ }
+    } catch {  }
     await delay(200);
   }
   if (!stopping) throw new Error(failureMessage);
@@ -145,8 +145,7 @@ try {
   if (stopping) process.exit(1);
 
   const desktopEnv = { ...env };
-  // Presence of this variable, even when empty, makes Electron run as plain Node.
-  // require("electron") then returns the executable path and app is undefined.
+
   delete desktopEnv.ELECTRON_RUN_AS_NODE;
 
   const electronArgs = devMode ? ['.', '--dev'] : ['.'];

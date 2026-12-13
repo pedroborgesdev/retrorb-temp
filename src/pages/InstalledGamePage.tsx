@@ -597,7 +597,7 @@ export function InstalledGameView({ manifest }: { manifest: InstalledGameManifes
     infoRows.push({
       label: t('meta.metadata'),
       value: (
-        <span className="inline-flex items-center justify-end" title="LaunchBox">
+        <span className="inline-flex items-center justify-end">
           <LaunchBoxLogo size={16} />
         </span>
       ),
@@ -724,7 +724,6 @@ export function InstalledGameView({ manifest }: { manifest: InstalledGameManifes
                 </span>
               )}
               <span
-                title={manifest.code}
                 className="retro-glass-subtle inline-block max-w-[160px] truncate rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium text-muted @[680px]:max-w-[220px]"
               >
                 {manifest.code}
@@ -838,7 +837,6 @@ export function InstalledGameView({ manifest }: { manifest: InstalledGameManifes
                 aria-label={t('installed.moreOptions')}
                 aria-haspopup="menu"
                 aria-expanded={actionsMenuOpen}
-                title={t('installed.moreOptions')}
                 onClick={toggleActionsMenu}
                 className={`retro-glass-interactive inline-flex size-9 items-center justify-center rounded-[10px] border text-muted transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:size-10 ${
                   actionsMenuOpen
@@ -896,7 +894,6 @@ export function InstalledGameView({ manifest }: { manifest: InstalledGameManifes
                   type="button"
                   aria-pressed={descriptionMode === 'source'}
                   aria-label={isLaunchBoxMeta ? t('desc.modeLaunchBox') : undefined}
-                  title={isLaunchBoxMeta ? t('desc.modeLaunchBox') : undefined}
                   onClick={selectSourceMode}
                   className={`relative z-10 inline-flex ${isLaunchBoxMeta ? 'min-w-[88px]' : 'min-w-[66px]'} items-center justify-center rounded-[9px] px-2.5 py-1 transition-colors duration-200 ${
                     descriptionMode === 'source' ? 'text-on-accent' : 'text-muted hover:text-ink'

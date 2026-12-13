@@ -57,8 +57,7 @@ func buildAppWithLogStore(cfg config.Config, logger *slog.Logger, logStore *appl
 	paidBrowser := challenge.NodeResolver{Script: filepath.Join("..", "scripts", "cloudflare-challenge.mjs")}
 	captchaRuntime := declarative.RuntimeOptions{FlareSolverr: flare, CloudflareTwoCaptcha: paidBrowser}
 	needsFlare := false
-	// 1. Ensure runtime directories exist and load YAML provider manifests solely
-	// from the external ProviderManifestDir (creating it empty if missing; 0 manifests allowed).
+
 	for _, dir := range []string{cfg.DataDir, cfg.ROMSDir, cfg.EmulatorsDir, cfg.LogsDir} {
 		if strings.TrimSpace(dir) != "" {
 			if mkErr := os.MkdirAll(dir, 0o755); mkErr != nil {
@@ -100,7 +99,6 @@ func buildAppWithLogStore(cfg config.Config, logger *slog.Logger, logStore *appl
 		return nil, nil, fmt.Errorf("build provider definition registry: %w", err)
 	}
 
-	// 2. Overlay declarative console mappings onto canonical catalog and validate before serving.
 	catalogRepo := catalog.NewFileRepositoryForRegistry(cfg.ConsoleCatalogPath, registry)
 	if len(declSet.ConsoleMappings) > 0 {
 		catalogRepo = catalogRepo.WithProviderMappings(declSet.ConsoleMappings)
@@ -127,7 +125,6 @@ func buildAppWithLogStore(cfg config.Config, logger *slog.Logger, logStore *appl
 		logger.Info("local disk/SQLite cache enabled", "dir", cfg.CacheDir)
 	}
 
-	// 3. Application services layer (no built-in providers; all sources are YAML-driven).
 	searchSvc := application.NewSearchService(registry, catalogRepo, providers.DefaultClientFactory).
 		WithLogger(logger).
 		WithMetadataEnricher(lbEnricher).
@@ -235,7 +232,6 @@ func buildAppWithLogStore(cfg config.Config, logger *slog.Logger, logStore *appl
 		)
 	}
 
-	// 4. Transport layer
 	router := httptransport.NewRouter(httptransport.RouterDeps{
 		Config:    cfg,
 		Logger:    logger,
@@ -378,7 +374,7 @@ func main() {
 	shutdownCancel()
 	if runErr != nil {
 		logger.Error("retrorb API stopped with error", "category", "shutdown", "error", runErr)
-		// os.Exit skips defers: stop the managed browser even on listener failure.
+
 		if cleanup != nil {
 			_ = cleanup()
 		}

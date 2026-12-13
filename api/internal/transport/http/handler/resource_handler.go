@@ -92,8 +92,6 @@ type clamReleaseArtifact struct {
 	Version     string
 }
 
-// GitHub's unauthenticated API quota is shared by IP address. Keep a verified official
-// release as a fallback so ClamAV setup still works after the 60-request hourly quota.
 const clamFallbackVersion = "clamav-1.5.5"
 
 var clamFallbackSHA256 = map[string]string{
@@ -565,10 +563,6 @@ func flareAssetName(goos, arch string) (string, error) {
 	default:
 		return "", fmt.Errorf("FlareSolverr installer is not available for %s.", goos)
 	}
-}
-
-func downloadBounded(ctx context.Context, client *http.Client, url, target string, max int64) error {
-	return downloadBoundedProgress(ctx, client, url, target, max, nil)
 }
 
 func downloadBoundedProgress(ctx context.Context, client *http.Client, url, target string, max int64, progress func(received, total int64)) error {

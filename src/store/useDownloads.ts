@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { DownloadTask } from '../types/contracts';
 import { downloadTaskSchema } from '../types/contracts';
 import { downloadsApi } from '../api/downloads';
-import { libraryApi, type RegisterInstalledPayload } from '../api/library';
+import { libraryApi } from '../api/library';
 
 export interface DownloadsAdapter {
   start: typeof downloadsApi.start;
@@ -10,18 +10,6 @@ export interface DownloadsAdapter {
   retry: typeof downloadsApi.retry;
   list: typeof downloadsApi.list;
   onChanged: typeof downloadsApi.onChanged;
-}
-
-const pendingInstallMetadata = new Map<string, RegisterInstalledPayload>();
-
-export function setPendingInstallMetadata(taskId: string, payload: RegisterInstalledPayload): void {
-  pendingInstallMetadata.set(taskId, payload);
-}
-
-export function takePendingInstallMetadata(taskId: string): RegisterInstalledPayload | undefined {
-  const entry = pendingInstallMetadata.get(taskId);
-  if (entry) pendingInstallMetadata.delete(taskId);
-  return entry;
 }
 
 interface DownloadState {
@@ -91,7 +79,6 @@ export function createDownloadsStore(adapter: DownloadsAdapter) {
         set((state) => ({ tasks: state.tasks.filter((current) => current.id !== id) }));
         return;
       }
-      pendingInstallMetadata.delete(id);
       await adapter.cancel(id);
       set((state) => ({ tasks: state.tasks.filter((current) => current.id !== id) }));
     },

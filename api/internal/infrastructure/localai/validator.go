@@ -58,8 +58,7 @@ func validateDescription(text string, input domain.DescriptionInput) error {
 			return fmt.Errorf("repetitive generation")
 		}
 	}
-	// Structural validation is deliberately conservative. Reject new objective
-	// dates/player counts; it cannot prove the truth of all prose claims.
+
 	source := input.Name + " " + input.Platform + " " + input.Description + " " + input.Metadata.ReleaseDate
 	if expected := yearPattern.FindString(input.Metadata.ReleaseDate); expected != "" {
 		for _, match := range releaseYearPattern.FindAllStringSubmatch(text, -1) {

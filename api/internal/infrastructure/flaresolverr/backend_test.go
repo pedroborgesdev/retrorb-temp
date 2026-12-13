@@ -106,12 +106,10 @@ func TestReserveLoopbackPort_FallbackWhenDefaultPortBusy(t *testing.T) {
 	defer occupied.Close()
 	occupiedAddr := occupied.Addr().String()
 
-	// Explicit addresses (allowFallback=false) must fail when occupied.
 	if _, _, err := reserveLoopbackPort(occupiedAddr, false); err == nil || !strings.Contains(err.Error(), "FlareSolverr port unavailable") {
 		t.Fatalf("expected explicit busy port to fail, got %v", err)
 	}
 
-	// Default port mode (allowFallback=true) must transparently pick another free loopback port.
 	host, freePort, err := reserveLoopbackPort(occupiedAddr, true)
 	if err != nil {
 		t.Fatalf("expected fallback to succeed, got %v", err)

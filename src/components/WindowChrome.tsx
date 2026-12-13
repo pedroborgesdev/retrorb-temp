@@ -15,7 +15,7 @@ export function WindowChromeProvider({ children }: { children: ReactNode }) {
     });
     const initialRevision = revision;
     void desktopApi.isFullscreen().then((fullscreen) => {
-      // A delayed initial reply must not undo a newer window event.
+
       if (active && revision === initialRevision) setNativeFullscreen(fullscreen);
     }).catch(() => {});
     const syncDocumentFullscreen = () => setDocumentFullscreen(Boolean(document.fullscreenElement));

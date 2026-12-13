@@ -15,8 +15,6 @@ import (
 
 const ErrCategoryCaptchaConfiguration = "captcha_configuration"
 
-// CaptchaSolver is the runtime adapter selected by captcha.solver in a manifest.
-// The manifest supplies the complete challenge request; the UI supplies only the credential.
 type CaptchaSolver interface {
 	SolveTurnstile(context.Context, string, session.TurnstileRequest) (*session.TurnstileResult, error)
 }
@@ -108,9 +106,7 @@ func (r *RequestRunner) maybeResolveCaptcha(
 		Action:   strings.TrimSpace(ExpandDynamicTemplate(r.captcha.Action, vars)),
 		Data:     strings.TrimSpace(ExpandDynamicTemplate(r.captcha.Data, vars)),
 		PageData: strings.TrimSpace(ExpandDynamicTemplate(r.captcha.PageData, vars)),
-		// The solver User-Agent is independent from the provider HTTP client.
-		// Standalone Turnstile widgets normally omit it; challenge pages that
-		// require it must declare it explicitly in captcha.user_agent.
+
 		UserAgent: strings.TrimSpace(ExpandDynamicTemplate(r.captcha.UserAgent, vars)),
 	})
 	if err != nil {
@@ -120,9 +116,6 @@ func (r *RequestRunner) maybeResolveCaptcha(
 		return Response{}, &RequestError{Category: ErrCategoryCaptchaConfiguration, Message: "captcha solver returned an empty token"}
 	}
 
-	// 2captcha-go uses the provider's legacy plain-text endpoint. Normalize the
-	// returned value before placing it in a form so a trailing CR/LF cannot become
-	// part of the Turnstile token (and be rejected by the protected site).
 	vars["captcha_token"] = strings.TrimSpace(solved.Token)
 	submitURL := strings.TrimSpace(ExpandDynamicTemplate(r.captcha.Submit.URL, vars))
 	form := make(url.Values, len(r.captcha.Submit.Form))
@@ -173,8 +166,6 @@ func (r *RequestRunner) maybeResolveCaptcha(
 	return result, nil
 }
 
-// An omitted list preserves the original body-driven detection for existing manifests.
-// When declared, only the listed HTTP statuses are interpreted as CAPTCHA responses.
 func isCaptchaChallengeStatus(statuses []int, status int) bool {
 	if len(statuses) == 0 {
 		return true

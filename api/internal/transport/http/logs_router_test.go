@@ -32,7 +32,6 @@ func TestRouterLogsMiddlewareAndEndpoints(t *testing.T) {
 		Health: handler.NewHealthHandler(),
 	})
 
-	// 1. Trigger a 404 request with sensitive query param -> should log ERROR with redacted query.
 	req404 := httptest.NewRequest(http.MethodGet, "/api/unknown-route?api_key=secret123&foo=bar", nil)
 	req404.Host = "127.0.0.1:5000"
 	rec404 := httptest.NewRecorder()
@@ -44,7 +43,6 @@ func TestRouterLogsMiddlewareAndEndpoints(t *testing.T) {
 		t.Fatal("expected X-Request-ID header on response")
 	}
 
-	// 2. Healthy /api/health should not spam INFO entries.
 	reqHealth := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 	reqHealth.Host = "127.0.0.1:5000"
 	recHealth := httptest.NewRecorder()
@@ -53,7 +51,6 @@ func TestRouterLogsMiddlewareAndEndpoints(t *testing.T) {
 		t.Fatalf("expected 200 on health, got %d", recHealth.Code)
 	}
 
-	// 3. POST /api/logs/client ingests UI clicks & errors.
 	clientPayload := `{"events":[
 		{"level":"INFO","category":"ui.click","msg":"Clicked: Explorar","route":"/","attrs":{"tag":"a"}},
 		{"level":"ERROR","category":"ui.error","msg":"Render crash","route":"/library","attrs":{"token":"Bearer abc"}}
@@ -67,7 +64,6 @@ func TestRouterLogsMiddlewareAndEndpoints(t *testing.T) {
 		t.Fatalf("expected 202 from /api/logs/client, got %d (%s)", recClient.Code, recClient.Body.String())
 	}
 
-	// 4. GET /api/logs returns recorded entries without logging /api/logs itself.
 	reqList := httptest.NewRequest(http.MethodGet, "/api/logs?limit=20", nil)
 	reqList.Host = "127.0.0.1:5000"
 	recList := httptest.NewRecorder()
@@ -97,7 +93,6 @@ func TestRouterLogsMiddlewareAndEndpoints(t *testing.T) {
 		}
 	}
 
-	// 5. DELETE /api/logs clears log history.
 	reqClear := httptest.NewRequest(http.MethodDelete, "/api/logs", nil)
 	reqClear.Host = "127.0.0.1:5000"
 	recClear := httptest.NewRecorder()

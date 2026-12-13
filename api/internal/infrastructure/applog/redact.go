@@ -87,7 +87,6 @@ func truncateRunes(value string, maxRunes int) string {
 	return value
 }
 
-// SanitizeValue redacts sensitive keys/values and truncates overly long strings.
 func SanitizeValue(key string, val any) any {
 	if isSensitiveKey(key) {
 		return redactedMask
@@ -134,7 +133,6 @@ func SanitizeValue(key string, val any) any {
 	}
 }
 
-// SanitizeAttrs returns a shallow-sanitized copy of attrs with secrets redacted.
 func SanitizeAttrs(attrs map[string]any) map[string]any {
 	if len(attrs) == 0 {
 		return nil
@@ -153,7 +151,6 @@ func SanitizeAttrs(attrs map[string]any) map[string]any {
 	return out
 }
 
-// SanitizeQuery parses raw URL query parameters and masks sensitive values.
 func SanitizeQuery(rawQuery string) string {
 	trimmed := strings.TrimSpace(rawQuery)
 	if trimmed == "" {
@@ -184,7 +181,6 @@ func SanitizeQuery(rawQuery string) string {
 	return truncateRunes(values.Encode(), 600)
 }
 
-// NormalizeLevel maps arbitrary level strings onto strictly "INFO" or "ERROR".
 func NormalizeLevel(level string) string {
 	switch strings.ToUpper(strings.TrimSpace(level)) {
 	case "ERROR", "ERR", "FATAL", "PANIC", "CRITICAL":
@@ -194,7 +190,6 @@ func NormalizeLevel(level string) string {
 	}
 }
 
-// NormalizeSource maps arbitrary source strings onto known categories, defaulting to "api".
 func NormalizeSource(source string) string {
 	switch strings.ToLower(strings.TrimSpace(source)) {
 	case "http":

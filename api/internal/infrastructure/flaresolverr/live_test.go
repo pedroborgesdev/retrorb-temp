@@ -12,7 +12,6 @@ import (
 	"time"
 )
 
-// Explicit opt-in: ordinary tests never launch Chromium or contact ROM sites.
 func TestLiveFork(t *testing.T) {
 	binary := os.Getenv("RETRORB_LIVE_FLARESOLVERR")
 	if binary == "" {

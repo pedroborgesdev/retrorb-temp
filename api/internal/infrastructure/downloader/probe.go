@@ -27,7 +27,6 @@ type probeResult struct {
 	OpenStream    *domain.PinnedStream
 }
 
-// parseContentRange parses a finite `bytes <start>-<end>/<total>` HTTP Content-Range header.
 func parseContentRange(header string) (start, end, total int64, ok bool) {
 	matches := contentRangeRe.FindStringSubmatch(strings.TrimSpace(header))
 	if len(matches) != 4 {
@@ -85,8 +84,6 @@ func probeTarget(
 	}
 	baseFilename := netsec.SanitizeFilename(&target.Filename, "download.zip")
 
-	// Non-GET targets (e.g. POST form submissions) cannot be safely double-invoked for probing,
-	// so open them once and hand the active stream straight to the sequential writer.
 	if method != http.MethodGet {
 		stream, err := opener.OpenPinnedDetailed(ctx, target.URL, ports.OpenPinnedOptions{
 			Referer:                   target.Referer,
@@ -153,7 +150,6 @@ func probeTarget(
 			}
 		}
 
-		// Server ignored Range and replied 200 OK with the full body — keep the stream open so we avoid refetching.
 		if stream.Status == http.StatusOK {
 			return probeResult{
 				AcceptsRanges: false,
@@ -174,7 +170,6 @@ func probeTarget(
 		return probeResult{}, err
 	}
 
-	// Range probe was rejected (e.g. 416 on an empty/quirky host); retry with a plain GET stream.
 	plainStream, plainErr := opener.OpenPinnedDetailed(ctx, target.URL, ports.OpenPinnedOptions{
 		Referer:                   target.Referer,
 		Method:                    http.MethodGet,

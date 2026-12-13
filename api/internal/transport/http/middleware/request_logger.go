@@ -22,7 +22,6 @@ func generateRequestID() string {
 	return hex.EncodeToString(raw[:])
 }
 
-// RecoveryLogger recovers from panics, logs an ERROR entry with request metadata, and returns JSON 500.
 func RecoveryLogger(logger *slog.Logger) gin.HandlerFunc {
 	return gin.CustomRecovery(func(c *gin.Context, recovered any) {
 		if logger != nil {
@@ -44,8 +43,6 @@ func RecoveryLogger(logger *slog.Logger) gin.HandlerFunc {
 	})
 }
 
-// RequestLogger logs incoming HTTP requests with duration, status, size, and sanitized query parameters.
-// It logs INFO for 2xx/3xx and ERROR for 4xx/5xx while avoiding recursive logging on /api/logs endpoints.
 func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		reqID := strings.TrimSpace(c.GetHeader("X-Request-ID"))
@@ -71,15 +68,14 @@ func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
 		duration := time.Since(start)
 		status := c.Writer.Status()
 
-		// Prevent self-referential log storms on the log viewer polling & client ingestion endpoints.
 		if (path == "/api/logs" || strings.HasPrefix(path, "/api/logs/")) && status < http.StatusInternalServerError {
 			return
 		}
-		// Skip high-frequency health pings and download list polling when healthy.
+
 		if (path == "/api/health" || path == "/api/library/downloads") && status < http.StatusBadRequest {
 			return
 		}
-		// Skip fast healthy image thumbnail proxies to avoid flooding the log during catalog scrolling.
+
 		if path == "/api/image" && status < http.StatusBadRequest && duration < 2*time.Second {
 			return
 		}

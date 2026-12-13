@@ -14,18 +14,15 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// DownloadHandler handles GET /api/download and streams remote files cleanly with Range support.
 type DownloadHandler struct {
 	service ports.DownloadService
 	logger  *slog.Logger
 }
 
-// NewDownloadHandler creates a DownloadHandler with an injected DownloadService.
 func NewDownloadHandler(service ports.DownloadService, logger *slog.Logger) *DownloadHandler {
 	return &DownloadHandler{service: service, logger: logger}
 }
 
-// Stream resolves and proxies the selected download file with byte-range resumption support.
 func (h *DownloadHandler) Stream(c *gin.Context) {
 	source := c.Query("source")
 	gameURL := c.Query("url")

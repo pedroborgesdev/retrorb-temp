@@ -95,13 +95,11 @@ func TestDefinitionRegistry_PreservesOrderAndImmutability(t *testing.T) {
 		t.Fatalf("expected missing provider lookup to return false")
 	}
 
-	// Mutating returned slice must not affect registry
 	all[0].Label = "tampered"
 	if check, _ := defReg.Get("example_roms"); check.Label != "Example ROMs" {
 		t.Fatalf("registry state was mutated via All() slice")
 	}
 
-	// Verify Replace atomically swaps definitions.
 	if err := defReg.Replace(providers.NewRegistry(fakeProvider{id: "zeta_archive", label: "Zeta Archive", domain: "zeta.example"}), defs[1]); err != nil {
 		t.Fatalf("Replace failed: %v", err)
 	}
@@ -153,33 +151,33 @@ func TestDefinitionRegistry_RejectsInvalidComposition(t *testing.T) {
 			wantErr: "order mismatch",
 		},
 		{
-			name: "label mismatch",
-			reg:  providers.NewRegistry(p1),
-			defs: []domain.ProviderDefinition{{ID: "alpha_roms", Label: "Wrong", Domain: "alpha.example", Palette: "coral", Texture: "dots"}},
+			name:    "label mismatch",
+			reg:     providers.NewRegistry(p1),
+			defs:    []domain.ProviderDefinition{{ID: "alpha_roms", Label: "Wrong", Domain: "alpha.example", Palette: "coral", Texture: "dots"}},
 			wantErr: "label",
 		},
 		{
-			name: "domain mismatch",
-			reg:  providers.NewRegistry(p1),
-			defs: []domain.ProviderDefinition{{ID: "alpha_roms", Label: "Alpha", Domain: "wrong.example", Palette: "coral", Texture: "dots"}},
+			name:    "domain mismatch",
+			reg:     providers.NewRegistry(p1),
+			defs:    []domain.ProviderDefinition{{ID: "alpha_roms", Label: "Alpha", Domain: "wrong.example", Palette: "coral", Texture: "dots"}},
 			wantErr: "domain",
 		},
 		{
-			name: "invalid id",
-			reg:  providers.NewRegistry(fakeProvider{id: "BAD-ID", label: "Bad", domain: "bad.example"}),
-			defs: []domain.ProviderDefinition{{ID: "BAD-ID", Label: "Bad", Domain: "bad.example", Palette: "coral", Texture: "dots"}},
+			name:    "invalid id",
+			reg:     providers.NewRegistry(fakeProvider{id: "BAD-ID", label: "Bad", domain: "bad.example"}),
+			defs:    []domain.ProviderDefinition{{ID: "BAD-ID", Label: "Bad", Domain: "bad.example", Palette: "coral", Texture: "dots"}},
 			wantErr: "invalid id",
 		},
 		{
-			name: "unsupported palette",
-			reg:  providers.NewRegistry(p1),
-			defs: []domain.ProviderDefinition{{ID: "alpha_roms", Label: "Alpha", Domain: "alpha.example", Palette: "neon-red", Texture: "dots"}},
+			name:    "unsupported palette",
+			reg:     providers.NewRegistry(p1),
+			defs:    []domain.ProviderDefinition{{ID: "alpha_roms", Label: "Alpha", Domain: "alpha.example", Palette: "neon-red", Texture: "dots"}},
 			wantErr: "unsupported palette",
 		},
 		{
-			name: "unsupported texture",
-			reg:  providers.NewRegistry(p1),
-			defs: []domain.ProviderDefinition{{ID: "alpha_roms", Label: "Alpha", Domain: "alpha.example", Palette: "coral", Texture: "stripes"}},
+			name:    "unsupported texture",
+			reg:     providers.NewRegistry(p1),
+			defs:    []domain.ProviderDefinition{{ID: "alpha_roms", Label: "Alpha", Domain: "alpha.example", Palette: "coral", Texture: "stripes"}},
 			wantErr: "unsupported texture",
 		},
 	}

@@ -12,8 +12,6 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// RuntimeOptions carries shared application-owned adapters through startup and
-// manifest reloads. Providers never create their own FlareSolverr instance.
 type RuntimeOptions struct {
 	FlareSolverr         ports.BrowserChallengeSolver
 	CloudflareTwoCaptcha ports.BrowserChallengeSolver
@@ -50,7 +48,7 @@ func (r *RequestRunner) maybeResolveBrowser(ctx context.Context, method, target 
 	if solver == nil {
 		return Response{}, &RequestError{Category: ErrCategoryCaptchaConfiguration, Message: "selected browser CAPTCHA adapter is not configured"}
 	}
-	// Solve the challenged URL, not an arbitrary URL supplied by a manifest.
+
 	parsed, err := netsec.ValidateHTTPSURL(response.FinalURL)
 	if err != nil || !netsec.IsAllowedHost(parsed.Hostname(), r.allowedHosts) {
 		return Response{}, &RequestError{Category: ErrCategoryUnsafeURL, Message: "invalid challenged URL"}
@@ -72,8 +70,7 @@ func (r *RequestRunner) maybeResolveBrowser(ctx context.Context, method, target 
 	r.browserState.Lock()
 	r.browserState.userAgent = solved.UserAgent
 	r.browserState.Unlock()
-	// The original form is retried by the pinned HTTP client, preserving Origin,
-	// Referer and encoding. FlareSolverr's data: form POST is not equivalent.
+
 	retried, err := r.doRequest(ctx, method, target, form, headers)
 	if err != nil {
 		return Response{}, err

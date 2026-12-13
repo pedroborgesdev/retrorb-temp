@@ -25,7 +25,6 @@ import (
 const gameManifestSchemaVersion = 1
 const retroArchManifestFilename = "retroarch.json"
 
-// GameProfileManager manages per-game-version <profile>/retroarch.json manifests and directory discovery.
 type GameProfileManager struct {
 	mu sync.Mutex
 }
@@ -34,7 +33,6 @@ func NewGameProfileManager() *GameProfileManager {
 	return &GameProfileManager{}
 }
 
-// WriteManifest atomically writes retroarch.json inside profileDir.
 func (p *GameProfileManager) WriteManifest(profileDir string, m domain.GameEmulationManifest) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -72,7 +70,6 @@ func (p *GameProfileManager) writeManifestLocked(profileDir string, m domain.Gam
 	return nil
 }
 
-// ReadManifest reads <profileDir>/retroarch.json if present.
 func (p *GameProfileManager) ReadManifest(profileDir string) (domain.GameEmulationManifest, bool) {
 	raw, err := os.ReadFile(filepath.Join(profileDir, retroArchManifestFilename))
 	if err != nil {
@@ -85,7 +82,6 @@ func (p *GameProfileManager) ReadManifest(profileDir string) (domain.GameEmulati
 	return m, true
 }
 
-// ListGameProfiles discovers all profile subfolders inside gameDir containing retroarch.json.
 func (p *GameProfileManager) ListGameProfiles(
 	gameDir string,
 	activeProfileID string,
@@ -141,7 +137,6 @@ func (p *GameProfileManager) ListGameProfiles(
 	return summaries
 }
 
-// BuildProfileManifest constructs a compliant Section 5 retroarch.json structure.
 func (p *GameProfileManager) BuildProfileManifest(
 	gameDir string,
 	game domain.InstalledGameManifest,
@@ -209,7 +204,6 @@ func (p *GameProfileManager) BuildProfileManifest(
 	}
 }
 
-// ResolveContentPath dynamically locates the game's ROM content even if the game directory was moved on disk.
 func (p *GameProfileManager) ResolveContentPath(
 	gameDir string,
 	profileDir string,
@@ -250,7 +244,6 @@ func (p *GameProfileManager) ResolveContentPath(
 		}
 	}
 
-	// Last resort: scan gameDir for first ROM file excluding retrorb.json.
 	if entries, err := os.ReadDir(gameDir); err == nil {
 		for _, e := range entries {
 			if e.IsDir() || strings.HasPrefix(e.Name(), ".") || strings.EqualFold(e.Name(), "retrorb.json") {
@@ -268,8 +261,6 @@ func (p *GameProfileManager) ResolveContentPath(
 	return "", domain.NotFound("Game ROM file not found in the installation directory.")
 }
 
-// CollectDependencyMaps scans every game folder under romsDir to identify which runtime and core builds
-// are referenced by ANY existing profile (active or historical) for uninstall protection and UI counts.
 func (p *GameProfileManager) CollectDependencyMaps(
 	romsDir string,
 ) (byRuntime map[string][]string, byCoreVersion map[string]map[string][]string, games []domain.InstalledGameManifest) {
@@ -455,8 +446,6 @@ func normalizeSupportedExts(supportedExts []string) map[string]struct{} {
 	return m
 }
 
-// FindExtractedPlayableContent looks for an extracted ROM/disc image matching supportedExts
-// directly inside gameDir (or one subdirectory deep, excluding profile folders).
 func (p *GameProfileManager) FindExtractedPlayableContent(gameDir string, supportedExts []string) string {
 	extSet := normalizeSupportedExts(supportedExts)
 	if len(extSet) == 0 {
@@ -486,7 +475,7 @@ func (p *GameProfileManager) FindExtractedPlayableContent(gameDir string, suppor
 			continue
 		}
 		subDir := filepath.Join(gameDir, e.Name())
-		// Skip emulation profile folders containing retroarch.json.
+
 		if _, hasManifest := os.Stat(filepath.Join(subDir, retroArchManifestFilename)); hasManifest == nil {
 			continue
 		}
@@ -517,8 +506,6 @@ func (p *GameProfileManager) FindExtractedPlayableContent(gameDir string, suppor
 	return candidates[0]
 }
 
-// ExtractPlayableZip streams a compressed disc/ROM .zip archive safely into gameDir when a core
-// requires direct filesystem access (needs_fullpath = true, e.g. PS2 ISO inside .zip).
 func (p *GameProfileManager) ExtractPlayableZip(
 	ctx context.Context,
 	zipPath string,
@@ -674,8 +661,6 @@ func (p *GameProfileManager) ExtractPlayableZip(
 	return playable, nil
 }
 
-// ExtractPlayableArchive extracts supported compressed ROM packages (.zip or .7z) into gameDir
-// when a core requires direct filesystem access (needs_fullpath = true).
 func (p *GameProfileManager) ExtractPlayableArchive(
 	ctx context.Context,
 	archivePath string,
@@ -808,8 +793,6 @@ func scanLinesOrCR(data []byte, atEOF bool) (advance int, token []byte, err erro
 	return 0, nil, nil
 }
 
-// ExtractPlayable7z extracts a .7z ROM/disc package into gameDir using the system 7z/bsdtar extractor,
-// validating paths, symlinks, free disk space, and streaming extraction progress.
 func (p *GameProfileManager) ExtractPlayable7z(
 	ctx context.Context,
 	archivePath string,
@@ -1004,8 +987,6 @@ func (p *GameProfileManager) ExtractPlayable7z(
 	return playable, nil
 }
 
-// IsExtractedContentComplete verifies that extractedPath exists on disk, is non-empty,
-// and matches the uncompressed byte size recorded in archivePath (.zip or .7z).
 func (p *GameProfileManager) IsExtractedContentComplete(ctx context.Context, archivePath, extractedPath string) bool {
 	info, err := os.Stat(extractedPath)
 	if err != nil || info.IsDir() || info.Size() <= 0 {

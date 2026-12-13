@@ -23,8 +23,8 @@ import (
 const (
 	builtinEngineVersion   = "retrorb-av-1.0"
 	maxZipEntriesAllowed   = 10_000
-	maxZipUncompressedSize = 512 << 20 // 512 MiB
-	maxZipScanEntryBytes   = 64 << 20  // Cap per-entry stream EICAR inspection to keep latency fast
+	maxZipUncompressedSize = 512 << 20
+	maxZipScanEntryBytes   = 64 << 20
 )
 
 var dangerousExtensions = map[string]string{
@@ -46,8 +46,6 @@ var dangerousExtensions = map[string]string{
 	".elf": "Suspicious.Executable.ELF",
 }
 
-// BuiltinEngine provides zero-dependency streaming antivirus & archive inspection
-// (EICAR detection, local SHA-256 hash blocklist, ZipSlip/ZipBomb checks, and disguised executables).
 type BuiltinEngine struct {
 	dbDir     string
 	mu        sync.RWMutex
@@ -55,7 +53,6 @@ type BuiltinEngine struct {
 	dbVersion string
 }
 
-// NewBuiltinEngine builds a pure-Go streaming antivirus engine loading optional local signature lists from dbDir.
 func NewBuiltinEngine(dbDir string) ports.AntivirusEngine {
 	return &BuiltinEngine{
 		dbDir:     dbDir,
@@ -358,8 +355,6 @@ func scanReaderForEICARAndHeaders(ctx context.Context, r io.Reader, needle []byt
 	return head, false, nil
 }
 
-// detectBinaryHeaderThreat checks for genuine Windows PE or Linux ELF executables
-// without triggering false positives on raw cartridge/disc ROM dumps starting with "MZ".
 func detectBinaryHeaderThreat(head []byte) string {
 	if len(head) >= 4 && head[0] == 0x7f && head[1] == 'E' && head[2] == 'L' && head[3] == 'F' {
 		return "Suspicious.Executable.ELF"

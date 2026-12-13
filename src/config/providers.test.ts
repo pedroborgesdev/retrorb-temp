@@ -164,7 +164,6 @@ describe('providers registry', () => {
     expect(matchesSourceDomain('https://cdn.example.com/rom.zip', 'example_roms', dynamicList)).toBe(true);
     expect(matchesSourceDomain('https://example.com.evil/rom.zip', 'example_roms', dynamicList)).toBe(false);
 
-    // Fonte desconhecida / removida: fallback seguro sem injeção CSS
     expect(getSourceLabel('removed_source', dynamicList)).toBe('Removed Source');
     expect(getSourceDomain('removed_source', dynamicList)).toBeUndefined();
     expect(matchesSourceDomain('https://removed.example/rom', 'removed_source', dynamicList)).toBe(false);
@@ -199,8 +198,6 @@ describe('providers registry', () => {
     );
     expect(subsequentLoad.enabledSources).toEqual(['romsfun', 'romspure']);
 
-    // Fonte dinâmica temporariamente ausente permanece preservada em enabledSources/knownSources,
-    // enquanto nova fonte com enabled_by_default: false não é auto-habilitada.
     const nonDestructive = mergeEnabledSources(
       ['romsfun', 'temp_absent'],
       ['romsfun', 'romspure', 'temp_absent'],

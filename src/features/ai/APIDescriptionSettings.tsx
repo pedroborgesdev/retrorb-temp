@@ -88,7 +88,6 @@ export function APIDescriptionSettings() {
           {currentModel !== DEFAULT_HF_MODEL && (
             <button
               type="button"
-              title={t('settings.ai.restoreDefaultModel')}
               aria-label={t('settings.ai.restoreDefaultModel')}
               className={button}
               onClick={() => set({ hfModel: DEFAULT_HF_MODEL })}

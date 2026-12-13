@@ -9,7 +9,6 @@ import (
 	"strings"
 )
 
-// SegmentState tracks persisted byte progress for one contiguous range [Start, End].
 type SegmentState struct {
 	Start      int64 `json:"start"`
 	End        int64 `json:"end"`
@@ -17,7 +16,6 @@ type SegmentState struct {
 	Completed  bool  `json:"completed"`
 }
 
-// DownloadState persists download resume metadata next to the partial file on disk.
 type DownloadState struct {
 	Filename     string         `json:"filename"`
 	URL          string         `json:"url"`
@@ -28,7 +26,6 @@ type DownloadState struct {
 	Segments     []SegmentState `json:"segments"`
 }
 
-// LoadState reads and validates a persisted JSON download state file.
 func LoadState(path string) (DownloadState, error) {
 	if strings.TrimSpace(path) == "" {
 		return DownloadState{}, os.ErrNotExist
@@ -47,7 +44,6 @@ func LoadState(path string) (DownloadState, error) {
 	return state, nil
 }
 
-// SaveState writes state atomically using a temporary file rename.
 func SaveState(path string, state DownloadState) error {
 	if strings.TrimSpace(path) == "" {
 		return nil
@@ -67,8 +63,6 @@ func SaveState(path string, state DownloadState) error {
 	return os.Rename(tmpPath, path)
 }
 
-// CanResume verifies that saved state matches totalSize, validator headers (ETag/Last-Modified),
-// and defines a valid non-overlapping cover of [0, totalSize-1].
 func CanResume(state DownloadState, totalSize int64, etag, lastModified string) bool {
 	if totalSize <= 0 || state.TotalSize != totalSize || len(state.Segments) == 0 {
 		return false

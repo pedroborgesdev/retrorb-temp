@@ -36,8 +36,6 @@ var (
 	errReadStalled        = errors.New("download stream stalled")
 )
 
-// stallGuard monitors stream reads and closes the underlying body if no bytes arrive within timeout,
-// preventing hung TCP sockets during Wi-Fi/Ethernet switches from blocking workers indefinitely.
 type stallGuard struct {
 	body       io.ReadCloser
 	lastActive atomic.Int64
@@ -111,8 +109,6 @@ func (g *stallGuard) Close() error {
 	return err
 }
 
-// AdaptiveEngine implements ports.DownloadEngine with parallel HTTP Range segmentation,
-// adaptive concurrency control, dynamic chunk splitting, direct WriteAt disk I/O, and JSON resume.
 type AdaptiveEngine struct {
 	cfg              ports.DownloadEngineConfig
 	opener           ports.DetailedDownloadOpener
@@ -122,7 +118,6 @@ type AdaptiveEngine struct {
 	readStallTimeout time.Duration
 }
 
-// NewAdaptiveEngine constructs an AdaptiveEngine with normalized config and DNS-pinned stream opener.
 func NewAdaptiveEngine(
 	cfg ports.DownloadEngineConfig,
 	opener ports.DetailedDownloadOpener,
@@ -138,7 +133,6 @@ func NewAdaptiveEngine(
 	}
 }
 
-// Config returns a copy of the normalized engine configuration.
 func (e *AdaptiveEngine) Config() ports.DownloadEngineConfig {
 	return e.cfg
 }
@@ -149,8 +143,6 @@ func (e *AdaptiveEngine) resetOpenerPool() {
 	}
 }
 
-// Download executes an HTTP download using adaptive parallel segments when supported,
-// or falls back seamlessly to sequential streaming.
 func (e *AdaptiveEngine) Download(
 	ctx context.Context,
 	req ports.DownloadEngineRequest,
@@ -508,7 +500,6 @@ func (e *AdaptiveEngine) downloadSequential(
 				continue
 			}
 
-			// If server replied 200 OK instead of 206 Partial Content on a retry/resume, reset file to byte 0 cleanly.
 			if received > 0 && stream.Status != http.StatusPartialContent {
 				if _, seekErr := outFile.Seek(0, io.SeekStart); seekErr != nil {
 					_ = stream.Body.Close()
@@ -1038,7 +1029,7 @@ func (e *AdaptiveEngine) downloadSegmented(
 					_ = stream.Body.Close()
 					scheduler.ReleaseSegment(work.ID)
 					if stream.Status == http.StatusOK {
-						// Server ignored Range or If-Range failed; fall back cleanly to sequential.
+
 						setFatal(errFallbackSequential)
 						return
 					}
@@ -1128,7 +1119,7 @@ func (e *AdaptiveEngine) downloadSegmented(
 							return
 						}
 					} else if !streamDone {
-						// Server closed the range response before finishing all bytes of this segment.
+
 						scheduler.ReleaseSegment(work.ID)
 						attempt, ok := recordRetry(work.ID, false)
 						if !ok {
@@ -1142,7 +1133,6 @@ func (e *AdaptiveEngine) downloadSegmented(
 				}
 			}
 
-			// Claim next pending or dynamically split segment if concurrency budget still allows this worker.
 			if runCtx.Err() != nil || scheduler.AllCompleted() {
 				return
 			}
@@ -1379,14 +1369,6 @@ func appendUpstreamErrorAttrs(attrs []any, err error) []any {
 		}
 	}
 	return attrs
-}
-
-func isRetryableSegmentError(err error) bool {
-	return isRetryableSegmentErrorWithCooldown(err, 60)
-}
-
-func isRetryableSegmentErrorWithCooldown(err error, thresholdSeconds int) bool {
-	return isRetryableSegmentErrorWithFailFast(err, isLongServerCooldown(err, thresholdSeconds))
 }
 
 func isRetryableSegmentErrorForTarget(err error, target domain.ResolvedDownloadTarget) bool {

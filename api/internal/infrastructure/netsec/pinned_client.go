@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -23,7 +22,6 @@ import (
 )
 
 const (
-	// BrowserUserAgent mimics a desktop browser when fetching upstream ROM portals.
 	BrowserUserAgent  = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0 Safari/537.36"
 	maxRedirects      = 5
 	dnsCacheTTL       = 2 * time.Minute
@@ -63,10 +61,8 @@ func init() {
 	}
 }
 
-// SystemResolver resolves hostnames using the OS DNS resolver.
 type SystemResolver struct{}
 
-// LookupIPAddr implements ports.IPResolver via net.DefaultResolver.
 func (SystemResolver) LookupIPAddr(ctx context.Context, host string) ([]string, error) {
 	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 	if err != nil {
@@ -84,7 +80,6 @@ func (SystemResolver) LookupIPAddr(ctx context.Context, host string) ([]string, 
 	return out, nil
 }
 
-// SanitizeFilename returns a portable basename safe for Content-Disposition and disk.
 func SanitizeFilename(value *string, fallback string) string {
 	if value == nil {
 		return fallback
@@ -124,7 +119,6 @@ func SanitizeFilename(value *string, fallback string) string {
 	return res
 }
 
-// ParseRangeStart parses an open-ended HTTP byte Range header (`bytes=<start>-`).
 func ParseRangeStart(value string) (*int64, error) {
 	stripped := strings.TrimSpace(value)
 	if stripped == "" {
@@ -144,12 +138,10 @@ func ParseRangeStart(value string) (*int64, error) {
 	return &start, nil
 }
 
-// NormalizeHostname returns a trimmed, lowercased hostname for exact-match policy checks.
 func NormalizeHostname(host string) string {
 	return strings.ToLower(strings.TrimSpace(host))
 }
 
-// BuildAllowedHostSet normalizes an allowlist of exact hostnames into a lookup set.
 func BuildAllowedHostSet(hosts []string) map[string]struct{} {
 	set := make(map[string]struct{}, len(hosts))
 	for _, h := range hosts {
@@ -161,7 +153,6 @@ func BuildAllowedHostSet(hosts []string) map[string]struct{} {
 	return set
 }
 
-// IsAllowedHost reports whether host exactly matches an entry in allowed (case-insensitive).
 func IsAllowedHost(host string, allowed map[string]struct{}) bool {
 	norm := NormalizeHostname(host)
 	if norm == "" {
@@ -171,7 +162,6 @@ func IsAllowedHost(host string, allowed map[string]struct{}) bool {
 	return ok
 }
 
-// ValidateHTTPSURL validates that value is a safe HTTPS URL on port 443 without userinfo, fragment, backslash, or control characters.
 func ValidateHTTPSURL(value string) (*url.URL, error) {
 	if value == "" || value != strings.TrimSpace(value) || len(value) > 4096 ||
 		strings.Contains(value, "\\") || strings.Contains(value, "#") {
@@ -216,7 +206,6 @@ func ValidateHTTPSURL(value string) (*url.URL, error) {
 	return parsed, nil
 }
 
-// NormalizeDownloadURL validates syntax and percent-encodes spaces/non-ASCII in path and query.
 func NormalizeDownloadURL(value string) (string, error) {
 	parsed, err := ValidateHTTPSURL(value)
 	if err != nil {
@@ -265,7 +254,6 @@ func percentEncodePreserve(input, safeChars string) string {
 	return b.String()
 }
 
-// ResolveDownloadFilename appends a known archive/ROM extension from downloadURL when missing.
 func ResolveDownloadFilename(filename *string, downloadURL *string) string {
 	sanitized := SanitizeFilename(filename, "download.zip")
 	if downloadURL == nil || *downloadURL == "" {
@@ -290,7 +278,6 @@ func ResolveDownloadFilename(filename *string, downloadURL *string) string {
 	return sanitized
 }
 
-// NormalizeGameDownloads validates download URLs and resolves filenames on game details.
 func NormalizeGameDownloads(details domain.GameDetails) domain.GameDetails {
 	if len(details.Downloads) == 0 {
 		return details
@@ -318,7 +305,6 @@ func NormalizeGameDownloads(details domain.GameDetails) domain.GameDetails {
 	return details
 }
 
-// IsPublicIP reports whether rawIP is globally routable (blocking loopback, RFC1918, CGNAT, link-local, ULA, docs).
 func IsPublicIP(rawIP string) (bool, error) {
 	ip := net.ParseIP(rawIP)
 	if ip == nil {
@@ -342,7 +328,6 @@ func IsPublicIP(rawIP string) (bool, error) {
 	return true, nil
 }
 
-// PublicAddresses resolves hostname and ensures every address returned is public.
 func PublicAddresses(ctx context.Context, resolver ports.IPResolver, hostname string) ([]string, error) {
 	addrs, err := resolver.LookupIPAddr(ctx, hostname)
 	if err != nil || len(addrs) == 0 {
@@ -360,7 +345,6 @@ func PublicAddresses(ctx context.Context, resolver ports.IPResolver, hostname st
 	return PreferIPv4(addrs), nil
 }
 
-// EnsurePublicHTTPSURL validates syntax and DNS results for targetURL.
 func EnsurePublicHTTPSURL(ctx context.Context, resolver ports.IPResolver, targetURL string) (string, []string, error) {
 	normalized, err := NormalizeDownloadURL(targetURL)
 	if err != nil {
@@ -377,7 +361,6 @@ func EnsurePublicHTTPSURL(ctx context.Context, resolver ports.IPResolver, target
 	return normalized, addrs, nil
 }
 
-// TransportFactory constructs a per-hop HTTP RoundTripper pinned to resolvedIP while keeping TLS SNI as serverName.
 type TransportFactory func(pinnedIP, serverName string) http.RoundTripper
 
 type cachedDNS struct {
@@ -385,7 +368,6 @@ type cachedDNS struct {
 	expiresAt time.Time
 }
 
-// PinnedDownloader opens HTTPS download streams bound to DNS-validated public IPs across every redirect.
 type PinnedDownloader struct {
 	resolver         ports.IPResolver
 	transportFactory TransportFactory
@@ -395,7 +377,6 @@ type PinnedDownloader struct {
 	transports       map[string]http.RoundTripper
 }
 
-// NewPinnedDownloader builds a PinnedDownloader with HTTP/2 connection pooling and short-TTL DNS caching.
 func NewPinnedDownloader(resolver ports.IPResolver) *PinnedDownloader {
 	if resolver == nil {
 		resolver = SystemResolver{}
@@ -409,7 +390,6 @@ func NewPinnedDownloader(resolver ports.IPResolver) *PinnedDownloader {
 	}
 }
 
-// NewPinnedDownloaderWithTransport allows tests to supply custom pinned RoundTrippers.
 func NewPinnedDownloaderWithTransport(resolver ports.IPResolver, factory TransportFactory) *PinnedDownloader {
 	if resolver == nil {
 		resolver = SystemResolver{}
@@ -427,8 +407,6 @@ func NewPinnedDownloaderWithTransport(resolver ports.IPResolver, factory Transpo
 	}
 }
 
-// NewPinnedTransport builds an *http.Transport that always dials pinnedIP:443 while
-// validating TLS certificates and SNI against serverName.
 func NewPinnedTransport(pinnedIP, serverName string, responseHeaderTimeout time.Duration, disableCompression bool) http.RoundTripper {
 	if responseHeaderTimeout <= 0 {
 		responseHeaderTimeout = 60 * time.Second
@@ -468,8 +446,6 @@ func newPooledPinnedTransport(pinnedIP, serverName string) http.RoundTripper {
 	}
 }
 
-// ResetConnections closes idle pooled transports and clears DNS/transport caches so
-// subsequent requests dial fresh sockets on the active network interface.
 func (d *PinnedDownloader) ResetConnections() {
 	d.mu.Lock()
 	for k, tr := range d.transports {
@@ -564,8 +540,6 @@ func (p *pinnedBody) Close() error {
 	return err
 }
 
-// RemoteHTTPStatusError exposes non-2xx upstream status codes, optional Retry-After delays,
-// and parsed upstream error text to adaptive download callers while preserving user-safe boundaries.
 type RemoteHTTPStatusError struct {
 	StatusCode          int
 	RetryAfter          time.Duration
@@ -597,7 +571,6 @@ func parseRetryAfter(raw string) time.Duration {
 	return 0
 }
 
-// OpenPinned opens targetURL via DNS-pinned hops, forwarding cookies/Referer/Range and blocking HTML/SSRF.
 func (d *PinnedDownloader) OpenPinned(
 	ctx context.Context,
 	targetURL string,
@@ -610,7 +583,6 @@ func (d *PinnedDownloader) OpenPinned(
 	return stream.Body, stream.Status, stream.Headers, nil
 }
 
-// OpenPinnedDetailed opens targetURL via DNS-pinned hops and returns the final URL and accumulated cookies.
 func (d *PinnedDownloader) OpenPinnedDetailed(
 	ctx context.Context,
 	targetURL string,
@@ -905,13 +877,4 @@ func formatUpstreamHTTPError(statusCode int, retryAfter, failFastThreshold time.
 		return prefix
 	}
 	return prefix + " " + strings.Join(details, " ")
-}
-
-// VerifyPinnedError wraps err as BadGateway if it is not already an AppError.
-func VerifyPinnedError(err error) error {
-	var appErr *domain.AppError
-	if errors.As(err, &appErr) {
-		return err
-	}
-	return domain.BadGateway("Could not start the remote download.", err)
 }

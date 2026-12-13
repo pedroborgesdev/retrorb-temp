@@ -13,7 +13,6 @@ type teeHandler struct {
 	attrs   []slog.Attr
 }
 
-// NewTeeHandler returns an slog.Handler that writes to console and persists INFO/ERROR records in store.
 func NewTeeHandler(console slog.Handler, store *Store) slog.Handler {
 	if store == nil && console != nil {
 		return console

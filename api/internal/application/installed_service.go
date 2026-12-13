@@ -36,8 +36,6 @@ const (
 	fallbackConsoleName = "Other"
 )
 
-// InstalledLibraryService organizes downloaded ROMs under ROMS/<CanonicalConsole>/<RO1-...>/
-// with complete metadata and image cache references in retrorb.json.
 type InstalledLibraryService struct {
 	romsDir          string
 	preserveSavesDir string
@@ -69,7 +67,6 @@ type retryDownloadRecord struct {
 	statePath   string
 }
 
-// NewInstalledLibraryService constructs an InstalledLibraryService writing under romsDir.
 func NewInstalledLibraryService(
 	romsDir string,
 	catalogRepo ports.ConsoleCatalogRepository,
@@ -98,31 +95,26 @@ func NewInstalledLibraryService(
 	}
 }
 
-// WithDownloadEngine attaches the adaptive parallel segmented download engine.
 func (s *InstalledLibraryService) WithDownloadEngine(engine ports.DownloadEngine) *InstalledLibraryService {
 	s.engine = engine
 	return s
 }
 
-// WithAntivirus attaches a local AntivirusService to automatically scan newly finished downloads.
 func (s *InstalledLibraryService) WithAntivirus(av ports.AntivirusService) *InstalledLibraryService {
 	s.antivirus = av
 	return s
 }
 
-// WithMetadataEnricher attaches a canonical metadata enricher (e.g. LaunchBox) to backfill missing artwork and metadata.
 func (s *InstalledLibraryService) WithMetadataEnricher(enricher ports.MetadataEnricher) *InstalledLibraryService {
 	s.enricher = enricher
 	return s
 }
 
-// WithLogger attaches a structured logger to record library and download events.
 func (s *InstalledLibraryService) WithLogger(logger *slog.Logger) *InstalledLibraryService {
 	s.logger = logger
 	return s
 }
 
-// WithPreservedSavesDir configures the backup directory used when uninstalling a game while preserving saves.
 func (s *InstalledLibraryService) WithPreservedSavesDir(dir string) *InstalledLibraryService {
 	cleaned := strings.TrimSpace(dir)
 	if cleaned != "" {
@@ -134,12 +126,10 @@ func (s *InstalledLibraryService) WithPreservedSavesDir(dir string) *InstalledLi
 	return s
 }
 
-// ROMSDir returns the canonical root directory containing installed games.
 func (s *InstalledLibraryService) ROMSDir() string {
 	return s.romsDir
 }
 
-// ResetEnrichmentCache clears memoized LaunchBox lookup markers after metadata database refreshes.
 func (s *InstalledLibraryService) ResetEnrichmentCache() {
 	s.enrichAttempted.Range(func(k, _ any) bool {
 		s.enrichAttempted.Delete(k)
@@ -147,7 +137,6 @@ func (s *InstalledLibraryService) ResetEnrichmentCache() {
 	})
 }
 
-// AntivirusStatus exposes the active antivirus engine configuration and availability.
 func (s *InstalledLibraryService) AntivirusStatus() domain.AntivirusEngineStatus {
 	if s.antivirus == nil {
 		return domain.AntivirusEngineStatus{Enabled: false}
@@ -155,7 +144,6 @@ func (s *InstalledLibraryService) AntivirusStatus() domain.AntivirusEngineStatus
 	return s.antivirus.Status()
 }
 
-// PrepareInstall resolves the truth-table console directory and unique RO1- code for a game download.
 func (s *InstalledLibraryService) PrepareInstall(_ context.Context, req domain.InstallPrepareRequest) (domain.InstallPrepareResponse, error) {
 	if s.romsDir == "" {
 		return domain.InstallPrepareResponse{}, domain.ServiceUnavailable("ROMS directory unavailable.", nil)
@@ -197,7 +185,6 @@ func (s *InstalledLibraryService) PrepareInstall(_ context.Context, req domain.I
 	}, nil
 }
 
-// RegisterInstalled creates or updates retrorb.json inside ROMS/<Console>/<Code>/ for a downloaded ROM.
 func (s *InstalledLibraryService) RegisterInstalled(
 	ctx context.Context,
 	req domain.RegisterInstalledRequest,
@@ -394,7 +381,6 @@ func (s *InstalledLibraryService) registerAndScan(
 	return manifest, nil
 }
 
-// ListInstalled scans ROMS/<Console>/<Code>/retrorb.json and returns all installed games newest-first.
 func (s *InstalledLibraryService) ListInstalled(ctx context.Context) (domain.InstalledGamesResponse, error) {
 	if s.romsDir == "" {
 		return domain.InstalledGamesResponse{}, domain.ServiceUnavailable("ROMS directory unavailable.", nil)
@@ -442,7 +428,6 @@ func (s *InstalledLibraryService) ListInstalled(ctx context.Context) (domain.Ins
 	return resp, nil
 }
 
-// GetInstalled loads a single installed game's manifest by its directory code.
 func (s *InstalledLibraryService) GetInstalled(ctx context.Context, code string) (domain.InstalledGameManifest, error) {
 	consoleSeg, cleanCode, gameDir, manifest, err := s.findGameByCode(code)
 	if err != nil {
@@ -451,7 +436,6 @@ func (s *InstalledLibraryService) GetInstalled(ctx context.Context, code string)
 	return s.hydrateManifest(ctx, gameDir, consoleSeg, cleanCode, manifest), nil
 }
 
-// FindInstalledGame locates an installed game directory and its manifest on disk without triggering remote enrichment.
 func (s *InstalledLibraryService) FindInstalledGame(code string) (string, domain.InstalledGameManifest, error) {
 	consoleSeg, cleanCode, gameDir, manifest, err := s.findGameByCode(code)
 	if err != nil {
@@ -465,7 +449,6 @@ func (s *InstalledLibraryService) FindInstalledGame(code string) (string, domain
 	return gameDir, manifest, nil
 }
 
-// SetActiveEmulationProfile persists the selected active emulation profile and engine into retrorb.json.
 func (s *InstalledLibraryService) SetActiveEmulationProfile(
 	ctx context.Context,
 	code, engine, profileID string,
@@ -493,7 +476,6 @@ func (s *InstalledLibraryService) SetActiveEmulationProfile(
 	return s.hydrateManifest(ctx, gameDir, consoleSeg, cleanCode, updated), nil
 }
 
-// SaveInstalledAccent persists a validated hex accent color in retrorb.json and local cache.
 func (s *InstalledLibraryService) SaveInstalledAccent(ctx context.Context, code, accentColor string) (domain.InstalledGameManifest, error) {
 	normalized := normalizeHexColor(&accentColor)
 	if normalized == nil {
@@ -555,7 +537,6 @@ func (s *InstalledLibraryService) findGameByCode(code string) (consoleSeg, clean
 	return "", "", "", domain.InstalledGameManifest{}, domain.NotFound("Installed game not found.")
 }
 
-// StartDownload starts an asynchronous backend download directly into ROMS/<Console>/<RO1>/ and persists retrorb.json.
 func (s *InstalledLibraryService) StartDownload(
 	ctx context.Context,
 	req domain.RegisterInstalledRequest,
@@ -649,8 +630,6 @@ func (s *InstalledLibraryService) StartDownload(
 	return snapshot, nil
 }
 
-// PauseDownload suspends an active download while keeping its partial file and segment metadata on disk
-// so the user can resume from the exact downloaded offsets later.
 func (s *InstalledLibraryService) PauseDownload(id string) (domain.ServerDownloadTask, error) {
 	s.mu.Lock()
 	task, ok := s.tasks[id]
@@ -680,7 +659,6 @@ func (s *InstalledLibraryService) PauseDownload(id string) (domain.ServerDownloa
 	return snapshot, nil
 }
 
-// ResumeDownload resumes a paused or failed backend download from any preserved segment state on disk.
 func (s *InstalledLibraryService) ResumeDownload(ctx context.Context, id string) (domain.ServerDownloadTask, error) {
 	if s.downloads == nil {
 		return domain.ServerDownloadTask{}, domain.ServiceUnavailable("Download service unavailable.", nil)
@@ -699,7 +677,6 @@ func (s *InstalledLibraryService) ResumeDownload(ctx context.Context, id string)
 	prevDone := s.doneChs[id]
 	s.mu.Unlock()
 
-	// Ensure the prior download worker finished flushing state and closing .part before restarting.
 	if prevDone != nil {
 		timer := time.NewTimer(5 * time.Second)
 		select {
@@ -753,12 +730,10 @@ func (s *InstalledLibraryService) ResumeDownload(ctx context.Context, id string)
 	return snapshot, nil
 }
 
-// RetryDownload resumes or retries a previously paused or failed server-side download.
 func (s *InstalledLibraryService) RetryDownload(ctx context.Context, id string) (domain.ServerDownloadTask, error) {
 	return s.ResumeDownload(ctx, id)
 }
 
-// ListDownloads returns active and recent server-side download tasks newest-first.
 func (s *InstalledLibraryService) ListDownloads() []domain.ServerDownloadTask {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -772,7 +747,6 @@ func (s *InstalledLibraryService) ListDownloads() []domain.ServerDownloadTask {
 	return out
 }
 
-// CancelDownload aborts a running server-side download and cleans up temporary part files.
 func (s *InstalledLibraryService) CancelDownload(id string) (domain.ServerDownloadTask, error) {
 	s.mu.Lock()
 	task, ok := s.tasks[id]
@@ -1165,7 +1139,6 @@ func (s *InstalledLibraryService) applyAntivirusUpdate(installDir, code, taskID 
 	}
 }
 
-// RescanInstalled executes an immediate local antivirus scan on an installed game's primary file.
 func (s *InstalledLibraryService) RescanInstalled(ctx context.Context, code string) (domain.InstalledGameManifest, error) {
 	if s.antivirus == nil {
 		return domain.InstalledGameManifest{}, domain.ServiceUnavailable("Antivirus service unavailable.", nil)
@@ -1188,7 +1161,6 @@ func (s *InstalledLibraryService) RescanInstalled(ctx context.Context, code stri
 	return s.GetInstalled(ctx, manifest.Code)
 }
 
-// KeepRiskyInstalled restores a quarantined file back to its ROMS folder after explicit user risk acceptance.
 func (s *InstalledLibraryService) KeepRiskyInstalled(ctx context.Context, code string, acceptRisk bool) (domain.InstalledGameManifest, error) {
 	if !acceptRisk {
 		return domain.InstalledGameManifest{}, domain.BadRequest("Risk acceptance is required to keep this file.")
@@ -1230,7 +1202,6 @@ func (s *InstalledLibraryService) KeepRiskyInstalled(ctx context.Context, code s
 	return cur, nil
 }
 
-// DiscardQuarantinedInstalled permanently deletes a quarantined or unwanted game and removes its ROMS directory.
 func (s *InstalledLibraryService) DiscardQuarantinedInstalled(ctx context.Context, code string) error {
 	manifest, err := s.GetInstalled(ctx, code)
 	if err != nil {
@@ -1247,14 +1218,10 @@ func (s *InstalledLibraryService) DiscardQuarantinedInstalled(ctx context.Contex
 	return nil
 }
 
-// UninstallInstalled removes an installed game directory (and any quarantined artifact) from disk,
-// and cleans up its parent console directory if it is now empty.
 func (s *InstalledLibraryService) UninstallInstalled(ctx context.Context, code string) error {
 	return s.UninstallInstalledWithOptions(ctx, code, false)
 }
 
-// UninstallInstalledWithOptions removes an installed game directory and optionally preserves
-// per-profile saves, save states, configs, and retroarch.json manifests under preserveSavesDir.
 func (s *InstalledLibraryService) UninstallInstalledWithOptions(ctx context.Context, code string, preserveSaves bool) error {
 	manifest, err := s.GetInstalled(ctx, code)
 	if err != nil {
@@ -1348,8 +1315,6 @@ func copyDirTreeSimple(srcDir, dstDir string) error {
 	})
 }
 
-// OpenInstalledFolder opens the installed game's folder (or selects its primary file where supported)
-// in the host operating system's file manager, returning the validated folder path.
 func (s *InstalledLibraryService) OpenInstalledFolder(ctx context.Context, code string) (string, error) {
 	manifest, err := s.GetInstalled(ctx, code)
 	if err != nil {

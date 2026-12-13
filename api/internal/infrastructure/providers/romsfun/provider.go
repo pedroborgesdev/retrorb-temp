@@ -38,19 +38,19 @@ var (
 	ratingRe        = regexp.MustCompile(`(?i)data-rateyo-rating=["']([\d.]+)["']`)
 	reviewsCountRe  = regexp.MustCompile(`(?i)\(([\d,]+)\s+reviews?\)`)
 	consoleNamesMap = map[string]string{
-		"game-boy":                       "Game Boy",
-		"game-boy-advance":               "Game Boy Advance",
-		"game-boy-color":                 "Game Boy Color",
-		"nintendo-ds":                    "Nintendo DS",
-		"nintendo-3ds":                   "Nintendo 3DS",
-		"nintendo-64":                    "Nintendo 64",
-		"nintendo-entertainment-system":  "Nintendo Entertainment System",
-		"super-nintendo":                 "Super Nintendo",
-		"playstation":                    "PlayStation",
-		"playstation-2":                  "PlayStation 2",
-		"playstation-portable":           "PlayStation Portable",
-		"sega-master-system":             "Sega Master System",
-		"sega-genesis":                   "Sega Genesis",
+		"game-boy":                      "Game Boy",
+		"game-boy-advance":              "Game Boy Advance",
+		"game-boy-color":                "Game Boy Color",
+		"nintendo-ds":                   "Nintendo DS",
+		"nintendo-3ds":                  "Nintendo 3DS",
+		"nintendo-64":                   "Nintendo 64",
+		"nintendo-entertainment-system": "Nintendo Entertainment System",
+		"super-nintendo":                "Super Nintendo",
+		"playstation":                   "PlayStation",
+		"playstation-2":                 "PlayStation 2",
+		"playstation-portable":          "PlayStation Portable",
+		"sega-master-system":            "Sega Master System",
+		"sega-genesis":                  "Sega Genesis",
 	}
 )
 
@@ -61,7 +61,6 @@ type downloadOption struct {
 	PageURL  string
 }
 
-// Provider implements ports.Provider for RomsFun.
 type Provider struct {
 	id             string
 	label          string
@@ -77,7 +76,6 @@ type Provider struct {
 	headers        map[string]string
 }
 
-// NewProvider builds a RomsFun scraper using the injected HTTP client factory.
 func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	if factory == nil {
 		factory = providers.DefaultClientFactory
@@ -102,7 +100,6 @@ func NewProvider(factory providers.HTTPClientFactory) *Provider {
 	}
 }
 
-// NewFromManifest adapts a validated YAML manifest into the RomsFun AJAX/streaming Go provider.
 func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory providers.HTTPClientFactory) (*Provider, error) {
 	if base == nil {
 		return nil, fmt.Errorf("romsfun adapter requires base declarative provider")
@@ -122,7 +119,7 @@ func NewFromManifest(m declarative.Manifest, base *declarative.Provider, factory
 		case "{{query}}":
 			queryParam = k
 		case "{{page}}":
-			// pagination handled via path /page/{page}/
+
 		default:
 			staticParams[k] = v
 		}

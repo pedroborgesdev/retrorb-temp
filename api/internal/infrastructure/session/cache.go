@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// DefaultSessionCacheTTL controls how long a stateful SessionClient and its CookieJar are reused.
 const DefaultSessionCacheTTL = 30 * time.Minute
 
 type cachedSession struct {
@@ -13,7 +12,6 @@ type cachedSession struct {
 	expiresAt time.Time
 }
 
-// SessionCache stores and reuses stateful SessionClient instances (and their cookies) per key with TTL.
 type SessionCache struct {
 	mu      sync.RWMutex
 	ttl     time.Duration
@@ -21,7 +19,6 @@ type SessionCache struct {
 	entries map[string]cachedSession
 }
 
-// NewSessionCache creates a thread-safe cache of SessionClient instances with the provided TTL.
 func NewSessionCache(ttl time.Duration) *SessionCache {
 	if ttl <= 0 {
 		ttl = DefaultSessionCacheTTL
@@ -33,7 +30,6 @@ func NewSessionCache(ttl time.Duration) *SessionCache {
 	}
 }
 
-// GetOrCreate returns the active cached SessionClient for key or creates a new one if absent or expired.
 func (c *SessionCache) GetOrCreate(key string, cfg Config) (*SessionClient, error) {
 	now := c.now()
 	c.mu.RLock()
@@ -65,14 +61,12 @@ func (c *SessionCache) GetOrCreate(key string, cfg Config) (*SessionClient, erro
 	return client, nil
 }
 
-// Invalidate removes the cached session for key so the next request starts with a fresh CookieJar.
 func (c *SessionCache) Invalidate(key string) {
 	c.mu.Lock()
 	delete(c.entries, key)
 	c.mu.Unlock()
 }
 
-// Clear drops all cached sessions and their cookies.
 func (c *SessionCache) Clear() {
 	c.mu.Lock()
 	clear(c.entries)

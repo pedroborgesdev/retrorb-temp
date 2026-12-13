@@ -45,7 +45,6 @@ const inFlightKeys = new Map<string, Promise<string | null>>();
 const launchboxMediaCache = new Map<string, LaunchBoxMedia>();
 const launchboxMediaInFlight = new Map<string, Promise<LaunchBoxMedia | null>>();
 
-/** Matches Go NormalizeThumbWidth cache bucket sizing. */
 export function normalizeThumbBucket(width: number): number {
   if (!Number.isFinite(width) || width <= 0) return 0;
   if (width <= 80) return 64;
@@ -79,7 +78,7 @@ export function peekBundledImage(url: string | null | undefined, width: number):
   const key = imageBundleKey(safe, width);
   const hit = bundleCache.get(key);
   if (!hit) return null;
-  // Refresh LRU order.
+
   bundleCache.delete(key);
   bundleCache.set(key, hit);
   return hit;
@@ -221,7 +220,7 @@ export async function prefetchImageBundle(requests: ImageBundleRequest[]): Promi
   try {
     await streamImageBundle(requests, () => {});
   } catch {
-    // Best-effort warmup; individual screens still recover normally on navigation.
+
   }
 }
 

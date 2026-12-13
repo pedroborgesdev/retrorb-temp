@@ -19,14 +19,12 @@ import (
 )
 
 const (
-	defaultMaxThumbBytes int64 = 512 << 20 // 512 MiB
-	lastAccessTouchGap   int64 = 3600      // 1 hour
+	defaultMaxThumbBytes int64 = 512 << 20
+	lastAccessTouchGap   int64 = 3600
 )
 
 var _ ports.LocalCache = (*Store)(nil)
 
-// Store implements ports.LocalCache using a dedicated WAL SQLite index (cache.db)
-// for structured JSON entries and shard-hashed thumbnail files under thumbs/.
 type Store struct {
 	dir           string
 	thumbsDir     string
@@ -38,7 +36,6 @@ type Store struct {
 	evictMu sync.Mutex
 }
 
-// Open initializes a local hybrid cache rooted at dir. When dir is empty, Open returns (nil, nil).
 func Open(dir string, maxThumbBytes int64) (*Store, error) {
 	trimmed := strings.TrimSpace(dir)
 	if trimmed == "" {
@@ -108,12 +105,11 @@ func Open(dir string, maxThumbBytes int64) (*Store, error) {
 		maxThumbBytes: maxThumbBytes,
 		db:            conn,
 	}
-	// Best-effort startup expiry prune without failing Open if locked.
+
 	_ = st.pruneExpired(context.Background())
 	return st, nil
 }
 
-// Close closes the underlying cache SQLite connection.
 func (s *Store) Close() error {
 	if s == nil {
 		return nil
@@ -137,7 +133,6 @@ func (s *Store) conn() *sql.DB {
 	return s.db
 }
 
-// GetJSON retrieves and unmarshals a non-expired JSON entry into dst.
 func (s *Store) GetJSON(ctx context.Context, namespace, key string, dst any) bool {
 	conn := s.conn()
 	if conn == nil || namespace == "" || key == "" {
@@ -161,7 +156,6 @@ func (s *Store) GetJSON(ctx context.Context, namespace, key string, dst any) boo
 	return json.Unmarshal(raw, dst) == nil
 }
 
-// SetJSON marshals val and stores it under namespace/key until ttl elapses.
 func (s *Store) SetJSON(ctx context.Context, namespace, key string, val any, ttl time.Duration) {
 	conn := s.conn()
 	if conn == nil || namespace == "" || key == "" || ttl <= 0 {
@@ -182,7 +176,6 @@ func (s *Store) SetJSON(ctx context.Context, namespace, key string, val any, ttl
 	`, namespace, key, encoded, now, exp)
 }
 
-// DeleteNamespace removes all cached KV entries belonging to the listed namespaces.
 func (s *Store) DeleteNamespace(ctx context.Context, namespaces ...string) error {
 	conn := s.conn()
 	if conn == nil || len(namespaces) == 0 {
@@ -198,7 +191,6 @@ func (s *Store) DeleteNamespace(ctx context.Context, namespaces ...string) error
 	return err
 }
 
-// GetThumb looks up a valid disk thumbnail path and content type by cache key.
 func (s *Store) GetThumb(ctx context.Context, key string) (string, string, bool) {
 	conn := s.conn()
 	if conn == nil || key == "" {
@@ -233,7 +225,6 @@ func (s *Store) GetThumb(ctx context.Context, key string) (string, string, bool)
 	return fullPath, contentType, true
 }
 
-// PutThumb atomically persists thumbnail bytes to disk, indexes them, and enforces the LRU size cap.
 func (s *Store) PutThumb(ctx context.Context, key, contentType string, data []byte, ttl time.Duration) (string, error) {
 	conn := s.conn()
 	if conn == nil || key == "" || len(data) == 0 || ttl <= 0 {
@@ -290,7 +281,6 @@ func (s *Store) PutThumb(ctx context.Context, key, contentType string, data []by
 	return fullPath, nil
 }
 
-// Stats returns counts and disk usage across cached KV namespaces and thumbnails.
 func (s *Store) Stats(ctx context.Context) (ports.CacheStats, error) {
 	conn := s.conn()
 	if conn == nil {
@@ -341,7 +331,6 @@ func (s *Store) Stats(ctx context.Context) (ports.CacheStats, error) {
 	return stats, nil
 }
 
-// Clear removes cached entries matching scope ("all", "thumbs", "data", "search", "game_meta", "ai_desc", or "console_logos").
 func (s *Store) Clear(ctx context.Context, scope string) error {
 	conn := s.conn()
 	if conn == nil {

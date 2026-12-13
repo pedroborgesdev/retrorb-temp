@@ -9,14 +9,12 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// RomCodeService resolves compact RO1 codes into game metadata and verified file streams.
 type RomCodeService struct {
 	registry    ports.ProviderRegistry
 	gameSvc     ports.GameService
 	downloadSvc ports.DownloadService
 }
 
-// NewRomCodeService creates a RomCodeService wired with registry, GameService, and DownloadService.
 func NewRomCodeService(
 	registry ports.ProviderRegistry,
 	gameSvc ports.GameService,
@@ -29,7 +27,6 @@ func NewRomCodeService(
 	}
 }
 
-// Decode unpacks a compact RO1 code instantaneously without hitting any upstream website.
 func (s *RomCodeService) Decode(code string) (domain.RomRef, error) {
 	decoded, err := romcode.Decode(code)
 	if err != nil {
@@ -51,7 +48,6 @@ func (s *RomCodeService) Decode(code string) (domain.RomRef, error) {
 	}, nil
 }
 
-// Resolve fetches fresh game details and verifies/relocates the target file using the embedded hash.
 func (s *RomCodeService) Resolve(ctx context.Context, code string) (domain.ResolvedRomResponse, error) {
 	decoded, err := romcode.Decode(code)
 	if err != nil {
@@ -78,7 +74,6 @@ func (s *RomCodeService) Resolve(ctx context.Context, code string) (domain.Resol
 	}, nil
 }
 
-// OpenDownload locates the exact file on the provider page and opens a pinned byte stream.
 func (s *RomCodeService) OpenDownload(ctx context.Context, code, rangeHeader string) (domain.DownloadStream, error) {
 	decoded, err := romcode.Decode(code)
 	if err != nil {

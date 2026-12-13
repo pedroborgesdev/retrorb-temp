@@ -190,7 +190,7 @@ func TestInstallerVerifiesArtifactsAndSupportsRemoval(t *testing.T) {
 	if i.verify(context.Background(), m) == nil {
 		t.Fatal("tampered model passed verification")
 	}
-	// A corrupt download cannot produce an installation marker.
+
 	j := newInstaller(t.TempDir())
 	j.client = srv.Client()
 	j.artifacts = i.artifacts
@@ -233,8 +233,8 @@ func TestInferenceRetriesInvalidOutputWithSimplerPrompt(t *testing.T) {
 
 func TestInferenceRetriesBriefOutputForRichSource(t *testing.T) {
 	richInput := domain.DescriptionInput{
-		Name:     "The Legend of Zelda: The Minish Cap",
-		Platform: "Game Boy Advance",
+		Name:        "The Legend of Zelda: The Minish Cap",
+		Platform:    "Game Boy Advance",
 		Description: "Link shrinks down with the magical Minish Cap Ezlo to explore dungeons, solve puzzles using the Mole Mitts and Gust Jar, fuse Kinstones across Hyrule, and restore the Four Sword to rescue Princess Zelda from Vaati.",
 	}
 	fullOutput := "## Overview\nThe Legend of Zelda: The Minish Cap is a top-down action adventure on Game Boy Advance where Link teams up with the talking cap Ezlo to shrink to Minish size and rescue Princess Zelda from Vaati. Across Hyrule Town, forests, and ancient temples, players uncover hidden paths only accessible at miniature scale.\n\n## Gameplay\nPlayers explore interconnected dungeons, battle enemies with the Four Sword, and solve environmental puzzles by switching between normal and Minish size using portals. Fusing Kinstones with townsfolk opens secret caves, treasures, and upgrades across the overworld.\n\n## Key Features\n- **Minish Shrinking**: Shrink with Ezlo to cross tiny passages and speak with the Picori.\n- **Dungeon Tools**: Dig through dirt with Mole Mitts and manipulate objects with the Gust Jar.\n- **Kinstone Fusions**: Match mysterious stone halves to unlock hidden secrets."
@@ -258,7 +258,6 @@ func TestInferenceRetriesBriefOutputForRichSource(t *testing.T) {
 		t.Fatalf("expected fuller retry output, got err=%v calls=%d len=%d", err, calls.Load(), len(got))
 	}
 
-	// If attempt 1 fails validation, infer falls back cleanly to the validated short description.
 	var fallbackCalls atomic.Int32
 	fallbackSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		text := "not valid markdown"

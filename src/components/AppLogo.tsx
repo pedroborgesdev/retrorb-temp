@@ -1,4 +1,3 @@
-/** Local brand artwork, also available when the app is offline. */
 export type AppLogoVariant = 'retrorb' | 'retrorb-extended' | 'retrorb-typography';
 
 export function AppLogo({

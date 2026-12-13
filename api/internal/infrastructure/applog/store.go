@@ -14,21 +14,19 @@ import (
 
 const (
 	defaultLogFilename   = "retrorb.log"
-	defaultMaxFileBytes  = 10 << 20 // 10 MiB
+	defaultMaxFileBytes  = 10 << 20
 	defaultRingCapacity  = 2000
 	defaultQueryLimit    = 500
 	maxQueryLimit        = 2000
 	maxLoadScanLineBytes = 1024 * 1024
 )
 
-// Options configures file rotation and ring buffer sizing for Store.
 type Options struct {
 	Filename     string
 	MaxFileBytes int64
 	RingCapacity int
 }
 
-// DefaultOptions returns standard file rotation and buffer defaults.
 func DefaultOptions() Options {
 	return Options{
 		Filename:     defaultLogFilename,
@@ -37,8 +35,6 @@ func DefaultOptions() Options {
 	}
 }
 
-// Store persists INFO and ERROR entries as JSON lines in a rotating .log file
-// while keeping a bounded recent slice in memory for fast queries.
 type Store struct {
 	mu           sync.Mutex
 	logsDir      string
@@ -53,7 +49,6 @@ type Store struct {
 	closed   bool
 }
 
-// Open initializes a rotating .log store inside logsDir, pre-loading existing buffered entries.
 func Open(logsDir string, opts Options) (*Store, error) {
 	cleanedDir := strings.TrimSpace(logsDir)
 	if cleanedDir == "" {
@@ -170,7 +165,7 @@ func (s *Store) rotateLocked() error {
 	backupPath := s.filePath + ".1"
 	_ = os.Remove(backupPath)
 	if err := os.Rename(s.filePath, backupPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-		// Fall back to truncating in place if rename fails (e.g., Windows file lock).
+
 		f, openErr := os.OpenFile(s.filePath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 		if openErr != nil {
 			return fmt.Errorf("rotate log fallback open: %w", openErr)
@@ -183,7 +178,6 @@ func (s *Store) rotateLocked() error {
 	return s.openAppendFile()
 }
 
-// Record sanitizes, assigns ID/timestamp if needed, writes JSONL to disk, and stores entry in memory.
 func (s *Store) Record(entry Entry) Entry {
 	if s == nil {
 		return entry
@@ -233,7 +227,6 @@ func (s *Store) Record(entry Entry) Entry {
 	return entry
 }
 
-// Query filters buffered entries newest-first and reports overall counts and file metadata.
 func (s *Store) Query(params QueryParams) QueryResult {
 	if s == nil {
 		return QueryResult{Entries: []Entry{}}
@@ -325,8 +318,6 @@ func entryMatchesQuery(entry Entry, lowerQuery string) bool {
 	return false
 }
 
-// Clear truncates the active log file, deletes any rotated backup, resets memory,
-// and writes a fresh INFO marker indicating the log was cleared.
 func (s *Store) Clear() error {
 	if s == nil {
 		return nil
@@ -360,7 +351,6 @@ func (s *Store) Clear() error {
 	return nil
 }
 
-// FilePath returns the absolute path to the active .log file.
 func (s *Store) FilePath() string {
 	if s == nil {
 		return ""
@@ -368,7 +358,6 @@ func (s *Store) FilePath() string {
 	return s.filePath
 }
 
-// LogsDir returns the directory containing the .log file.
 func (s *Store) LogsDir() string {
 	if s == nil {
 		return ""
@@ -376,7 +365,6 @@ func (s *Store) LogsDir() string {
 	return s.logsDir
 }
 
-// Close flushes and closes the underlying file descriptor.
 func (s *Store) Close() error {
 	if s == nil {
 		return nil

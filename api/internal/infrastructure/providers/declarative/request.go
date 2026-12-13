@@ -18,22 +18,19 @@ import (
 )
 
 const (
-	// MaxResponseBodyBytes is the hard ceiling on decompressed HTML response bodies (8 MiB).
 	MaxResponseBodyBytes int64 = 8 << 20
-	// MaxRedirects is the maximum number of HTTPS redirects followed per declarative request.
+
 	MaxRedirects = 5
 
 	defaultRequestTimeout = 20 * time.Second
 	maxRequestTimeout     = 60 * time.Second
 
-	// Error categories per specification Section 11.
 	ErrCategoryRequestBuild    = "request_build"
 	ErrCategoryUpstreamNetwork = "upstream_network"
 	ErrCategoryUpstreamStatus  = "upstream_status"
 	ErrCategoryUnsafeURL       = "unsafe_url"
 )
 
-// RequestError is a typed error emitted by declarative URL building and HTTP execution.
 type RequestError struct {
 	Category string
 	Status   int
@@ -56,7 +53,6 @@ func (e *RequestError) Unwrap() error {
 	return e.Err
 }
 
-// RequestRunnerOptions configures a declarative SSRF-safe HTTP request runner.
 type RequestRunnerOptions struct {
 	Resolver         ports.IPResolver
 	TransportFactory netsec.TransportFactory
@@ -69,12 +65,10 @@ type RequestRunnerOptions struct {
 	Captcha          *CaptchaSpec
 	CaptchaSolver    CaptchaSolver
 	Runtime          RuntimeOptions
-	// SessionEnabled defaults to true when omitted. Set a pointer to false for
-	// providers whose YAML explicitly disables cookie persistence.
+
 	SessionEnabled *bool
 }
 
-// Response holds the normalized result of an executed declarative HTTP GET request.
 type Response struct {
 	FinalURL   string
 	StatusCode int
@@ -82,8 +76,6 @@ type Response struct {
 	Body       []byte
 }
 
-// RequestRunner executes HTTPS-only, DNS-pinned, host-allowlisted GET requests with
-// bounded redirects, response size limits, and cross-host sensitive header stripping.
 type RequestRunner struct {
 	resolver         ports.IPResolver
 	transportFactory netsec.TransportFactory
@@ -102,7 +94,6 @@ type RequestRunner struct {
 	browserState     *browserState
 }
 
-// NewRequestRunner constructs a RequestRunner with safe defaults and hard upper bounds.
 func NewRequestRunner(opts RequestRunnerOptions) *RequestRunner {
 	timeout := opts.Timeout
 	if timeout <= 0 {
@@ -163,8 +154,6 @@ func NewRequestRunner(opts RequestRunnerOptions) *RequestRunner {
 	}
 }
 
-// NewSessionRunner returns a shallow operation runner. Stateful providers share
-// their provider CookieJar; stateless providers keep cookies disabled.
 func (r *RequestRunner) NewSessionRunner() *RequestRunner {
 	if r == nil {
 		return nil
@@ -188,7 +177,6 @@ func (r *RequestRunner) configureSession(enabled bool) {
 	r.jar, _ = cookiejar.New(&cookiejar.Options{PublicSuffixList: publicsuffix.List})
 }
 
-// DoGet performs a bounded, DNS-pinned HTTPS GET request to targetURL.
 func (r *RequestRunner) DoGet(ctx context.Context, targetURL string, extraHeaders map[string]string) (Response, error) {
 	unlock, err := r.lockCaptchaSession(ctx)
 	if err != nil {
@@ -209,7 +197,6 @@ func (r *RequestRunner) DoGet(ctx context.Context, targetURL string, extraHeader
 	return response, responseStatusError(response)
 }
 
-// DoPostForm performs a bounded, DNS-pinned HTTPS POST request with optional form-urlencoded payload.
 func (r *RequestRunner) DoPostForm(ctx context.Context, targetURL string, formParams url.Values, extraHeaders map[string]string) (Response, error) {
 	unlock, err := r.lockCaptchaSession(ctx)
 	if err != nil {
@@ -230,9 +217,6 @@ func (r *RequestRunner) DoPostForm(ctx context.Context, targetURL string, formPa
 	return response, responseStatusError(response)
 }
 
-// A CAPTCHA solve is a transaction over GET challenge -> solve -> POST token ->
-// redirects. Stateful providers serialize that transaction so another request
-// cannot replace session cookies while a paid solve is in flight.
 func (r *RequestRunner) lockCaptchaSession(ctx context.Context) (func(), error) {
 	if r == nil || !r.sessionEnabled || r.captcha == nil || r.captchaGate == nil {
 		return func() {}, nil

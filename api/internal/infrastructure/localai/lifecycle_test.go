@@ -10,8 +10,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// Opt-in integration check. Uses a previously verified isolated installation;
-// normal tests never download models or spawn a real inference server.
 func TestRealRuntimeLifecycle(t *testing.T) {
 	dir := os.Getenv("RETRORB_TEST_LOCAL_AI_DIR")
 	if dir == "" {
@@ -61,7 +59,6 @@ func TestRealRuntimeLifecycle(t *testing.T) {
 	}
 }
 
-// Re-evaluate saved benchmark outputs after tightening the structural guards.
 func TestReviewRecordedBenchmark(t *testing.T) {
 	path := os.Getenv("RETRORB_TEST_AI_BENCHMARK")
 	if path == "" {

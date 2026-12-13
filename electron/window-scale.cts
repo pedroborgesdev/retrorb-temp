@@ -6,12 +6,6 @@ export const MAX_USER_SCALE = 1.5;
 export const MIN_ZOOM_FACTOR = 0.75;
 export const MAX_ZOOM_FACTOR = 2.75;
 
-/**
- * @param {number} contentWidth
- * @param {number} contentHeight
- * @param {number} [scaleMultiplier]
- * @returns {number}
- */
 export function computeConsoleZoomFactor(contentWidth, contentHeight, scaleMultiplier = 1) {
   if (!Number.isFinite(contentWidth) || !Number.isFinite(contentHeight) || contentWidth <= 0 || contentHeight <= 0) {
     return 1;

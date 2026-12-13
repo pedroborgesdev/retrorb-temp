@@ -16,7 +16,6 @@ type segmentWork struct {
 	Completed  bool
 }
 
-// segmentAssignment gives a worker a snapshot of the byte segment it owns when starting an HTTP Range request.
 type segmentAssignment struct {
 	ID         int
 	Start      int64
@@ -24,7 +23,6 @@ type segmentAssignment struct {
 	Downloaded int64
 }
 
-// segmentScheduler coordinates lock-safe segment allocation, non-overlapping WriteAt bounds, and dynamic chunk splitting.
 type segmentScheduler struct {
 	mu           sync.Mutex
 	totalSize    int64
@@ -108,8 +106,6 @@ func newSegmentSchedulerFromState(state DownloadState, minChunkSize int64) *segm
 	}
 }
 
-// ClaimWork returns an unstarted/stalled segment first, or dynamically splits the largest remaining
-// active segment in half when allowSplit is true and at least 2*minChunkSize unreserved bytes remain.
 func (s *segmentScheduler) ClaimWork(allowSplit bool) (segmentAssignment, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -187,8 +183,6 @@ func (s *segmentScheduler) ClaimWork(allowSplit bool) (segmentAssignment, bool) 
 	}, true
 }
 
-// BeginWrite reserves up to n bytes at the segment's current cursor, clamping to the latest
-// segment End boundary so dynamic splits cannot cause overlapping writes.
 func (s *segmentScheduler) BeginWrite(segID int, n int64) (offset int64, allowed int64, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -215,7 +209,6 @@ func (s *segmentScheduler) BeginWrite(segID int, n int64) (offset int64, allowed
 	return offset, allowed, allowed > 0
 }
 
-// CommitWrite records written bytes after a successful WriteAt and marks completion if the segment end was reached.
 func (s *segmentScheduler) CommitWrite(segID int, written int64) (segmentDone bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -239,7 +232,6 @@ func (s *segmentScheduler) CommitWrite(segID int, written int64) (segmentDone bo
 	return false
 }
 
-// ReleaseSegment releases an incomplete active segment back to pending so another worker can resume it.
 func (s *segmentScheduler) ReleaseSegment(segID int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -270,28 +262,6 @@ func (s *segmentScheduler) AllCompleted() bool {
 		}
 	}
 	return len(s.segments) > 0
-}
-
-func (s *segmentScheduler) HasWork(allowSplit bool) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.segments {
-		seg := &s.segments[i]
-		if !seg.Completed && !seg.Active {
-			return true
-		}
-		if allowSplit && !seg.Completed && seg.Active {
-			used := seg.Reserved
-			if seg.Downloaded > used {
-				used = seg.Downloaded
-			}
-			remaining := seg.End - (seg.Start + used) + 1
-			if remaining >= 2*s.minChunkSize {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func (s *segmentScheduler) SnapshotState(filename, url, etag, lastModified string) DownloadState {

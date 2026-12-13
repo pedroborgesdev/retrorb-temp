@@ -37,8 +37,6 @@ type cachedGameEntry struct {
 	expiresAt time.Time
 }
 
-// GameService fetches and normalizes individual game details with short-lived caching,
-// fast download availability verification, and progressive streaming.
 type GameService struct {
 	registry   ports.ProviderRegistry
 	opener     ports.DownloadOpener
@@ -49,7 +47,6 @@ type GameService struct {
 	cache      map[string]cachedGameEntry
 }
 
-// NewGameService creates a GameService backed by the provider registry and optional download opener for probing.
 func NewGameService(registry ports.ProviderRegistry, opener ports.DownloadOpener) *GameService {
 	return &GameService{
 		registry: registry,
@@ -58,35 +55,29 @@ func NewGameService(registry ports.ProviderRegistry, opener ports.DownloadOpener
 	}
 }
 
-// WithLogger attaches a structured logger to record game detail lookups and failures.
 func (s *GameService) WithLogger(logger *slog.Logger) *GameService {
 	s.logger = logger
 	return s
 }
 
-// WithMetadataEnricher attaches a canonical metadata enricher (e.g. LaunchBox) to overlay game details.
 func (s *GameService) WithMetadataEnricher(enricher ports.MetadataEnricher) *GameService {
 	s.enricher = enricher
 	return s
 }
 
-// WithCache attaches a persistent LocalCache for storing game metadata (strictly excluding download links).
 func (s *GameService) WithCache(localCache ports.LocalCache) *GameService {
 	s.localCache = localCache
 	return s
 }
 
-// GetDetails validates source and URL, retrieves details from the provider, and normalizes download entries.
 func (s *GameService) GetDetails(ctx context.Context, source, gameURL string) (domain.GameResponse, error) {
 	return s.StreamDetailsWithHint(ctx, source, gameURL, ports.GameLookupHint{}, nil)
 }
 
-// GetDetailsWithHint retrieves game details enriched with LaunchBox metadata matching hint when available.
 func (s *GameService) GetDetailsWithHint(ctx context.Context, source, gameURL string, hint ports.GameLookupHint) (domain.GameResponse, error) {
 	return s.StreamDetailsWithHint(ctx, source, gameURL, hint, nil)
 }
 
-// StreamDetails validates source and URL and emits progressive game details stages ("details", "downloads", "done").
 func (s *GameService) StreamDetails(
 	ctx context.Context,
 	source, gameURL string,
@@ -95,8 +86,6 @@ func (s *GameService) StreamDetails(
 	return s.StreamDetailsWithHint(ctx, source, gameURL, ports.GameLookupHint{}, emit)
 }
 
-// StreamDetailsWithHint validates source and URL, enriches metadata via LaunchBox using hint when ready,
-// and emits progressive game details stages ("details", "downloads", "done").
 func (s *GameService) StreamDetailsWithHint(
 	ctx context.Context,
 	source, gameURL string,
@@ -161,7 +150,6 @@ func (s *GameService) StreamDetailsWithHint(
 	enrichDetails := s.newPerRequestEnricher(hint)
 	preEmittedDetails := false
 
-	// Emit cached metadata immediately while downloads are always fetched live from the provider.
 	if s.localCache != nil && emit != nil {
 		var cachedMeta domain.GameDetails
 		if s.localCache.GetJSON(ctx, "game_meta", gameMetaCacheKey(source, gameURL), &cachedMeta) {
@@ -183,8 +171,7 @@ func (s *GameService) StreamDetailsWithHint(
 			if emit == nil {
 				return
 			}
-			// Keep file probes outside the provider's extraction budget. Cloudflare
-			// resolution can take longer than the manifest's request budget.
+
 			if emittedDetails && s.opener != nil && len(partial.Downloads) > 0 {
 				snapshot := providers.CloneGameDetails(partial)
 				go probeSession.probeNew(ctx, gameURL, snapshot.Downloads)
@@ -253,8 +240,6 @@ func (s *GameService) StreamDetailsWithHint(
 	return finalResp, nil
 }
 
-// newPerRequestEnricher memoizes LaunchBox enrichment across progressive stream stages while re-applying
-// field overlays onto the latest provider details without discarding newly arrived download entries.
 func (s *GameService) newPerRequestEnricher(hint ports.GameLookupHint) func(context.Context, domain.GameDetails) domain.GameDetails {
 	if s.enricher == nil || !s.enricher.IsReady() {
 		return func(_ context.Context, d domain.GameDetails) domain.GameDetails { return d }
@@ -281,7 +266,6 @@ func (s *GameService) newPerRequestEnricher(hint ports.GameLookupHint) func(cont
 			curPlatform = strings.TrimSpace(*d.Console)
 		}
 
-		// Query LaunchBox once we have a LaunchBoxID or title; re-attempt only if first call lacked title or platform.
 		if !hasTemplate && (!attempted || (lastName == "" && curName != "") || (lastPlatform == "" && curPlatform != "")) {
 			attempted = true
 			lastName = curName
@@ -590,7 +574,6 @@ func (p *downloadProbeSession) probeEntry(
 		method = "GET"
 	}
 
-	// Availability probes need only one byte; avoid opening every full ROM at once.
 	var rangeStart, rangeEnd *int64
 	if strings.EqualFold(method, "GET") {
 		start, end := int64(0), int64(0)
@@ -836,7 +819,6 @@ func (s *GameService) cacheGet(key string) (domain.GameResponse, bool) {
 	return cloneGameResponse(entry.response), true
 }
 
-// ClearCache evicts all cached game details responses (used after live provider YAML reloads).
 func (s *GameService) ClearCache() {
 	if s == nil {
 		return

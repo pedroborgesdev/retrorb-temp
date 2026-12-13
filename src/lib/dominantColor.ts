@@ -105,10 +105,6 @@ export function contrastRatio(a: RgbColor, b: RgbColor): number {
   return (bright + 0.05) / (dark + 0.05);
 }
 
-/**
- * Extracts the perceptually dominant chromatic color from RGBA pixel data.
- * Ignores transparent, black, white, and near-gray pixels and weights center cover art higher.
- */
 export function extractDominantColorFromPixels(
   data: Uint8ClampedArray,
   width: number,
@@ -167,9 +163,6 @@ export function extractDominantColorFromPixels(
   };
 }
 
-/**
- * Adapts a raw dominant color for dark/light UI surfaces while guaranteeing WCAG AA button text contrast.
- */
 export function buildCoverAccentTheme(rgb: RgbColor, mode: 'dark' | 'light'): CoverAccentTheme {
   const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
   const darkCandidate = brand.tinta;
@@ -186,7 +179,6 @@ export function buildCoverAccentTheme(rgb: RgbColor, mode: 'dark' | 'light'): Co
     : lightCandidate;
   let onRgb = onAccent === darkCandidate ? darkRgb : lightRgb;
 
-  // Nudge lightness if needed to guarantee >= 4.5:1 contrast for button/badge labels.
   for (let step = 0; step < 6 && contrastRatio(accentRgb, onRgb) < 4.5; step++) {
     targetL = onAccent === darkCandidate ? clamp(targetL + 0.04, 0.4, 0.78) : clamp(targetL - 0.04, 0.24, 0.6);
     accentRgb = hslToRgb(h, targetS, targetL);
@@ -276,7 +268,7 @@ function hydrateStoredColors(): void {
       }
     }
   } catch {
-    // Ignore unavailable or malformed storage.
+
   }
 }
 
@@ -292,7 +284,7 @@ function persistStoredColors(): void {
     }
     storage.setItem(STORAGE_KEY, JSON.stringify(out));
   } catch {
-    // Ignore quota / unavailable storage.
+
   }
 }
 
@@ -344,9 +336,6 @@ export function peekGameAccent(identity: GameAccentIdentity): { hit: boolean; co
   return { hit: false, color: null };
 }
 
-/**
- * Reads cached dominant cover color synchronously without triggering a network request.
- */
 export function peekCoverAccent(
   imageUrl: string | null | undefined,
 ): { hit: boolean; color: RgbColor | null } {
@@ -446,10 +435,6 @@ export function pickOriginalCoverUrl(...candidates: Array<string | null | undefi
   return null;
 }
 
-/**
- * Picks the cover URL used to derive the UI accent color: prefers non-LaunchBox provider artwork,
- * and falls back to LaunchBox covers when the provider does not supply one.
- */
 export function pickThemeCoverUrl(...candidates: Array<string | null | undefined>): string | null {
   const original = pickOriginalCoverUrl(...candidates);
   if (original) {
@@ -464,9 +449,6 @@ export function pickThemeCoverUrl(...candidates: Array<string | null | undefined
   return null;
 }
 
-/**
- * Warms the dominant cover color cache ahead of navigation (e.g. on card hover or focus).
- */
 export function prefetchCoverAccent(imageUrl: string | null | undefined): void {
   hydrateStoredColors();
   const normalized = safeUrl(imageUrl);
@@ -486,7 +468,7 @@ export function clearCoverAccentCacheForTests(options?: { keepStorage?: boolean 
         localStorage.removeItem(STORAGE_KEY);
       }
     } catch {
-      // Ignore storage unavailable in tests.
+
     }
   }
 }

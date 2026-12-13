@@ -12,16 +12,15 @@ import (
 )
 
 var (
-	tagBlockRe     = regexp.MustCompile(`(\([^)]*\)|\[[^\]]*\])`)
-	multiSpaceRe   = regexp.MustCompile(`\s+`)
-	arabicNumRe    = regexp.MustCompile(`^\d+$`)
-	romanNumRe     = regexp.MustCompile(`^(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII|XIII|XIV|XV|XVI|XVII|XVIII|XIX|XX)$`)
-	revTagRe       = regexp.MustCompile(`(?i)^rev\s*[a-z0-9.]+|^v\d+(?:\.\d+)*$`)
-	hackTagRe      = regexp.MustCompile(`(?i)\b(hack|romhack|rom hack|traducao|tradução|translation|translated|mod|modded|patched|bootleg)\b`)
-	regionPattern  = regexp.MustCompile(`(?i)^(usa|europe|japan|world|brazil|brasil|uk|france|germany|spain|italy|korea|australia|asia|china|taiwan|en|pt|es|fr|de|ja|eu|us|jp|pal|ntsc|u|e|j|w)(?:\s*,\s*(usa|europe|japan|world|brazil|en|pt|es|fr|de|ja|u|e|j|w))*$`)
+	tagBlockRe    = regexp.MustCompile(`(\([^)]*\)|\[[^\]]*\])`)
+	multiSpaceRe  = regexp.MustCompile(`\s+`)
+	arabicNumRe   = regexp.MustCompile(`^\d+$`)
+	romanNumRe    = regexp.MustCompile(`^(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII|XIII|XIV|XV|XVI|XVII|XVIII|XIX|XX)$`)
+	revTagRe      = regexp.MustCompile(`(?i)^rev\s*[a-z0-9.]+|^v\d+(?:\.\d+)*$`)
+	hackTagRe     = regexp.MustCompile(`(?i)\b(hack|romhack|rom hack|traducao|tradução|translation|translated|mod|modded|patched|bootleg)\b`)
+	regionPattern = regexp.MustCompile(`(?i)^(usa|europe|japan|world|brazil|brasil|uk|france|germany|spain|italy|korea|australia|asia|china|taiwan|en|pt|es|fr|de|ja|eu|us|jp|pal|ntsc|u|e|j|w)(?:\s*,\s*(usa|europe|japan|world|brazil|en|pt|es|fr|de|ja|u|e|j|w))*$`)
 )
 
-// NormalizedTitle preserves both original display strings and normalized comparison features.
 type NormalizedTitle struct {
 	Original        string
 	DisplayClean    string
@@ -34,7 +33,6 @@ type NormalizedTitle struct {
 	HackFlag        bool
 }
 
-// NormalizeTitle extracts tags/regions/revisions/sequence numbers and folds Unicode/accents/case.
 func NormalizeTitle(original string) NormalizedTitle {
 	trimmed := strings.TrimSpace(original)
 	if trimmed == "" {
@@ -113,8 +111,6 @@ func NormalizeTitle(original string) NormalizedTitle {
 	}
 }
 
-// FoldASCII performs Unicode NFD decomposition, strips diacritics, lowercases,
-// replaces punctuation with spaces, and collapses whitespace.
 func FoldASCII(s string) string {
 	if s == "" {
 		return ""
@@ -141,7 +137,6 @@ func FoldASCII(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
-// NormalizePlatform normalizes a platform label for blocking.
 func NormalizePlatform(platform string) string {
 	return FoldASCII(platform)
 }

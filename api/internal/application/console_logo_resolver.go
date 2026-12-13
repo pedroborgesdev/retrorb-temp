@@ -35,7 +35,6 @@ const (
 	maxGitHubContentsDirs      = 200
 )
 
-// ConsoleLogoSource identifies a GitHub repository folder indexed dynamically for console PNG logos.
 type ConsoleLogoSource struct {
 	Repo   string
 	Branch string
@@ -215,8 +214,6 @@ func init() {
 	}
 }
 
-// ConsoleLogoResolver dynamically indexes GitHub console-logo repositories, caches the
-// repository directory index in LocalCache, and resolves matching PNG URLs per console.
 type ConsoleLogoResolver struct {
 	client      ports.HTTPDoer
 	cache       ports.LocalCache
@@ -233,7 +230,6 @@ type ConsoleLogoResolver struct {
 	retryAfter   time.Time
 }
 
-// NewConsoleLogoResolver builds a ConsoleLogoResolver using the supplied HTTP client and LocalCache.
 func NewConsoleLogoResolver(
 	client ports.HTTPDoer,
 	localCache ports.LocalCache,
@@ -257,7 +253,6 @@ func NewConsoleLogoResolver(
 	}
 }
 
-// ClearCache drops the in-memory repository index and cooldown state so subsequent requests re-read LocalCache or GitHub.
 func (r *ConsoleLogoResolver) ClearCache() {
 	if r == nil {
 		return
@@ -269,7 +264,6 @@ func (r *ConsoleLogoResolver) ClearCache() {
 	r.mu.Unlock()
 }
 
-// Warmup best-effort populates the console logo index in the background when cache is cold.
 func (r *ConsoleLogoResolver) Warmup(ctx context.Context) {
 	if r == nil {
 		return
@@ -279,8 +273,6 @@ func (r *ConsoleLogoResolver) Warmup(ctx context.Context) {
 	}
 }
 
-// ResolveCatalog assigns matching PNG logo URLs onto consoles using the cached/GitHub logo index.
-// When offline and no cached index exists, consoles are left unchanged as a graceful fallback.
 func (r *ConsoleLogoResolver) ResolveCatalog(ctx context.Context, consoles []domain.ConsoleEntry) {
 	if r == nil || len(consoles) == 0 {
 		return
@@ -338,7 +330,7 @@ func (r *ConsoleLogoResolver) loadCatalog(ctx context.Context) ([][]indexedConso
 	}
 
 	repos, err := r.sf.Do(consoleLogosCacheKey, func() ([][]indexedConsoleLogo, error) {
-		// Re-check memory and persistent cache once inside SingleFlight.
+
 		r.mu.RLock()
 		if len(r.memRepos) > 0 && time.Now().Before(r.memExpiresAt) {
 			mem := r.memRepos

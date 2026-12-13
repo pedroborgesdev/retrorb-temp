@@ -13,8 +13,6 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// SaveMigrationManager performs transactional copy-based save and state migrations
-// between emulator versions, preserving source profiles and supporting rollback/conflict choices.
 type SaveMigrationManager struct {
 	registry *RegistryStore
 	catalog  *CoreCatalog
@@ -23,7 +21,7 @@ type SaveMigrationManager struct {
 	config   *ConfigGenerator
 	firmware *FirmwareManager
 	library  ports.InstalledLibraryService
-	copyHook func(src, dst string) error // optional hook for tests to simulate mid-migration failure
+	copyHook func(src, dst string) error
 }
 
 func NewSaveMigrationManager(
@@ -46,8 +44,6 @@ func NewSaveMigrationManager(
 	}
 }
 
-// SwitchProfile switches a game's active emulator version/core, copying saves/states transactionally
-// or resolving conflicts when the target version already contains existing saves.
 func (s *SaveMigrationManager) SwitchProfile(
 	ctx context.Context,
 	env domain.EmulationEnvironment,
@@ -121,7 +117,7 @@ func (s *SaveMigrationManager) SwitchProfile(
 
 	sourceProfileID := strings.TrimSpace(game.ActiveEmulationProfile)
 	if targetProfileID == sourceProfileID {
-		// Ensure config is up-to-date (still forcing savestate_auto_load=false).
+
 		targetDir := filepath.Join(gameDir, targetProfileID)
 		if _, err := s.config.Generate(targetDir, targetCore, snap.Preferences, nil); err != nil {
 			return domain.SwitchGameProfileResponse{}, err
@@ -147,7 +143,6 @@ func (s *SaveMigrationManager) SwitchProfile(
 		srcSavesBytes = b1 + b2
 	}
 
-	// Verify available disk space with safety margin before creating staging folders.
 	if avail, diskErr := availableDiskBytes(gameDir); diskErr == nil {
 		needed := uint64(srcSavesBytes)*2 + 4*1024*1024
 		if avail < needed {
@@ -161,8 +156,6 @@ func (s *SaveMigrationManager) SwitchProfile(
 	dstStatesCount, dstB2 := countDirFilesAndBytes(filepath.Join(targetDir, "states"))
 	targetHasSaves := targetExists && (dstSavesCount > 0 || dstStatesCount > 0)
 
-	// Return structured 409 conflict when returning to/switching to a profile that already has saves
-	// unless user already picked a conflict resolution strategy.
 	if targetHasSaves && strategy == "" {
 		existingSummary := domain.GameProfileSummary{
 			ProfileID:        targetProfileID,
@@ -201,7 +194,6 @@ func (s *SaveMigrationManager) SwitchProfile(
 	_, _, allGames := s.profiles.CollectDependencyMaps(s.library.ROMSDir())
 	fwPresent := s.firmware.PresentForCore(targetCore.CoreID, allGames)
 
-	// Case 1: Restore existing saves in destination without overwriting anything.
 	if targetExists && strategy == "restore_existing" {
 		existingManifest.Runtime = domain.GameManifestComponent{
 			ID: "retroarch", Name: "RetroArch", Version: targetRuntime.Version, BuildID: targetRuntime.BuildID, SHA256: targetRuntime.SHA256,
@@ -225,8 +217,6 @@ func (s *SaveMigrationManager) SwitchProfile(
 		}, nil
 	}
 
-	// Case 2: Import current saves/states over existing target saves after backing up target first,
-	// OR Case 3: Create brand-new target profile via atomic temp staging directory.
 	var backupDir string
 	if targetExists && strategy == "import_current" {
 		backupDir = filepath.Join(targetDir, "backups", time.Now().UTC().Format("20060102-150405"))
@@ -296,9 +286,8 @@ func (s *SaveMigrationManager) SwitchProfile(
 		return domain.SwitchGameProfileResponse{}, err
 	}
 
-	// Preserve existing target config/backups when replacing an existing destination in import_current mode.
 	if targetExists {
-		// Copy existing backups if any into stageDir/backups so nothing historical is lost.
+
 		if _, statErr := os.Stat(filepath.Join(targetDir, "backups")); statErr == nil {
 			_, _ = copyVerifiedTree(filepath.Join(targetDir, "backups"), filepath.Join(stageDir, "backups"), nil)
 		}
@@ -311,7 +300,7 @@ func (s *SaveMigrationManager) SwitchProfile(
 			_ = os.Rename(prevOld, targetDir)
 			return domain.SwitchGameProfileResponse{}, fmt.Errorf("migration commit failed: %w", renErr)
 		}
-		// Regenerate config so paths point to final targetDir rather than stageDir.
+
 		if _, cfgErr := s.config.Generate(targetDir, targetCore, snap.Preferences, nil); cfgErr != nil {
 			return domain.SwitchGameProfileResponse{}, cfgErr
 		}
@@ -326,7 +315,6 @@ func (s *SaveMigrationManager) SwitchProfile(
 	}
 	committed = true
 
-	// Activate new profile ONLY AFTER all files, manifests, and configs succeeded.
 	if _, err := s.library.SetActiveEmulationProfile(ctx, code, "retroarch", targetProfileID); err != nil {
 		return domain.SwitchGameProfileResponse{}, err
 	}

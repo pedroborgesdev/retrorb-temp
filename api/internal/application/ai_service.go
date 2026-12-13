@@ -18,8 +18,6 @@ const (
 	maxAPIAttempts = 4
 )
 
-// AIService selects an injected generator. Local inference is an optional adapter;
-// removing its registration leaves the API integration independent and intact.
 type AIService struct {
 	client         ports.AIClient
 	local          ports.LocalDescriptionGenerator
@@ -135,14 +133,12 @@ func (s *AIService) DescribeGame(ctx context.Context, req domain.DescribeRequest
 	}
 	if s.cache != nil && resp.Available && resp.Description != nil {
 		s.cache.SetJSON(ctx, "ai_desc", cacheKey, resp, aiCacheTTL)
-		// Compatibility index for existing installed-library manifests. Generation
-		// never reads these title-only entries: only the input/version hash is reused.
+
 		s.cache.SetJSON(ctx, "ai_desc", aiCacheKey(nil, input.Name, req.Console), resp, aiCacheTTL)
 	}
 	return resp, nil
 }
 
-// aiCacheKey is retained only for the installed-library compatibility index.
 func aiCacheKey(model *string, title string, console *string) string {
 	m := ""
 	if model != nil {

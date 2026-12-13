@@ -28,8 +28,6 @@ interface DescriptionOptions {
   savedModel?: string | null;
 }
 
-// Shared by catalog and installed-game pages. Only the viewed game is requested;
-// TanStack Query propagates navigation cancellation to the backend queue.
 export function useDescriptionAI(options: DescriptionOptions) {
   const preferences = useLibrary((s) => s.preferences);
   const provider = preferences.aiProvider;
@@ -76,9 +74,6 @@ export function useDescriptionAI(options: DescriptionOptions) {
     if (!aiQuery.isFetching) setRegenerating(false);
   }, [aiQuery.isFetching]);
 
-  // Older installed manifests have no input hash. Display their saved text only
-  // for the selected model, while the backend rechecks the current input cache.
-  // Never seed the new hash cache with these legacy descriptions.
   const displayData = aiQuery.data ?? savedData;
   const isGenerating = (aiQuery.isPending || aiQuery.isFetching) && (!displayData?.available || regenerating);
 

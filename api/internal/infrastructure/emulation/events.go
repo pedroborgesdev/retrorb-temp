@@ -8,7 +8,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// EventBroker broadcasts live emulation installation and process lifecycle events to SSE clients.
 type EventBroker struct {
 	mu          sync.RWMutex
 	subscribers map[uint64]chan domain.EmulationEvent
@@ -34,7 +33,7 @@ func (b *EventBroker) Publish(evt domain.EmulationEvent) {
 		select {
 		case ch <- evt:
 		default:
-			// Drop oldest buffered event when slow consumer lags.
+
 			select {
 			case <-ch:
 			default:

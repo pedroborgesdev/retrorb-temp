@@ -24,7 +24,6 @@ var defaultAllowedProviders = map[string]string{
 
 var validSearchParamRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,32}$`)
 
-// ProviderCatalogHost returns the expected catalog URL hostname for a registered provider.
 func ProviderCatalogHost(prov ports.Provider) string {
 	if ruled, ok := prov.(ports.ConsoleSearchRuleProvider); ok && ruled.CatalogHost() != "" {
 		return ruled.CatalogHost()
@@ -32,7 +31,6 @@ func ProviderCatalogHost(prov ports.Provider) string {
 	return prov.Domain()
 }
 
-// FileRepository loads, strictly validates, and queries consoles-definitive.json.
 type FileRepository struct {
 	mu               sync.RWMutex
 	path             string
@@ -41,12 +39,10 @@ type FileRepository struct {
 	aliases          map[string]string
 }
 
-// NewFileRepository creates a repository backed by the given JSON file path using default provider hosts.
 func NewFileRepository(path string) *FileRepository {
 	return NewFileRepositoryForRegistry(path, nil)
 }
 
-// NewFileRepositoryForRegistry creates a repository dynamically accepting any provider registered in registry.
 func NewFileRepositoryForRegistry(path string, registry ports.ProviderRegistry) *FileRepository {
 	hosts := make(map[string]string, len(defaultAllowedProviders)+4)
 	for k, v := range defaultAllowedProviders {
@@ -60,8 +56,6 @@ func NewFileRepositoryForRegistry(path string, registry ports.ProviderRegistry) 
 	return &FileRepository{path: path, allowedHosts: hosts, aliases: catalogAliases(registry)}
 }
 
-// WithProviderMappings returns an immutable copy of the repository that overlays
-// declarative provider console mappings onto the base catalog on every Load().
 func (r *FileRepository) WithProviderMappings(mappings map[string][]domain.ConsoleProvider) *FileRepository {
 	hostsCopy := make(map[string]string, len(r.allowedHosts))
 	for k, v := range r.allowedHosts {
@@ -92,7 +86,6 @@ func (r *FileRepository) WithProviderMappings(mappings map[string][]domain.Conso
 	}
 }
 
-// UpdateRuntime atomically replaces allowed provider hosts and declarative console overlays in-place.
 func (r *FileRepository) UpdateRuntime(registry ports.ProviderRegistry, mappings map[string][]domain.ConsoleProvider) {
 	hosts := make(map[string]string, len(defaultAllowedProviders)+4)
 	for k, v := range defaultAllowedProviders {
@@ -119,8 +112,6 @@ func (r *FileRepository) UpdateRuntime(registry ports.ProviderRegistry, mappings
 	r.mu.Unlock()
 }
 
-// Load reads and validates the definitive console catalog from disk, applying any configured
-// provider mapping overlays before final validation.
 func (r *FileRepository) Load() (domain.ConsoleCatalog, error) {
 	r.mu.RLock()
 	path := r.path
@@ -165,14 +156,6 @@ func (r *FileRepository) Load() (domain.ConsoleCatalog, error) {
 	return validateCatalogWithHosts(cat, hosts)
 }
 
-func (r *FileRepository) hostsMap() map[string]string {
-	if len(r.allowedHosts) > 0 {
-		return r.allowedHosts
-	}
-	return defaultAllowedProviders
-}
-
-// ResolveConsole locates a unique console entry matching canonical or correlative names.
 func (r *FileRepository) ResolveConsole(name string) (domain.ConsoleEntry, error) {
 	if strings.TrimSpace(name) == "" {
 		return domain.ConsoleEntry{}, domain.BadRequest("Provide the console name.")
@@ -197,12 +180,6 @@ func (r *FileRepository) ResolveConsole(name string) (domain.ConsoleEntry, error
 	return matches[0], nil
 }
 
-// ParseAndValidateCatalog validates JSON structure strictly against default allowed hosts.
-func ParseAndValidateCatalog(raw []byte) (domain.ConsoleCatalog, error) {
-	return ParseAndValidateCatalogWithHosts(raw, defaultAllowedProviders)
-}
-
-// ParseAndValidateCatalogWithHosts validates JSON structure strictly against allowedHosts.
 func ParseAndValidateCatalogWithHosts(raw []byte, allowedHosts map[string]string) (domain.ConsoleCatalog, error) {
 	catalog, err := parseCatalogJSON(raw)
 	if err != nil {
@@ -322,7 +299,6 @@ func cloneConsoleProvider(p domain.ConsoleProvider) domain.ConsoleProvider {
 	return cloned
 }
 
-// PreparedRequest describes an expanded URL and query parameters for a catalog provider fetch.
 type PreparedRequest struct {
 	URL               string
 	Params            map[string]string
@@ -331,16 +307,6 @@ type PreparedRequest struct {
 	PaginationMode    string
 }
 
-// PrepareProviderRequest computes the concrete request URL and params using default allowed provider hosts.
-func PrepareProviderRequest(prov domain.ConsoleProvider, page int, query string) (PreparedRequest, error) {
-	expectedHost, ok := defaultAllowedProviders[prov.Name]
-	if !ok {
-		return PreparedRequest{}, domain.ServiceUnavailable("Unknown provider in catalog.", nil)
-	}
-	return PrepareProviderRequestWithHost(prov, expectedHost, page, query)
-}
-
-// PrepareProviderRequestWithHost computes the concrete request URL and params validated against expectedHost.
 func PrepareProviderRequestWithHost(prov domain.ConsoleProvider, expectedHost string, page int, query string) (PreparedRequest, error) {
 	if page < 1 {
 		return PreparedRequest{}, domain.BadRequest("Page must be a positive integer.")
@@ -433,12 +399,10 @@ func isValidCatalogURL(raw, expectedHost string) bool {
 		parsed.Port() == ""
 }
 
-// NormalizeName collapses whitespace runs and folds case for alias comparisons.
 func NormalizeName(value string) string {
 	return strings.ToLower(strings.Join(strings.Fields(value), " "))
 }
 
-// MatchesAnyName reports whether normalizedTarget matches the console's canonical name or any alias.
 func MatchesAnyName(entry domain.ConsoleEntry, normalizedTarget string) bool {
 	if NormalizeName(entry.Name) == normalizedTarget {
 		return true

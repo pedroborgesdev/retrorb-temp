@@ -6,7 +6,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// AntivirusEngine abstracts a local virus/malware scanning backend (native libclamav CGO or pure-Go scanner).
 type AntivirusEngine interface {
 	Name() string
 	Version() string
@@ -18,14 +17,12 @@ type AntivirusEngine interface {
 	Close() error
 }
 
-// AntivirusScanRequest enqueues a newly finished file for asynchronous verification.
 type AntivirusScanRequest struct {
 	FilePath string
 	ROMCode  string
 	OnUpdate func(domain.AntivirusReport)
 }
 
-// AntivirusService orchestrates worker queues, quarantine isolation, and explicit risk restoration.
 type AntivirusService interface {
 	Status() domain.AntivirusEngineStatus
 	EnqueueScan(req AntivirusScanRequest)

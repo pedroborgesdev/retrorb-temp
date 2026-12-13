@@ -10,7 +10,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// OpenDB opens (or creates) a SQLite database at path with WAL and performance pragmas.
 func OpenDB(path string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("create db dir: %w", err)
@@ -38,7 +37,6 @@ func OpenDB(path string) (*sql.DB, error) {
 	return conn, nil
 }
 
-// ApplySchema creates all LaunchBox metadata tables and the FTS5 virtual table.
 func ApplySchema(ctx context.Context, conn *sql.DB) error {
 	stmts := []string{
 		`CREATE TABLE IF NOT EXISTS games (
@@ -206,7 +204,6 @@ func ApplySchema(ctx context.Context, conn *sql.DB) error {
 	return nil
 }
 
-// CreateIndexes builds secondary indexes (designed to run after bulk XML import).
 func CreateIndexes(ctx context.Context, conn *sql.DB) error {
 	indexes := []string{
 		`CREATE INDEX IF NOT EXISTS idx_games_name_norm ON games(name_norm);`,
@@ -239,7 +236,6 @@ func CreateIndexes(ctx context.Context, conn *sql.DB) error {
 	return nil
 }
 
-// RebuildFTS repopulates the FTS5 table from games and game_alternate_names.
 func RebuildFTS(ctx context.Context, conn *sql.DB) error {
 	if _, err := conn.ExecContext(ctx, `DELETE FROM games_fts;`); err != nil {
 		return fmt.Errorf("clear games_fts: %w", err)

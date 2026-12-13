@@ -1,7 +1,6 @@
 export type Direction = 'left' | 'right' | 'up' | 'down';
 export type FocusRect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 
-/** Prefer the same row/column before crossing into a different shelf. */
 export function spatialTarget(origin: FocusRect, candidates: FocusRect[], direction: Direction): number {
   const horizontal = direction === 'left' || direction === 'right';
   const sign = direction === 'left' || direction === 'up' ? -1 : 1;

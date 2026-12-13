@@ -1,7 +1,5 @@
 package domain
 
-// DownloadDetails represents a downloadable file entry returned by /api/game.
-// Nullable fields omit omitempty so JSON explicitly emits null when absent.
 type DownloadDetails struct {
 	Filename            *string           `json:"filename"`
 	Type                *string           `json:"type"`
@@ -17,8 +15,6 @@ type DownloadDetails struct {
 	ProbeReferer        string            `json:"-"`
 }
 
-// GameDetails holds normalized metadata and downloads for a game page.
-// Nullable fields omit omitempty to match frontend Zod schemas expecting explicit nulls.
 type GameDetails struct {
 	Name           *string           `json:"name"`
 	Console        *string           `json:"console,omitempty"`
@@ -47,7 +43,6 @@ type GameDetails struct {
 	MetadataSource *string           `json:"metadata_source,omitempty"`
 }
 
-// GameResponse is the response envelope for GET /api/game.
 type GameResponse struct {
 	Source string      `json:"source"`
 	Label  string      `json:"label"`

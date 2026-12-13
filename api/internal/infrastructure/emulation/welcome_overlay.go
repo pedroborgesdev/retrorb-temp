@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	maxWelcomeBannerBase64Bytes = 1024 * 1024 // 1 MiB safety limit
+	maxWelcomeBannerBase64Bytes = 1024 * 1024
 	maxWelcomeBannerWidth       = 1920
 	maxWelcomeBannerHeight      = 1080
 )
@@ -43,9 +43,6 @@ func (s *welcomeOverlaySpec) configDirectives() map[string]string {
 	}
 }
 
-// prepareWelcomeOverlay decodes the frontend-rendered branded toast PNG, writes 4 progressive
-// fade frames plus a 1x1 transparent frame into <profileDir>/config/, creates retrorb-welcome.cfg,
-// and reserves a free localhost UDP port for dismissing the banner smoothly via OVERLAY_NEXT.
 func prepareWelcomeOverlay(profileDir, pngDataURL string, viewportAspect float64) (*welcomeOverlaySpec, error) {
 	rawB64 := strings.TrimSpace(pngDataURL)
 	if rawB64 == "" {
@@ -84,7 +81,6 @@ func prepareWelcomeOverlay(profileDir, pngDataURL string, viewportAspect float64
 		return nil, err
 	}
 
-	// Write 4 fade frames (100%, 68%, 36%, 14%) and a 1x1 fully transparent frame as overlay4.
 	fadeFactors := []float64{1.0, 0.68, 0.36, 0.14}
 	for idx, factor := range fadeFactors {
 		frameImg := scaleImageAlpha(srcImg, factor)
@@ -190,9 +186,6 @@ func pickFreeLocalUDPPort() (int, error) {
 	return addr.Port, nil
 }
 
-// scheduleWelcomeOverlayDismiss waits for RetroArch's UDP Network Command Interface on localhost
-// to report active gameplay (GET_STATUS), holds the welcome toast for displayDuration, and then
-// dispatches 4 OVERLAY_NEXT packets spaced fadeStepDelay apart to fade into the transparent layer.
 func scheduleWelcomeOverlayDismiss(
 	port int,
 	stopCh <-chan struct{},
@@ -209,7 +202,6 @@ func scheduleWelcomeOverlayDismiss(
 	}
 	defer conn.Close()
 
-	// Wait up to 20s for RetroArch UDP interface to come online and start playing.
 	deadline := time.Now().Add(20 * time.Second)
 	buf := make([]byte, 512)
 	nonEmptyReplies := 0

@@ -1,4 +1,3 @@
-// Package session provides stateful HTTP sessions for upstream website access.
 package session
 
 import (
@@ -23,13 +22,11 @@ const (
 )
 
 var (
-	// ErrRedirectLimitExceeded indicates that the configured redirect budget was exhausted.
 	ErrRedirectLimitExceeded = errors.New("session: redirect limit exceeded")
-	// ErrResponseTooLarge indicates that a response body exceeded 20 MiB.
+
 	ErrResponseTooLarge = errors.New("session: response too large")
 )
 
-// Config controls requests made by a SessionClient.
 type Config struct {
 	Timeout      time.Duration
 	UserAgent    string
@@ -37,7 +34,6 @@ type Config struct {
 	TwoCaptcha   TwoCaptchaConfig
 }
 
-// SessionClient performs HTTP requests with a shared in-memory CookieJar.
 type SessionClient struct {
 	client *http.Client
 	config Config
@@ -47,7 +43,6 @@ type SessionClient struct {
 	captchaSlot   chan struct{}
 }
 
-// SessionResult contains the response and session metadata from a request.
 type SessionResult struct {
 	StatusCode int
 	URL        string
@@ -57,10 +52,8 @@ type SessionResult struct {
 	Duration   time.Duration
 }
 
-// RedirectCheck validates a redirect before the next request is sent.
 type RedirectCheck func(next *http.Request, via []*http.Request) error
 
-// NewSessionClient creates a stateful HTTP client using safe defaults for omitted limits.
 func NewSessionClient(config Config) (*SessionClient, error) {
 	if config.Timeout <= 0 {
 		config.Timeout = defaultTimeout
@@ -97,12 +90,10 @@ func newCookieJar() (*cookiejar.Jar, error) {
 	return cookiejar.New(&cookiejar.Options{PublicSuffixList: publicsuffix.List})
 }
 
-// Do executes a prepared request with the session's cookies, redirects, limits, and default User-Agent.
 func (s *SessionClient) Do(req *http.Request) (*SessionResult, error) {
 	return s.do(req, nil)
 }
 
-// DoWithRedirectCheck executes a request and validates every redirect before following it.
 func (s *SessionClient) DoWithRedirectCheck(
 	req *http.Request,
 	check RedirectCheck,
@@ -171,7 +162,6 @@ func (s *SessionClient) do(req *http.Request, check RedirectCheck) (*SessionResu
 	}, nil
 }
 
-// Get performs a GET request and returns the bounded response body with session metadata.
 func (s *SessionClient) Get(ctx context.Context, target string) (*SessionResult, error) {
 	return s.get(ctx, target, nil)
 }
@@ -188,7 +178,6 @@ func (s *SessionClient) get(
 	return s.DoWithRedirectCheck(req, check)
 }
 
-// GetCookies returns cookies that the session would send to target.
 func (s *SessionClient) GetCookies(target string) ([]*http.Cookie, error) {
 	parsedURL, err := url.Parse(target)
 	if err != nil {
@@ -200,7 +189,6 @@ func (s *SessionClient) GetCookies(target string) ([]*http.Cookie, error) {
 	return s.client.Jar.Cookies(parsedURL), nil
 }
 
-// ClearCookies replaces the current CookieJar with a new empty jar.
 func (s *SessionClient) ClearCookies() error {
 	jar, err := newCookieJar()
 	if err != nil {
@@ -213,7 +201,6 @@ func (s *SessionClient) ClearCookies() error {
 	return nil
 }
 
-// SaveHTML writes the response HTML to path with owner-only permissions.
 func (r *SessionResult) SaveHTML(path string) error {
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {

@@ -55,7 +55,6 @@ func (l *latencyRecorder) snapshot() LatencyStats {
 	}
 }
 
-// Service serves offline SQLite/FTS5 queries against the imported LaunchBox catalog.
 type Service struct {
 	dbMu    sync.RWMutex
 	db      *sql.DB
@@ -63,12 +62,10 @@ type Service struct {
 	latency latencyRecorder
 }
 
-// NewService creates a search service backed by conn.
 func NewService(conn *sql.DB, dbPath string) *Service {
 	return &Service{db: conn, dbPath: dbPath}
 }
 
-// SetDB replaces the active SQLite handle atomically and closes the previous one.
 func (s *Service) SetDB(newConn *sql.DB) {
 	s.dbMu.Lock()
 	old := s.db
@@ -79,12 +76,6 @@ func (s *Service) SetDB(newConn *sql.DB) {
 	}
 }
 
-// SwapDB is an alias for SetDB kept for compatibility with the standalone LaunchBox API.
-func (s *Service) SwapDB(newConn *sql.DB) {
-	s.SetDB(newConn)
-}
-
-// Close closes the active SQLite handle if initialized.
 func (s *Service) Close() error {
 	s.dbMu.Lock()
 	conn := s.db
@@ -96,7 +87,6 @@ func (s *Service) Close() error {
 	return nil
 }
 
-// HasDB reports whether an active SQLite handle is currently attached.
 func (s *Service) HasDB() bool {
 	return s.getDB() != nil
 }
@@ -107,7 +97,6 @@ func (s *Service) getDB() *sql.DB {
 	return s.db
 }
 
-// Search queries games combining FTS5, exact/partial matching, alternate names, filters, and fuzzy fallback.
 func (s *Service) Search(ctx context.Context, p SearchParams) (SearchResponse, error) {
 	start := time.Now()
 	conn := s.getDB()
@@ -248,12 +237,6 @@ func (s *Service) buildAppliedFilters(ctx context.Context, conn *sql.DB, p Searc
 		return resolvedPlatform, nil
 	}
 	return resolvedPlatform, applied
-}
-
-// resolvePlatform returns the canonical LaunchBox platform name and its normalized form if found in platforms or platform_alternate_names.
-func (s *Service) resolvePlatform(ctx context.Context, conn *sql.DB, rawPlatform string) (string, string, bool) {
-	canonical, nameNorm, ok, _ := s.resolvePlatformWithErr(ctx, conn, rawPlatform)
-	return canonical, nameNorm, ok
 }
 
 func (s *Service) resolvePlatformWithErr(ctx context.Context, conn *sql.DB, rawPlatform string) (string, string, bool, error) {
@@ -849,7 +832,6 @@ func (s *Service) hydrateSummaries(ctx context.Context, conn *sql.DB, cands []sc
 	return out, nil
 }
 
-// GetGame returns full LaunchBox metadata, alternate names, external links, game modes, and grouped images.
 func (s *Service) GetGame(ctx context.Context, databaseID int64) (GameDetail, error) {
 	conn := s.getDB()
 	if conn == nil {
@@ -994,7 +976,6 @@ func (s *Service) GetGame(ctx context.Context, databaseID int64) (GameDetail, er
 	return detail, nil
 }
 
-// GetGameImages returns all images for databaseID grouped by image type and filtered optionally by type or region.
 func (s *Service) GetGameImages(ctx context.Context, databaseID int64, imageType, region string) (GameImagesResponse, error) {
 	conn := s.getDB()
 	if conn == nil {
@@ -1097,152 +1078,6 @@ func (s *Service) getPlatform(ctx context.Context, conn *sql.DB, name string) (P
 	return dto, nil
 }
 
-// ListPlatforms lists all platforms with metadata, alternate names, and imported game counts.
-func (s *Service) ListPlatforms(ctx context.Context) ([]PlatformDTO, error) {
-	conn := s.getDB()
-	if conn == nil {
-		return nil, errors.New("database not initialized")
-	}
-
-	altMap := make(map[string][]string)
-	altRows, err := conn.QueryContext(ctx, `SELECT name, alternate FROM platform_alternate_names ORDER BY alternate ASC`)
-	if err == nil {
-		defer altRows.Close()
-		for altRows.Next() {
-			var n, alt string
-			if scanErr := altRows.Scan(&n, &alt); scanErr == nil {
-				altMap[n] = append(altMap[n], alt)
-			}
-		}
-	}
-
-	countsMap := make(map[string]int)
-	cRows, err := conn.QueryContext(ctx, `SELECT platform, COUNT(*) FROM games GROUP BY platform`)
-	if err == nil {
-		defer cRows.Close()
-		for cRows.Next() {
-			var p string
-			var c int
-			if scanErr := cRows.Scan(&p, &c); scanErr == nil {
-				countsMap[p] = c
-			}
-		}
-	}
-
-	rows, err := conn.QueryContext(ctx, `
-		SELECT name, category, developer, manufacturer, release_date, emulated, use_mame_files,
-			cpu, memory, graphics, sound, display, media, max_controllers, notes
-		FROM platforms
-		ORDER BY name ASC
-	`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []PlatformDTO
-	for rows.Next() {
-		var (
-			dto                      PlatformDTO
-			cat, dev, mfg, relDate   sql.NullString
-			emulated, useMame        sql.NullInt64
-			cpu, mem, gfx, snd, disp sql.NullString
-			media, maxCtrl, notes    sql.NullString
-		)
-		if err := rows.Scan(&dto.Name, &cat, &dev, &mfg, &relDate, &emulated, &useMame,
-			&cpu, &mem, &gfx, &snd, &disp, &media, &maxCtrl, &notes); err != nil {
-			return nil, err
-		}
-		dto.Category = nullStrPtr(cat)
-		dto.Developer = nullStrPtr(dev)
-		dto.Manufacturer = nullStrPtr(mfg)
-		dto.ReleaseDate = nullStrPtr(relDate)
-		dto.Emulated = nullBoolPtr(emulated)
-		dto.UseMameFiles = nullBoolPtr(useMame)
-		dto.Cpu = nullStrPtr(cpu)
-		dto.Memory = nullStrPtr(mem)
-		dto.Graphics = nullStrPtr(gfx)
-		dto.Sound = nullStrPtr(snd)
-		dto.Display = nullStrPtr(disp)
-		dto.Media = nullStrPtr(media)
-		dto.MaxControllers = nullStrPtr(maxCtrl)
-		dto.Notes = nullStrPtr(notes)
-		dto.AlternateNames = altMap[dto.Name]
-		dto.GameCount = countsMap[dto.Name]
-		out = append(out, dto)
-	}
-	return out, rows.Err()
-}
-
-// ListGenres returns all distinct normalized genres ordered by game count.
-func (s *Service) ListGenres(ctx context.Context) ([]GenreDTO, error) {
-	conn := s.getDB()
-	if conn == nil {
-		return nil, errors.New("database not initialized")
-	}
-	rows, err := conn.QueryContext(ctx, `
-		SELECT genre, COUNT(*) as cnt
-		FROM game_genres
-		GROUP BY genre
-		ORDER BY cnt DESC, genre ASC
-	`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []GenreDTO
-	for rows.Next() {
-		var g GenreDTO
-		if err := rows.Scan(&g.Name, &g.GameCount); err != nil {
-			return nil, err
-		}
-		out = append(out, g)
-	}
-	return out, rows.Err()
-}
-
-// GetFilters exposes available values for filterable fields in the LaunchBox database.
-func (s *Service) GetFilters(ctx context.Context) (FiltersResponse, error) {
-	conn := s.getDB()
-	if conn == nil {
-		return FiltersResponse{}, errors.New("database not initialized")
-	}
-
-	var resp FiltersResponse
-	resp.Platforms, _ = scanStrings(ctx, conn, `SELECT name FROM platforms ORDER BY name ASC`)
-	resp.Genres, _ = scanStrings(ctx, conn, `SELECT DISTINCT genre FROM game_genres ORDER BY genre ASC`)
-	resp.ESRB, _ = scanStrings(ctx, conn, `SELECT DISTINCT esrb FROM games WHERE esrb IS NOT NULL AND esrb != '' ORDER BY esrb ASC`)
-	resp.ReleaseTypes, _ = scanStrings(ctx, conn, `SELECT DISTINCT release_type FROM games WHERE release_type IS NOT NULL AND release_type != '' ORDER BY release_type ASC`)
-	resp.Regions, _ = scanStrings(ctx, conn, `
-		SELECT DISTINCT region FROM (
-			SELECT region FROM game_images WHERE region IS NOT NULL AND region != ''
-			UNION
-			SELECT region FROM game_alternate_names WHERE region IS NOT NULL AND region != ''
-		) ORDER BY region ASC
-	`)
-	resp.ImageTypes, _ = scanStrings(ctx, conn, `SELECT DISTINCT type FROM game_images WHERE type != '' ORDER BY type ASC`)
-
-	var minY, maxY sql.NullInt64
-	_ = conn.QueryRowContext(ctx, `SELECT MIN(release_year), MAX(release_year) FROM games WHERE release_year IS NOT NULL`).Scan(&minY, &maxY)
-	resp.MinYear = nullIntPtr(minY)
-	resp.MaxYear = nullIntPtr(maxY)
-
-	pRows, err := conn.QueryContext(ctx, `SELECT DISTINCT max_players FROM games WHERE max_players IS NOT NULL ORDER BY max_players ASC LIMIT 50`)
-	if err == nil {
-		defer pRows.Close()
-		for pRows.Next() {
-			var mp int
-			if pRows.Scan(&mp) == nil {
-				resp.MaxPlayers = append(resp.MaxPlayers, mp)
-			}
-		}
-	}
-
-	return resp, nil
-}
-
-// GetStats returns entity counts, file/database sizes, import timings, search latency, and Go memory stats.
 func (s *Service) GetStats(ctx context.Context) (StatsResponse, error) {
 	conn := s.getDB()
 	if conn == nil {
@@ -1297,23 +1132,6 @@ func (s *Service) GetStats(ctx context.Context) (StatsResponse, error) {
 			NumGC:           mem.NumGC,
 		},
 	}, nil
-}
-
-func scanStrings(ctx context.Context, conn *sql.DB, q string) ([]string, error) {
-	rows, err := conn.QueryContext(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var v string
-		if err := rows.Scan(&v); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, rows.Err()
 }
 
 func queryCount(ctx context.Context, conn *sql.DB, q string) int64 {

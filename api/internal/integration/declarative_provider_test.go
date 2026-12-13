@@ -77,7 +77,7 @@ func TestDeclarativePilot_ControlledTLSEndToEnd(t *testing.T) {
 	baseTransport := srv.Client().Transport.(*http.Transport).Clone()
 	baseTransport.TLSClientConfig = &tls.Config{
 		RootCAs:            baseTransport.TLSClientConfig.RootCAs,
-		InsecureSkipVerify: true, // local httptest TLS cert
+		InsecureSkipVerify: true,
 	}
 	srvAddr := srv.Listener.Addr().String()
 	pinnedFactory := func(_, _ string) http.RoundTripper {
@@ -128,7 +128,6 @@ func TestDeclarativePilot_ControlledTLSEndToEnd(t *testing.T) {
 		t.Fatalf("NewDefinitionRegistry() error = %v", err)
 	}
 
-	// Minimal canonical catalog containing Game Boy Advance and Nintendo DS.
 	tmpDir := t.TempDir()
 	catalogPath := filepath.Join(tmpDir, "consoles.json")
 	catalogJSON := `{"consoles":[{"name":"Game Boy Advance","correlative_names":["GBA"],"providers":[]},{"name":"Nintendo DS","correlative_names":["NDS"],"providers":[]}]}`

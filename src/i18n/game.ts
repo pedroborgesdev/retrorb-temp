@@ -1,11 +1,10 @@
 import { createTranslator, type LocaleDictionary } from './index';
 
 const ptBR = {
-  // Common
+
   'common.breadcrumbAria': 'Localização',
   'common.cancel': 'Cancelar',
 
-  // Metadata panel
   'meta.heading': 'Ficha técnica',
   'meta.console': 'Console',
   'meta.code': 'Código',
@@ -30,7 +29,6 @@ const ptBR = {
   'meta.reviewsOne': '{{count}} avaliação',
   'meta.reviewsOther': '{{count}} avaliações',
 
-  // Description & AI
   'desc.heading': 'Sobre este jogo',
   'desc.originAria': 'Origem da descrição',
   'desc.modeSource': 'Fonte',
@@ -57,7 +55,6 @@ const ptBR = {
   'desc.generatedByAfter': '',
   'desc.regenerate': 'Regerar',
 
-  // GamePage
   'game.invalidTitle': 'Endereço de jogo inválido',
   'game.invalidDesc': 'Selecione um jogo nos resultados de pesquisa.',
   'game.backToExplore': 'Voltar para explorar',
@@ -79,7 +76,6 @@ const ptBR = {
   'game.addToLibrary': 'Adicionar à biblioteca',
   'game.clearLogoAlt': 'Clear logo do jogo',
 
-  // Antivirus shared labels
   'av.scanning': 'Verificando segurança…',
   'av.riskDetected': 'Risco detectado',
   'av.safe': 'Seguro',
@@ -89,7 +85,6 @@ const ptBR = {
   'av.suspiciousFallback': 'Análise local identificou comportamento suspeito.',
   'av.keepAnywayPrompt': 'Manter mesmo assim?',
 
-  // AntivirusRiskModal
   'avModal.title': 'Risco de segurança detectado',
   'avModal.detection': 'Detecção: {{threat}}',
   'avModal.warningBefore':
@@ -100,7 +95,6 @@ const ptBR = {
   'avModal.discard': 'Excluir arquivo',
   'avModal.keepAnyway': 'Manter por minha conta e risco',
 
-  // InstalledGamePage
   'installed.breadcrumbLibrary': 'Biblioteca',
   'installed.launchFailed': 'Falha ao iniciar o emulador.',
   'installed.openLocationError': 'Não foi possível abrir: {{path}}',
@@ -134,7 +128,6 @@ const ptBR = {
   'installed.loadingAria': 'Carregando jogo instalado',
   'installed.loadError': 'Não foi possível carregar este jogo instalado.',
 
-  // DownloadsPage
   'downloads.eyebrow': 'Progresso',
   'downloads.title': 'Downloads',
   'downloads.description': 'Acompanhe o progresso dos downloads em andamento.',
@@ -179,7 +172,6 @@ const ptBR = {
   'downloads.keepDownload': 'Manter download',
   'downloads.confirmCancel': 'Sim, cancelar',
 
-  // DownloadTable
   'downloadTable.codeCopied': 'Código da ROM copiado.',
   'downloadTable.codeFallbackNotice': 'Código da ROM: {{code}}',
   'downloadTable.gameUrlUnavailable': 'A página deste jogo não está disponível.',
@@ -221,7 +213,6 @@ const ptBR = {
   'downloadTable.footerAfterManifest': ' e aparece automaticamente em Biblioteca.',
   'downloadTable.footerOfflineNote': 'Conecte-se à fonte para atualizar os links salvos.',
 
-  // ScreenshotGallery
   'gallery.heading': 'Capturas de tela',
   'gallery.countOne': '{{count}} imagem',
   'gallery.countOther': '{{count}} imagens',
@@ -234,7 +225,6 @@ const ptBR = {
   'gallery.next': 'Próxima',
   'gallery.keyboardHint': '← → navegar · Esc fechar',
 
-  // api/downloads.ts
   'downloadsApi.unavailableEnv': 'O download não está disponível neste ambiente.',
 } as const;
 
@@ -243,11 +233,10 @@ export type GameMessageKey = keyof typeof ptBR;
 export const gameMessages: LocaleDictionary<GameMessageKey> = {
   'pt-BR': ptBR,
   en: {
-    // Common
+
     'common.breadcrumbAria': 'Breadcrumb',
     'common.cancel': 'Cancel',
 
-    // Metadata panel
     'meta.heading': 'Details',
     'meta.console': 'Console',
     'meta.code': 'Code',
@@ -272,7 +261,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'meta.reviewsOne': '{{count}} review',
     'meta.reviewsOther': '{{count}} reviews',
 
-    // Description & AI
     'desc.heading': 'About this game',
     'desc.originAria': 'Description source',
     'desc.modeSource': 'Source',
@@ -299,7 +287,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'desc.generatedByAfter': '',
     'desc.regenerate': 'Regenerate',
 
-    // GamePage
     'game.invalidTitle': 'Invalid game address',
     'game.invalidDesc': 'Select a game from the search results.',
     'game.backToExplore': 'Back to Explore',
@@ -321,7 +308,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'game.addToLibrary': 'Add to library',
     'game.clearLogoAlt': 'Game clear logo',
 
-    // Antivirus shared labels
     'av.scanning': 'Scanning for threats…',
     'av.riskDetected': 'Risk detected',
     'av.safe': 'Safe',
@@ -331,7 +317,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'av.suspiciousFallback': 'Local scan detected suspicious content.',
     'av.keepAnywayPrompt': 'Keep anyway?',
 
-    // AntivirusRiskModal
     'avModal.title': 'Security risk detected',
     'avModal.detection': 'Detection: {{threat}}',
     'avModal.warningBefore':
@@ -342,7 +327,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'avModal.discard': 'Delete file',
     'avModal.keepAnyway': 'Keep at my own risk',
 
-    // InstalledGamePage
     'installed.breadcrumbLibrary': 'Library',
     'installed.launchFailed': 'Failed to launch the emulator.',
     'installed.openLocationError': 'Could not open: {{path}}',
@@ -376,7 +360,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'installed.loadingAria': 'Loading installed game',
     'installed.loadError': 'Could not load this installed game.',
 
-    // DownloadsPage
     'downloads.eyebrow': 'Progress',
     'downloads.title': 'Downloads',
     'downloads.description': 'Track the progress of your active downloads.',
@@ -421,7 +404,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'downloads.keepDownload': 'Keep download',
     'downloads.confirmCancel': 'Yes, cancel',
 
-    // DownloadTable
     'downloadTable.codeCopied': 'ROM code copied.',
     'downloadTable.codeFallbackNotice': 'ROM code: {{code}}',
     'downloadTable.gameUrlUnavailable': 'The page for this game is not available.',
@@ -463,7 +445,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'downloadTable.footerAfterManifest': ' and appears automatically in Library.',
     'downloadTable.footerOfflineNote': 'Connect to the source to refresh saved links.',
 
-    // ScreenshotGallery
     'gallery.heading': 'Screenshots',
     'gallery.countOne': '{{count}} image',
     'gallery.countOther': '{{count}} images',
@@ -476,15 +457,13 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'gallery.next': 'Next',
     'gallery.keyboardHint': '← → navigate · Esc close',
 
-    // api/downloads.ts
     'downloadsApi.unavailableEnv': 'Downloads are not available in this environment.',
   },
   es: {
-    // Common
+
     'common.breadcrumbAria': 'Ruta de navegación',
     'common.cancel': 'Cancelar',
 
-    // Metadata panel
     'meta.heading': 'Ficha técnica',
     'meta.console': 'Consola',
     'meta.code': 'Código',
@@ -509,7 +488,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'meta.reviewsOne': '{{count}} reseña',
     'meta.reviewsOther': '{{count}} reseñas',
 
-    // Description & AI
     'desc.heading': 'Acerca de este juego',
     'desc.originAria': 'Origen de la descripción',
     'desc.modeSource': 'Fuente',
@@ -536,7 +514,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'desc.generatedByAfter': '',
     'desc.regenerate': 'Regenerar',
 
-    // GamePage
     'game.invalidTitle': 'Dirección de juego no válida',
     'game.invalidDesc': 'Selecciona un juego en los resultados de búsqueda.',
     'game.backToExplore': 'Volver a explorar',
@@ -558,7 +535,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'game.addToLibrary': 'Añadir a la biblioteca',
     'game.clearLogoAlt': 'Logotipo del juego',
 
-    // Antivirus shared labels
     'av.scanning': 'Verificando seguridad…',
     'av.riskDetected': 'Riesgo detectado',
     'av.safe': 'Seguro',
@@ -568,7 +544,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'av.suspiciousFallback': 'El análisis local identificó contenido sospechoso.',
     'av.keepAnywayPrompt': '¿Conservar de todos modos?',
 
-    // AntivirusRiskModal
     'avModal.title': 'Riesgo de seguridad detectado',
     'avModal.detection': 'Detección: {{threat}}',
     'avModal.warningBefore':
@@ -579,7 +554,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'avModal.discard': 'Eliminar archivo',
     'avModal.keepAnyway': 'Conservar bajo mi responsabilidad',
 
-    // InstalledGamePage
     'installed.breadcrumbLibrary': 'Biblioteca',
     'installed.launchFailed': 'Error al iniciar el emulador.',
     'installed.openLocationError': 'No se pudo abrir: {{path}}',
@@ -613,7 +587,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'installed.loadingAria': 'Cargando juego instalado',
     'installed.loadError': 'No se pudo cargar este juego instalado.',
 
-    // DownloadsPage
     'downloads.eyebrow': 'Progreso',
     'downloads.title': 'Descargas',
     'downloads.description': 'Sigue el progreso de las descargas en curso.',
@@ -658,7 +631,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'downloads.keepDownload': 'Mantener descarga',
     'downloads.confirmCancel': 'Sí, cancelar',
 
-    // DownloadTable
     'downloadTable.codeCopied': 'Código de ROM copiado.',
     'downloadTable.codeFallbackNotice': 'Código de ROM: {{code}}',
     'downloadTable.gameUrlUnavailable': 'La página de este juego no está disponible.',
@@ -700,7 +672,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'downloadTable.footerAfterManifest': ' y aparece automáticamente en Biblioteca.',
     'downloadTable.footerOfflineNote': 'Conéctate a la fuente para actualizar los enlaces guardados.',
 
-    // ScreenshotGallery
     'gallery.heading': 'Capturas de pantalla',
     'gallery.countOne': '{{count}} imagen',
     'gallery.countOther': '{{count}} imágenes',
@@ -713,15 +684,13 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'gallery.next': 'Siguiente',
     'gallery.keyboardHint': '← → navegar · Esc cerrar',
 
-    // api/downloads.ts
     'downloadsApi.unavailableEnv': 'La descarga no está disponible en este entorno.',
   },
   de: {
-    // Common
+
     'common.breadcrumbAria': 'Brotkrumennavigation',
     'common.cancel': 'Abbrechen',
 
-    // Metadata panel
     'meta.heading': 'Details',
     'meta.console': 'Konsole',
     'meta.code': 'Code',
@@ -746,7 +715,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'meta.reviewsOne': '{{count}} Bewertung',
     'meta.reviewsOther': '{{count}} Bewertungen',
 
-    // Description & AI
     'desc.heading': 'Über dieses Spiel',
     'desc.originAria': 'Herkunft der Beschreibung',
     'desc.modeSource': 'Quelle',
@@ -773,7 +741,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'desc.generatedByAfter': '',
     'desc.regenerate': 'Neu generieren',
 
-    // GamePage
     'game.invalidTitle': 'Ungültige Spieladresse',
     'game.invalidDesc': 'Wähle ein Spiel aus den Suchergebnissen aus.',
     'game.backToExplore': 'Zurück zum Entdecken',
@@ -795,7 +762,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'game.addToLibrary': 'Zur Bibliothek hinzufügen',
     'game.clearLogoAlt': 'Spiellogo',
 
-    // Antivirus shared labels
     'av.scanning': 'Sicherheitsprüfung läuft…',
     'av.riskDetected': 'Risiko erkannt',
     'av.safe': 'Sicher',
@@ -805,7 +771,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'av.suspiciousFallback': 'Die lokale Prüfung hat verdächtige Inhalte erkannt.',
     'av.keepAnywayPrompt': 'Trotzdem behalten?',
 
-    // AntivirusRiskModal
     'avModal.title': 'Sicherheitsrisiko erkannt',
     'avModal.detection': 'Erkennung: {{threat}}',
     'avModal.warningBefore':
@@ -816,7 +781,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'avModal.discard': 'Datei löschen',
     'avModal.keepAnyway': 'Auf eigenes Risiko behalten',
 
-    // InstalledGamePage
     'installed.breadcrumbLibrary': 'Bibliothek',
     'installed.launchFailed': 'Der Emulator konnte nicht gestartet werden.',
     'installed.openLocationError': 'Konnte nicht geöffnet werden: {{path}}',
@@ -850,7 +814,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'installed.loadingAria': 'Installiertes Spiel wird geladen',
     'installed.loadError': 'Dieses installierte Spiel konnte nicht geladen werden.',
 
-    // DownloadsPage
     'downloads.eyebrow': 'Fortschritt',
     'downloads.title': 'Downloads',
     'downloads.description': 'Verfolge den Fortschritt laufender Downloads.',
@@ -895,7 +858,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'downloads.keepDownload': 'Download behalten',
     'downloads.confirmCancel': 'Ja, abbrechen',
 
-    // DownloadTable
     'downloadTable.codeCopied': 'ROM-Code kopiert.',
     'downloadTable.codeFallbackNotice': 'ROM-Code: {{code}}',
     'downloadTable.gameUrlUnavailable': 'Die Seite für dieses Spiel ist nicht verfügbar.',
@@ -937,7 +899,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'downloadTable.footerAfterManifest': ' gespeichert und erscheint automatisch in der Bibliothek.',
     'downloadTable.footerOfflineNote': 'Verbinde dich mit der Quelle, um gespeicherte Links zu aktualisieren.',
 
-    // ScreenshotGallery
     'gallery.heading': 'Screenshots',
     'gallery.countOne': '{{count}} Bild',
     'gallery.countOther': '{{count}} Bilder',
@@ -950,7 +911,6 @@ export const gameMessages: LocaleDictionary<GameMessageKey> = {
     'gallery.next': 'Weiter',
     'gallery.keyboardHint': '← → navigieren · Esc schließen',
 
-    // api/downloads.ts
     'downloadsApi.unavailableEnv': 'Downloads sind in dieser Umgebung nicht verfügbar.',
   },
 };

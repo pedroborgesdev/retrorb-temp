@@ -19,13 +19,12 @@ import (
 )
 
 const (
-	// DefaultModel is the default Hugging Face model used for AI game descriptions.
 	DefaultModel = "openai/gpt-oss-120b"
-	// ChatCompletionsURL is the OpenAI-compatible Hugging Face Inference Router endpoint.
+
 	ChatCompletionsURL = "https://router.huggingface.co/v1/chat/completions"
-	// RequestTimeout is the upstream inference timeout matching the backend SLA.
+
 	RequestTimeout = 60 * time.Second
-	// MaxTokens provides room for reasoning models before completing Markdown output.
+
 	MaxTokens = 4096
 )
 
@@ -37,20 +36,16 @@ var (
 	sentinelTrailingRe = regexp.MustCompile("[" + "\\s`\"'*_.!" + "]+$")
 )
 
-// ChatMessage is an OpenAI-compatible chat message payload.
 type ChatMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
 
-// Client implements ports.AIClient using Hugging Face Inference Router.
 type Client struct {
 	httpClient ports.HTTPDoer
 	endpoint   string
 }
 
-// NewClient constructs a Hugging Face AI client. If httpClient is nil, a safe client
-// with RequestTimeout and disabled redirects is created.
 func NewClient(httpClient ports.HTTPDoer) *Client {
 	if httpClient == nil {
 		httpClient = &http.Client{
@@ -66,7 +61,6 @@ func NewClient(httpClient ports.HTTPDoer) *Client {
 	}
 }
 
-// NormalizeModel validates and normalizes the requested Hugging Face model ID.
 func NormalizeModel(value *string) (string, error) {
 	if value == nil {
 		return DefaultModel, nil
@@ -81,12 +75,10 @@ func NormalizeModel(value *string) (string, error) {
 	return trimmed, nil
 }
 
-// BuildGameDescriptionMessages constructs the 3-stage anti-hallucination prompt in English.
 func BuildGameDescriptionMessages(title string, console *string, sourceDescription *string) []ChatMessage {
 	return BuildGameDescriptionMessagesForLanguage(title, console, sourceDescription, "en")
 }
 
-// BuildGameDescriptionMessagesForLanguage constructs the 3-stage anti-hallucination prompt in the requested UI language.
 func BuildGameDescriptionMessagesForLanguage(title string, console *string, sourceDescription *string, language string) []ChatMessage {
 	langName := "English"
 	headings := "`### Overview`, `### Gameplay`, or `### Highlights`"
@@ -156,7 +148,6 @@ func BuildGameDescriptionMessagesForLanguage(title string, console *string, sour
 	}
 }
 
-// GenerateDescription requests a Markdown description (or inconclusive sentinel) from Hugging Face in English.
 func (c *Client) GenerateDescription(
 	ctx context.Context,
 	apiKey string,
@@ -168,7 +159,6 @@ func (c *Client) GenerateDescription(
 	return c.GenerateDescriptionInLanguage(ctx, apiKey, model, title, console, sourceDescription, "en")
 }
 
-// GenerateDescriptionInLanguage requests a Markdown description (or inconclusive sentinel) from Hugging Face in the given UI language.
 func (c *Client) GenerateDescriptionInLanguage(
 	ctx context.Context,
 	apiKey string,

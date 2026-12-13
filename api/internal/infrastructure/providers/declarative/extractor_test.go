@@ -193,7 +193,7 @@ func TestTransforms_BoundedAndPure(t *testing.T) {
 
 	t.Run("replace memory amplification rejected before allocation", func(t *testing.T) {
 		input := strings.Repeat("a", 1000)
-		bigReplacement := strings.Repeat("b", 100) // 1000 * 100 = 100,000 > 65,536
+		bigReplacement := strings.Repeat("b", 100)
 		_, err := ApplyStringTransforms(input, []TransformSpec{
 			{Name: "replace", Replace: &ReplaceTransformSpec{Old: "a", New: bigReplacement}},
 		}, pageURL)

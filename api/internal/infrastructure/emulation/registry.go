@@ -16,7 +16,6 @@ import (
 
 const registrySchemaVersion = 1
 
-// RegistryFile mirrors the persisted state stored at emulators/retroarch/registry.json.
 type RegistryFile struct {
 	SchemaVersion       int                         `json:"schema_version"`
 	PreferredRuntimeKey string                      `json:"preferred_runtime_key,omitempty"`
@@ -33,7 +32,6 @@ type RegistryFile struct {
 	Preferences         domain.RetroArchPreferences `json:"preferences"`
 }
 
-// RegistryStore safely persists RetroArch runtime/core metadata inside emulators/retroarch/registry.json.
 type RegistryStore struct {
 	rootDir      string
 	registryPath string
@@ -41,7 +39,6 @@ type RegistryStore struct {
 	data         RegistryFile
 }
 
-// NewRegistryStore initializes directory structure under <emulatorsDir>/retroarch and loads registry.json.
 func NewRegistryStore(emulatorsDir string) (*RegistryStore, error) {
 	root := filepath.Join(strings.TrimSpace(emulatorsDir), "retroarch")
 	for _, sub := range []string{"runtimes", "cores", "firmware", "assets", "core-info", "autoconfig", "tmp", "preserved-saves"} {
@@ -60,19 +57,18 @@ func NewRegistryStore(emulatorsDir string) (*RegistryStore, error) {
 	return s, nil
 }
 
-func (s *RegistryStore) RootDir() string        { return s.rootDir }
-func (s *RegistryStore) RuntimesDir() string    { return filepath.Join(s.rootDir, "runtimes") }
-func (s *RegistryStore) CoresDir() string       { return filepath.Join(s.rootDir, "cores") }
-func (s *RegistryStore) FirmwareDir() string    { return filepath.Join(s.rootDir, "firmware") }
-func (s *RegistryStore) AssetsDir() string      { return filepath.Join(s.rootDir, "assets") }
-func (s *RegistryStore) CoreInfoDir() string    { return filepath.Join(s.rootDir, "core-info") }
-func (s *RegistryStore) AutoconfigDir() string  { return filepath.Join(s.rootDir, "autoconfig") }
-func (s *RegistryStore) ShadersDir() string     { return filepath.Join(s.rootDir, "shaders") }
-func (s *RegistryStore) OverlaysDir() string    { return filepath.Join(s.rootDir, "overlays") }
-func (s *RegistryStore) DatabaseDir() string    { return filepath.Join(s.rootDir, "database", "rdb") }
-func (s *RegistryStore) CheatsDir() string      { return filepath.Join(s.rootDir, "cheats") }
-func (s *RegistryStore) TempDir() string        { return filepath.Join(s.rootDir, "tmp") }
-func (s *RegistryStore) PreservedDir() string   { return filepath.Join(s.rootDir, "preserved-saves") }
+func (s *RegistryStore) RootDir() string       { return s.rootDir }
+func (s *RegistryStore) RuntimesDir() string   { return filepath.Join(s.rootDir, "runtimes") }
+func (s *RegistryStore) CoresDir() string      { return filepath.Join(s.rootDir, "cores") }
+func (s *RegistryStore) FirmwareDir() string   { return filepath.Join(s.rootDir, "firmware") }
+func (s *RegistryStore) AssetsDir() string     { return filepath.Join(s.rootDir, "assets") }
+func (s *RegistryStore) CoreInfoDir() string   { return filepath.Join(s.rootDir, "core-info") }
+func (s *RegistryStore) AutoconfigDir() string { return filepath.Join(s.rootDir, "autoconfig") }
+func (s *RegistryStore) ShadersDir() string    { return filepath.Join(s.rootDir, "shaders") }
+func (s *RegistryStore) OverlaysDir() string   { return filepath.Join(s.rootDir, "overlays") }
+func (s *RegistryStore) DatabaseDir() string   { return filepath.Join(s.rootDir, "database", "rdb") }
+func (s *RegistryStore) CheatsDir() string     { return filepath.Join(s.rootDir, "cheats") }
+func (s *RegistryStore) TempDir() string       { return filepath.Join(s.rootDir, "tmp") }
 
 func defaultRegistry() RegistryFile {
 	return RegistryFile{
@@ -100,7 +96,7 @@ func (s *RegistryStore) load() error {
 	}
 	var reg RegistryFile
 	if err := json.Unmarshal(raw, &reg); err != nil {
-		// Corrupted registry should not brick startup; start clean with empty defaults.
+
 		s.data = defaultRegistry()
 		return nil
 	}
@@ -198,7 +194,6 @@ func (s *RegistryStore) writeAtomic(reg RegistryFile) error {
 	return nil
 }
 
-// RecordRuntime adds or updates an installed RetroArch runtime entry without removing older versions.
 func (s *RegistryStore) RecordRuntime(rt domain.RuntimeVersionInfo, setPreferred bool) error {
 	rt.Installed = true
 	if rt.InstalledAt == "" {
@@ -232,7 +227,6 @@ func (s *RegistryStore) RecordRuntime(rt domain.RuntimeVersionInfo, setPreferred
 	})
 }
 
-// RecordCore adds or updates an installed core version, preserving distinct builds with different SHA-256 hashes.
 func (s *RegistryStore) RecordCore(core domain.CoreVersionInfo, setPreferred bool) error {
 	core.Installed = true
 	if core.InstalledAt == "" {
@@ -269,7 +263,6 @@ func (s *RegistryStore) RecordCore(core domain.CoreVersionInfo, setPreferred boo
 	})
 }
 
-// dirDiskUsage recursively sums regular file sizes under rootDir.
 func dirDiskUsage(rootDir string) int64 {
 	var total int64
 	_ = filepath.WalkDir(rootDir, func(_ string, d os.DirEntry, err error) error {

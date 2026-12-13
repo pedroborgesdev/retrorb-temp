@@ -86,7 +86,7 @@ func reserveLoopbackPort(address string, allowFallback bool) (string, string, er
 	if err != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsLoopback() {
 		return "", "", errors.New("FlareSolverr address must be a loopback IP and port")
 	}
-	// Do not silently attach to another process whose requests bypass our queue.
+
 	reservation, err := net.Listen("tcp", address)
 	if err != nil {
 		if !allowFallback {
@@ -150,8 +150,7 @@ func (b *managedBackend) Start(ctx context.Context) error {
 		}
 	}
 	cmd := exec.Command(binary)
-	// Never log the FlareSolverr request bodies: they can contain signed URLs
-	// and cookies. Report only lifecycle and sanitized errors from the adapter.
+
 	cmd.Env = append(os.Environ(), "HOST="+host, "PORT="+port, "LOG_LEVEL=error", "LOG_HTML=false", "HEADLESS=true", "TMPDIR="+b.tempDir, "TMP="+b.tempDir, "TEMP="+b.tempDir, "RETRORB_FLARE_OWNER="+b.tempDir)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
@@ -269,15 +268,13 @@ func (b *managedBackend) Solve(parent context.Context, target string) (session p
 	if b.opts.Logger != nil {
 		b.opts.Logger.Info("CAPTCHA browser job started", "category", "flaresolverr", "host", parsed.Hostname())
 	}
-	// Each transaction has one browser. Destroy it before returning, including
-	// failures and cancellation. Nothing remains resident while the queue is idle.
+
 	defer func() {
 		cleanupCtx, done := context.WithTimeout(context.Background(), 15*time.Second)
 		defer done()
 		_, cleanupErr := b.call(cleanupCtx, map[string]any{"cmd": "sessions.destroy", "session": id})
 		if err != nil || cleanupErr != nil {
-			// A timed-out thread can still be running. Recovery is permitted only
-			// after Close confirms the managed process and detached browsers exited.
+
 			b.poisoned = errors.New("browser job failed or cleanup was not confirmed; restart the API before another solve")
 			closeErr := b.Close()
 			if b.opts.Logger != nil {
@@ -307,8 +304,7 @@ func (b *managedBackend) Solve(parent context.Context, target string) (session p
 		if parseErr != nil || final.Hostname() != parsed.Hostname() {
 			return session, errors.New("browser navigated outside the challenged host")
 		}
-		// FlareSolverr currently reports status=200 even on a challenge page.
-		// Embedded Turnstile can also auto-submit AFTER its initial response.
+
 		if challenged(res.Solution.Response) {
 			continue
 		}
@@ -349,8 +345,6 @@ func challenged(body string) bool {
 	return title == "just a moment..." || title == "attention required! | cloudflare" || doc.Find("#turnstile-form, .cf-turnstile[data-sitekey], #challenge-form, #challenge-running, #cf-challenge-running").Length() > 0
 }
 
-// CanRetry is false unless this backend owned and fully terminated the old process.
-// Linux detached Chrome cleanup is verified via the private process marker.
 func (b *managedBackend) CanRetry() bool { return b.restartReady && runtime.GOOS == "linux" }
 func (b *managedBackend) Close() error {
 	if b.proxy != nil {
@@ -376,8 +370,7 @@ func (b *managedBackend) Close() error {
 		b.tempDir = ""
 	}
 	b.cmd = nil
-	// A second stop (for example, when installing a replacement) must not
-	// forget that the previous owned process was already cleaned up.
+
 	b.restartReady = owned || previouslyStopped
 	b.client.CloseIdleConnections()
 	return nil

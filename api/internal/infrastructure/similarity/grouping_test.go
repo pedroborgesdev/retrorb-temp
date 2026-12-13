@@ -191,12 +191,7 @@ func TestGroup_RealisticMixedPokemonCatalog(t *testing.T) {
 	}
 
 	groups := Group(items, "")
-	// Expected clusters:
-	// 1. Sapphire (4 variants)
-	// 2. Ruby (2 variants)
-	// 3. Alpha Sapphire (1 variant)
-	// 4. FireRed (1 variant)
-	// 5. Radical Red (1 variant)
+
 	if len(groups) != 5 {
 		t.Fatalf("expected 5 groups in mixed catalog, got %d: %+v", len(groups), groups)
 	}

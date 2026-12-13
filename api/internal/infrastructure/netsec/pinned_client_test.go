@@ -423,7 +423,6 @@ func TestPinnedDownloader_PoolsTransportsAndCachesDNS(t *testing.T) {
 		t.Fatalf("expected pooled transport to be created once, got %d", factoryCalls.Load())
 	}
 
-	// Private IPs remain blocked even when pooling/DNS cache is enabled.
 	if _, _, _, err := dl.OpenPinned(context.Background(), "https://evil.local/img.jpg", ports.OpenPinnedOptions{}); err == nil {
 		t.Fatal("expected private IP to remain blocked with pooling enabled")
 	}

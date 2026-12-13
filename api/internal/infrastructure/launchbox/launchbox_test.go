@@ -231,9 +231,9 @@ func TestEnricher_GroupedMatchingOverridesAndFallbacks(t *testing.T) {
 		t.Fatalf("expected LaunchBox Enricher to be ready")
 	}
 
-	platN64 := "N64" // Alternate name in platforms/correlative_names
+	platN64 := "N64"
 	platNES := "Nintendo Entertainment System"
-	platAmiga := "Amiga 500" // Curated alias -> Commodore Amiga
+	platAmiga := "Amiga 500"
 	provIcon := "https://provider.example/mario.jpg"
 	waveIcon := "https://provider.example/wave.jpg"
 	smb1Icon := "https://provider.example/smb1.jpg"
@@ -257,14 +257,14 @@ func TestEnricher_GroupedMatchingOverridesAndFallbacks(t *testing.T) {
 			Title:          "Wave Race 64 (USA)",
 			CanonicalQuery: "wave race 64",
 			Platform:       &platN64,
-			Icon:           &waveIcon, // Wave Race has NO image in LaunchBox test fixture -> must keep Icon
+			Icon:           &waveIcon,
 			MetadataSource: domain.GroupMetadataSource{Provider: "none", Policy: similarity.MetadataPolicyNone},
 		},
 		{
 			ID:             "g-smb1",
 			Title:          "Super Mario Bros.",
 			CanonicalQuery: "super mario bros",
-			Platform:       &platNES, // Only SMB 3 is in DB -> sequence mismatch must prevent overriding SMB1 with SMB3
+			Platform:       &platNES,
 			Icon:           &smb1Icon,
 			MetadataSource: domain.GroupMetadataSource{Provider: "none", Policy: similarity.MetadataPolicyNone},
 		},
@@ -279,7 +279,6 @@ func TestEnricher_GroupedMatchingOverridesAndFallbacks(t *testing.T) {
 
 	out := enricher.EnrichGroupedGames(context.Background(), groups)
 
-	// 1. SM64: full override + Box Front NA preferred + Downloads/Size/Variants preserved
 	if out[0].Title != "Super Mario 64" {
 		t.Fatalf("expected LaunchBox title, got %q", out[0].Title)
 	}
@@ -300,7 +299,6 @@ func TestEnricher_GroupedMatchingOverridesAndFallbacks(t *testing.T) {
 		t.Fatalf("provider download/variant fields should be preserved: %+v", out[0])
 	}
 
-	// 2. Wave Race 64: matched in LB (ReleaseDate fallback 1996, Developer), but keeps provider icon since LB has none
 	if out[1].LaunchBoxID == nil || *out[1].LaunchBoxID != 102 {
 		t.Fatalf("expected Wave Race 64 match, got %+v", out[1])
 	}
@@ -311,12 +309,10 @@ func TestEnricher_GroupedMatchingOverridesAndFallbacks(t *testing.T) {
 		t.Fatalf("expected release year fallback 1996, got %v", out[1].ReleaseDate)
 	}
 
-	// 3. Super Mario Bros.: must NOT match Super Mario Bros. 3!
 	if out[2].LaunchBoxID != nil || out[2].MetadataSource.Provider != "none" || out[2].Title != "Super Mario Bros." {
 		t.Fatalf("expected sequence mismatch to prevent SMB1 -> SMB3 false positive, got %+v", out[2])
 	}
 
-	// 4. Curated alias Amiga 500 -> Commodore Amiga
 	if out[3].LaunchBoxID == nil || *out[3].LaunchBoxID != 301 {
 		t.Fatalf("expected curated alias match for Amiga 500 -> Commodore Amiga, got %+v", out[3])
 	}
@@ -335,7 +331,6 @@ func TestEnricher_GameDetailsPreservesDownloadsAndFallbacksPerField(t *testing.T
 	fn := "wave-race-64.z64"
 	dlURL := "https://files.provider.example/wave-race-64.z64"
 
-	// Case A: LaunchBox lacks description, publisher, icon, screenshots for Wave Race 64 -> keeps provider fields!
 	waveDetails := domain.GameDetails{
 		Name:        &provName,
 		Description: &provDesc,
@@ -368,7 +363,6 @@ func TestEnricher_GameDetailsPreservesDownloadsAndFallbacksPerField(t *testing.T
 		t.Fatalf("downloads must remain intact: %+v", enrichedWave.Downloads)
 	}
 
-	// Case B: Super Mario 64 has full LaunchBox metadata -> overrides metadata while keeping Downloads and ROM Regions
 	smName := "Super Mario 64 (U) [!]"
 	smDesc := "Short provider text"
 	smIcon := "https://provider.example/old-sm64.jpg"
@@ -500,7 +494,6 @@ func TestPickBox3DFromGrouped_PrefersEnglishRegions(t *testing.T) {
 		}
 	}
 
-	// North America beats France and Japan.
 	got := pickBox3DFromGrouped(map[string][]ImageDTO{
 		"Box - 3D": {
 			makeDTO("France", "fr.png"),
@@ -512,7 +505,6 @@ func TestPickBox3DFromGrouped_PrefersEnglishRegions(t *testing.T) {
 		t.Fatalf("expected North America Box - 3D, got %v", got)
 	}
 
-	// United Kingdom / Australia / Canada / World beat France, Germany, and Japan.
 	for _, enRegion := range []string{"United Kingdom", "Australia", "Canada", "World"} {
 		got = pickBox3DFromGrouped(map[string][]ImageDTO{
 			"Box - 3D": {
@@ -527,7 +519,6 @@ func TestPickBox3DFromGrouped_PrefersEnglishRegions(t *testing.T) {
 		}
 	}
 
-	// Europe beats France and Japan when no primary English region exists.
 	got = pickBox3DFromGrouped(map[string][]ImageDTO{
 		"Box - 3D": {
 			makeDTO("France", "fr.png"),
@@ -599,7 +590,6 @@ func TestEnricher_EnrichSearchResults(t *testing.T) {
 		t.Fatalf("expected 3 results, got %d", len(enriched))
 	}
 
-	// 1. Vimm-style entry (Icon: nil, Console: nil resolved via ctxConsole) gets LaunchBox cover/rating/metadata and keeps OriginalIcon nil.
 	first := enriched[0]
 	if first.Title == nil || *first.Title != "Super Mario 64" {
 		t.Fatalf("expected LaunchBox title Super Mario 64, got %v", first.Title)
@@ -627,7 +617,6 @@ func TestEnricher_EnrichSearchResults(t *testing.T) {
 		t.Fatalf("expected release date and genres populated, got rel=%v genres=%v", first.ReleaseDate, first.Genres)
 	}
 
-	// 2. Provider with existing cover preserves OriginalIcon.
 	second := enriched[1]
 	if second.OriginalIcon == nil || *second.OriginalIcon != providerIcon {
 		t.Fatalf("expected OriginalIcon %q preserved, got %v", providerIcon, second.OriginalIcon)
@@ -636,7 +625,6 @@ func TestEnricher_EnrichSearchResults(t *testing.T) {
 		t.Fatalf("expected LaunchBox cover %q overriding provider icon, got %v", wantCover, second.Icon)
 	}
 
-	// 3. Unmatched entry falls back untouched.
 	third := enriched[2]
 	if third.Title == nil || *third.Title != unknownTitle || third.LaunchBoxID != nil || third.MetadataSource != nil {
 		t.Fatalf("expected unmatched result untouched, got %+v", third)

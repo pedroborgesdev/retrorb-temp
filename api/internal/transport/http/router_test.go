@@ -20,17 +20,17 @@ import (
 	"retrorb/api/internal/infrastructure/catalog"
 	"retrorb/api/internal/infrastructure/launchbox"
 	"retrorb/api/internal/infrastructure/providers"
+	"retrorb/api/internal/ports"
 	httptransport "retrorb/api/internal/transport/http"
 	"retrorb/api/internal/transport/http/handler"
-	"retrorb/api/internal/ports"
 )
 
 type stubProvider struct {
-	id         string
-	label      string
-	domain     string
-	searchFn   func(ctx context.Context, q string, p int) (domain.SearchPage, error)
-	detailsFn  func(ctx context.Context, url string) (domain.GameDetails, error)
+	id        string
+	label     string
+	domain    string
+	searchFn  func(ctx context.Context, q string, p int) (domain.SearchPage, error)
+	detailsFn func(ctx context.Context, url string) (domain.GameDetails, error)
 }
 
 func (s stubProvider) ID() string                 { return s.id }
@@ -322,7 +322,6 @@ func TestRomCodeEndpoints_DecodeResolveAndStream(t *testing.T) {
 	})
 	router := buildTestRouter(t, reg, realCatalogPath(t), opener, nil, "")
 
-	// 1. /api/game emits compact RO1 code for each valid download
 	gameReq := httptest.NewRequest(http.MethodGet, "/api/game?source=romsfun&url=https://romsfun.com/roms/game-boy-advance/pokemon-fire-red.html", nil)
 	gameReq.Host = "127.0.0.1:5000"
 	gameRec := httptest.NewRecorder()
@@ -337,7 +336,6 @@ func TestRomCodeEndpoints_DecodeResolveAndStream(t *testing.T) {
 	}
 	code := *gameResp.Game.Downloads[1].Code
 
-	// 2. Instant decode GET /api/roms/:code
 	decReq := httptest.NewRequest(http.MethodGet, "/api/roms/"+code, nil)
 	decReq.Host = "127.0.0.1:5000"
 	decRec := httptest.NewRecorder()
@@ -351,7 +349,6 @@ func TestRomCodeEndpoints_DecodeResolveAndStream(t *testing.T) {
 		t.Fatalf("unexpected decoded ref: %+v", ref)
 	}
 
-	// 3. Resolved details GET /api/roms/:code?resolve=1
 	resReq := httptest.NewRequest(http.MethodGet, "/api/roms/"+code+"?resolve=1", nil)
 	resReq.Host = "127.0.0.1:5000"
 	resRec := httptest.NewRecorder()
@@ -365,7 +362,6 @@ func TestRomCodeEndpoints_DecodeResolveAndStream(t *testing.T) {
 		t.Fatalf("unexpected resolved file: %+v", resolved)
 	}
 
-	// 4. Direct download stream GET /api/roms/:code/download
 	dlReq := httptest.NewRequest(http.MethodGet, "/api/roms/"+code+"/download", nil)
 	dlReq.Host = "127.0.0.1:5000"
 	dlRec := httptest.NewRecorder()
@@ -605,7 +601,6 @@ func TestProvidersEndpoint_OrderFieldsContentTypeAndNoInternalConfig(t *testing.
 		t.Fatalf("expected 2 providers, got %#v", raw["providers"])
 	}
 
-	// Verify exact allowed keys only (no headers, selectors, internal paths, or secrets)
 	allowedKeys := map[string]bool{
 		"id": true, "label": true, "domain": true, "palette": true, "texture": true,
 	}
@@ -673,7 +668,6 @@ func TestLaunchBoxGameEndpoint_ReturnsUnreadyAndMatchedGame(t *testing.T) {
 		ConsoleCatalogPath: catPath,
 	}
 
-	// 1. When LaunchBox DB is absent, endpoint reports found=false cleanly without errors.
 	unreadyEnricher := launchbox.NewEnricher(t.TempDir(), repo, nil)
 	defer unreadyEnricher.Close()
 	routerUnready := httptransport.NewRouter(httptransport.RouterDeps{
@@ -704,7 +698,6 @@ func TestLaunchBoxGameEndpoint_ReturnsUnreadyAndMatchedGame(t *testing.T) {
 		t.Fatalf("expected found=false, game=nil when unready, got %+v", unreadyPayload)
 	}
 
-	// 2. When LaunchBox DB is populated, endpoint resolves game details directly without any provider.
 	lbDir := t.TempDir()
 	zipFile, err := os.Create(filepath.Join(lbDir, "Metadata.zip"))
 	if err != nil {
@@ -770,7 +763,6 @@ func TestImageBatchEndpoint_StreamsNDJSON(t *testing.T) {
 	})
 	router := buildTestRouter(t, nil, realCatalogPath(t), opener, nil, "")
 
-	// Rejects empty items with 400.
 	emptyReq := httptest.NewRequest(http.MethodPost, "/api/images/batch", strings.NewReader(`{"items":[]}`))
 	emptyReq.Host = "127.0.0.1:5000"
 	emptyReq.Header.Set("Content-Type", "application/json")
@@ -780,7 +772,6 @@ func TestImageBatchEndpoint_StreamsNDJSON(t *testing.T) {
 		t.Fatalf("expected 400 for empty items, got %d", emptyRec.Code)
 	}
 
-	// Rejects oversized (>24) payload with 400.
 	overItems := make([]ports.ImageBatchItem, 25)
 	for i := range overItems {
 		overItems[i] = ports.ImageBatchItem{ID: "i", URL: "https://cdn.example/a.png"}
@@ -795,7 +786,6 @@ func TestImageBatchEndpoint_StreamsNDJSON(t *testing.T) {
 		t.Fatalf("expected 400 for oversized items, got %d", overRec.Code)
 	}
 
-	// Streams valid NDJSON lines for mixed success and error items.
 	payload := `{"items":[{"id":"ok1","url":"https://cdn.example/ok.png","w":360},{"id":"bad1","url":"https://cdn.example/fail.png","w":360}]}`
 	req := httptest.NewRequest(http.MethodPost, "/api/images/batch", strings.NewReader(payload))
 	req.Host = "127.0.0.1:5000"

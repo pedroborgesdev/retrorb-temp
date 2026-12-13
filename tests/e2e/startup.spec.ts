@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test';
 
 for (const animationsEnabled of [true, false]) {
   test(`startup waits for Home and exits with app animations ${animationsEnabled ? 'enabled' : 'disabled'}`, async ({ page }) => {
-    // The application's animation setting is authoritative, including on systems
-    // that advertise reduced motion (as with the other shell transitions).
+
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript((enabled) => {
       localStorage.setItem('retrorb-v1', JSON.stringify({ version: 2, state: { preferences: { language: 'en', animationsEnabled: enabled } } }));

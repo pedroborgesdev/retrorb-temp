@@ -59,7 +59,7 @@ function shutdown(signal) {
         child.kill('SIGKILL');
       }
     } catch {
-      // Process already exited.
+
     }
   }, 6000);
   forceTimer.unref();

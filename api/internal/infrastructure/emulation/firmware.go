@@ -20,8 +20,6 @@ import (
 
 var regionalFirmwareDescRe = regexp.MustCompile(`(?i)\b(?:jp|us|eu|usa|eur|jap|ntsc|pal)\b`)
 
-// FirmwareManager tracks required and optional BIOS/firmware paths parsed dynamically from
-// Libretro core-info files inside emulators/retroarch/firmware/.
 type FirmwareManager struct {
 	registry *RegistryStore
 	catalog  *CoreCatalog
@@ -48,7 +46,6 @@ func (f *FirmwareManager) List(installedGames []domain.InstalledGameManifest) do
 		items = append(items, f.inspectFirmwareFile(def, dir, installedGames))
 	}
 
-	// Include extra user-imported custom top-level files not listed in any .info file.
 	if entries, err := os.ReadDir(dir); err == nil {
 		for _, entry := range entries {
 			if entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
@@ -80,10 +77,6 @@ func (f *FirmwareManager) List(installedGames []domain.InstalledGameManifest) do
 		Items:       items,
 		DiskBytes:   dirDiskUsage(dir),
 	}
-}
-
-func (f *FirmwareManager) MissingForCore(coreID string, installedGames []domain.InstalledGameManifest) []domain.FirmwareRequirement {
-	return f.MissingForCoreAndPlatform(coreID, "", installedGames)
 }
 
 func (f *FirmwareManager) MissingForCoreAndPlatform(coreID, platform string, installedGames []domain.InstalledGameManifest) []domain.FirmwareRequirement {
@@ -163,8 +156,6 @@ func (f *FirmwareManager) PresentForCore(coreID string, installedGames []domain.
 	return present
 }
 
-// EnsureAutoDownloadable fetches open-source system packs declared via firmwareN_url in .info
-// (such as Dolphin.zip or PPSSPP.zip) and extracts them non-destructively into firmware/.
 func (f *FirmwareManager) EnsureAutoDownloadable(
 	ctx context.Context,
 	coreID string,
@@ -319,7 +310,7 @@ func (f *FirmwareManager) Import(filename, targetPath string, r io.Reader) (doma
 	allDefs := f.catalog.AllFirmware()
 	relTarget := normalizeRelativeFirmwarePath(targetPath)
 	if relTarget == "" {
-		// If the user uploaded without selecting a card, route unambiguously to a matching .info target when unique.
+
 		var matchedByBase []domain.FirmwareRequirement
 		for _, d := range allDefs {
 			if strings.EqualFold(d.Filename, cleanName) {
@@ -542,7 +533,7 @@ func (f *FirmwareManager) inspectFirmwareFile(
 	}
 
 	if _, err := os.Stat(target); err != nil {
-		// Case-insensitive lookup inside parent directory for Linux filesystems.
+
 		parentDir := filepath.Dir(target)
 		wantBase := filepath.Base(target)
 		if entries, readErr := os.ReadDir(parentDir); readErr == nil {

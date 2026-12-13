@@ -33,7 +33,6 @@ func TestStore_KVAndExpiryAndNamespaces(t *testing.T) {
 		t.Fatalf("expected KV hit for search/k1, got ok=false or %+v", got)
 	}
 
-	// Expired entry should behave as miss even before explicit prune.
 	st.SetJSON(ctx, "search", "expired", sample{Title: "Old"}, time.Nanosecond)
 	time.Sleep(1100 * time.Millisecond)
 	if st.GetJSON(ctx, "search", "expired", &got) {
@@ -61,7 +60,7 @@ func TestStore_KVAndExpiryAndNamespaces(t *testing.T) {
 
 func TestStore_ThumbLRUEvictionAndClear(t *testing.T) {
 	dir := t.TempDir()
-	// Set small maxThumbBytes (100 bytes) to trigger deterministic LRU eviction.
+
 	st, err := Open(dir, 100)
 	if err != nil {
 		t.Fatalf("Open cache: %v", err)
@@ -79,7 +78,6 @@ func TestStore_ThumbLRUEvictionAndClear(t *testing.T) {
 		t.Fatalf("expected thumb-1 hit immediately after PutThumb")
 	}
 
-	// Put second 60-byte thumb: total 120 > 100, so thumb-1 (oldest) is evicted while thumb-2 stays.
 	p2, err := st.PutThumb(ctx, "thumb-2", "image/jpeg", b60, time.Hour)
 	if err != nil {
 		t.Fatalf("PutThumb 2: %v", err)

@@ -1276,7 +1276,6 @@ func TestRealYAMLManifest_VimmSearchAndConsoleBrowse(t *testing.T) {
 
 	ctx := session.WithCaptchaAPIKey(context.Background(), "test-only-key")
 
-	// 1. Global search omits page=1, skips non-numeric /vault/GBA system links, and marks unpaginated (HasNext=false).
 	searchPage, err := prov.Search(ctx, "golden", 1)
 	if err != nil {
 		t.Fatalf("Search(vimm) = %v", err)
@@ -1296,7 +1295,6 @@ func TestRealYAMLManifest_VimmSearchAndConsoleBrowse(t *testing.T) {
 		t.Fatalf("unexpected Vimm search result[0]: %+v", searchPage.Results[0])
 	}
 
-	// 2. Empty console browse uses Vimm's monthly popularity feed and sets canonical Console.
 	requests = nil
 	paginated := false
 	mapping := domain.ConsoleProvider{
@@ -1348,9 +1346,6 @@ func TestRealYAMLManifest_VimmSearchAndConsoleBrowse(t *testing.T) {
 func TestRealYAMLManifest_VimmMultiFormatSelector(t *testing.T) {
 	m := loadRealManifestByID(t, "vimm")
 
-	// Case A: Wii U page (e.g. vault/128044) with <select id="dl_format"> listing .wua (0) and .wux (1),
-	// where GoodTitle ends in .wux and only alt=0 (.wua) is available (AltZipped == "0").
-	// Case B: Both .wua (alt=0) and .wux (alt=1) are available with distinct sizes.
 	pageSingleFormat := `<html><body>
 	  <h2><canvas data-v="TWFyaW8gS2FydCA4IChVU0Ep"></canvas></h2>
 	  <select id="dl_format">

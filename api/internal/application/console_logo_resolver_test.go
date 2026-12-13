@@ -210,7 +210,7 @@ func TestConsoleLogoResolver_TreeFallbackAndPersistentCache(t *testing.T) {
 				},
 			})
 		case "/repos/HVR88/Monochrome-Gaming-Logos/git/trees/main":
-			// Force fallback to /contents recursive walker when tree is truncated.
+
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"truncated": true,
 				"tree":      []any{},
@@ -271,7 +271,6 @@ func TestConsoleLogoResolver_TreeFallbackAndPersistentCache(t *testing.T) {
 		t.Fatalf("expected HTTP requests on cold cache")
 	}
 
-	// New resolver instance with the same LocalCache must serve 100% from disk cache (0 HTTP hits).
 	r2 := newResolver()
 	entries2 := []domain.ConsoleEntry{{Name: "Nintendo GameCube", CorrelativeNames: []string{"GameCube"}}}
 	r2.ResolveCatalog(context.Background(), entries2)
@@ -282,7 +281,6 @@ func TestConsoleLogoResolver_TreeFallbackAndPersistentCache(t *testing.T) {
 		t.Fatalf("cached GameCube image = %v, want %q", entries2[0].Image, wantGC)
 	}
 
-	// Clearing both in-memory cache and console_logos namespace forces a fresh upstream fetch.
 	if err := st.Clear(context.Background(), consoleLogosCacheNamespace); err != nil {
 		t.Fatalf("st.Clear(console_logos) error = %v", err)
 	}
@@ -333,7 +331,6 @@ func TestConsoleService_WithLogoResolverAndOfflineFallback(t *testing.T) {
 		t.Fatalf("expected dynamically resolved Nintendo DS URL, got %v", got.Consoles[0].Image)
 	}
 
-	// Offline fallback: when no source responds and cache is cold, existing image field is preserved.
 	offlineSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "offline", http.StatusServiceUnavailable)
 	}))

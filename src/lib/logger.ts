@@ -272,7 +272,7 @@ export async function flushLogs(options: { keepalive?: boolean } = {}): Promise<
       keepalive: Boolean(options.keepalive),
     });
   } catch {
-    // Telemetry must never crash UI or enter a retry loop on backend unavailability.
+
   } finally {
     flushing = false;
     if (queue.length > 0 && !options.keepalive) {

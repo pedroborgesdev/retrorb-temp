@@ -2,9 +2,6 @@ package similarity
 
 import "slices"
 
-// CheckCompatibility enforces structural incompatibility guards (sequence numbers,
-// ROM hack flags, distinctive token conflicts, and interleaved modifiers) without
-// relying on any hardcoded game/franchise/word dictionary.
 func CheckCompatibility(
 	a, b NormalizedTitle,
 	idf map[string]float64,
@@ -24,7 +21,6 @@ func CheckCompatibility(
 		return true, "exact_normalized"
 	}
 
-	// 1-to-1 greedy alignment of identical tokens first, then near-typo tokens (DL dist == 1, len >= 4).
 	matchedA := make([]bool, len(a.Tokens))
 	matchedB := make([]bool, len(b.Tokens))
 	typoPairs := 0
@@ -59,14 +55,10 @@ func CheckCompatibility(
 	unmatchedA := unmatchedTokenIndices(matchedA)
 	unmatchedB := unmatchedTokenIndices(matchedB)
 
-	// Mutual unmatched tokens (e.g. Ruby vs Sapphire, FireRed vs Radical Red) are incompatible.
 	if len(unmatchedA) > 0 && len(unmatchedB) > 0 {
 		return false, "distinct_tokens_conflict"
 	}
 
-	// Single-sided unmatched tokens: reject interleaved/prefix modifiers (e.g. "Alpha" in
-	// "Pokemon Alpha Sapphire" vs "Pokemon Sapphire", or "Super Metroid" vs "Metroid"),
-	// and reject trailing unique high-IDF tokens when the block has multiple titles.
 	if len(unmatchedA) > 0 {
 		if hasConflictingUnmatched(a.Tokens, matchedA, unmatchedA, idf, medianIDF) {
 			return false, "distinct_modifier_conflict"
@@ -117,11 +109,11 @@ func hasConflictingUnmatched(
 	}
 
 	for _, idx := range unmatchedIdx {
-		// Unmatched token before or between matched tokens changes core identity (e.g., Alpha Sapphire, Super Mario).
+
 		if idx < lastMatched {
 			return true
 		}
-		// Trailing token is allowed only when it appears across multiple items in the block (lower IDF).
+
 		if medianIDF > 0 && idf[tokens[idx]] > medianIDF {
 			return true
 		}

@@ -60,11 +60,6 @@ function ellipsizeText(ctx: CanvasRenderingContext2D, text: string, maxWidth: nu
   return clean.slice(0, Math.max(1, lo)).trimEnd() + ellipsis;
 }
 
-/**
- * Renders an RGBA toast banner containing the Retrorb logo on the left,
- * the game title, and the localized Retrorb welcome subtitle to be
- * displayed natively inside RetroArch via GPU overlay.
- */
 export async function renderGameWelcomeBannerPNG(gameTitle: string): Promise<WelcomeBannerPayload | null> {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return null;
@@ -89,7 +84,6 @@ export async function renderGameWelcomeBannerPNG(gameTitle: string): Promise<Wel
 
   ctx.clearRect(0, 0, BANNER_WIDTH, BANNER_HEIGHT);
 
-  // Outer dark translucent glass pill card
   const pad = 4;
   const cardW = BANNER_WIDTH - pad * 2;
   const cardH = BANNER_HEIGHT - pad * 2;
@@ -97,7 +91,6 @@ export async function renderGameWelcomeBannerPNG(gameTitle: string): Promise<Wel
   ctx.fillStyle = 'rgba(15, 17, 23, 0.92)';
   ctx.fill();
 
-  // Warm subtle top gradient wash + border hairline
   const grad = ctx.createLinearGradient(pad, pad, pad + cardW, pad + cardH);
   grad.addColorStop(0, 'rgba(249, 115, 22, 0.14)');
   grad.addColorStop(0.45, 'rgba(249, 115, 22, 0.03)');
@@ -110,7 +103,6 @@ export async function renderGameWelcomeBannerPNG(gameTitle: string): Promise<Wel
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
   ctx.stroke();
 
-  // Subtle orange left accent bar inside the card
   ctx.save();
   drawRoundedRectPath(ctx, pad, pad, cardW, cardH, 22);
   ctx.clip();
@@ -118,7 +110,6 @@ export async function renderGameWelcomeBannerPNG(gameTitle: string): Promise<Wel
   ctx.fillRect(pad, pad, 5, cardH);
   ctx.restore();
 
-  // Logo badge on the left
   const badgeX = 24;
   const badgeSize = 84;
   const badgeY = (BANNER_HEIGHT - badgeSize) / 2;
@@ -136,7 +127,6 @@ export async function renderGameWelcomeBannerPNG(gameTitle: string): Promise<Wel
     ctx.drawImage(logo, logoX, logoY, logoSize, logoSize);
   }
 
-  // Right text stack: game title + subtitle
   const textX = badgeX + badgeSize + 20;
   const maxTextW = BANNER_WIDTH - textX - 28;
 

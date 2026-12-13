@@ -2,7 +2,6 @@ export const CONSOLE_REF_WIDTH = 1366;
 export const CONSOLE_REF_HEIGHT = 820;
 export const UI_SCALE_MIN = 0.75;
 export const UI_SCALE_MAX = 1.5;
-export const UI_SCALE_STEP = 0.05;
 export const UI_SCALE_DEFAULT = 1.0;
 export const MIN_ZOOM_FACTOR = 0.75;
 export const MAX_ZOOM_FACTOR = 2.75;

@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { FrameColor } from '../lib/colors';
-import type { PaperProfile } from '../lib/frameGeometry';
 
 const paletteStyles: Record<FrameColor, { badge: string; lume: string; eyebrow: string }> = {
   teal: {
@@ -50,7 +49,6 @@ export function PageHeading({
   description: string;
   icon: LucideIcon;
   palette?: FrameColor;
-  profile?: PaperProfile;
   translucent?: boolean;
   children?: ReactNode;
 }) {

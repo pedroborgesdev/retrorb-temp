@@ -49,8 +49,6 @@ func executeDetailsWithPipeline(
 		return domain.GameDetails{}, err
 	}
 
-	// Direct file results have no HTML detail page. Keep URL-based extraction and
-	// the normal download validation/resolution pipeline without fetching the file.
 	resp := Response{FinalURL: targetURL}
 	if p.manifest.Details.FetchPage == nil || *p.manifest.Details.FetchPage {
 		resp, err = sessionRunner.DoGet(ctx, targetURL, nil)
@@ -90,7 +88,6 @@ func executeDetailsWithPipeline(
 	docCtx := newHTMLExtractContext(doc, activeHTML, activeURL, vars, budget)
 	extractStepVars(docCtx, p.manifest.Details.Vars, vars)
 
-	// 1. Sequential page_steps (e.g., navigate from game page -> /download/ page).
 	for _, step := range pipe.PageSteps {
 		if !shouldRunPipelineStep(step, vars, nil) {
 			continue
@@ -125,7 +122,6 @@ func executeDetailsWithPipeline(
 		}
 	}
 
-	// 2. Collect download items from items collection and/or initial_item.
 	items := collectPipelineItems(pipe, doc, activeHTML, activeURL, vars, dlHosts, p.manifest.Network.AllowAnyPublicDownloadHost, budget)
 	if len(items) == 0 {
 		return details, nil
@@ -140,7 +136,6 @@ func executeDetailsWithPipeline(
 		vars["first_option_url"] = items[0].vars["option_url"]
 	}
 
-	// 3. Before-resolve steps (e.g. fetch shared AJAX nonce, or load fallback download page / form).
 	var sharedForm map[string]string
 	var sharedProbeReferer string
 	for _, step := range pipe.BeforeResolveSteps {
@@ -211,7 +206,6 @@ func executeDetailsWithPipeline(
 		return details, nil
 	}
 
-	// 4. Per-item resolution with bounded concurrency and progressive SSE emission.
 	workers := pipe.MaxWorkers
 	if workers <= 0 || workers > MaxPipelineWorkers {
 		workers = MaxPipelineWorkers

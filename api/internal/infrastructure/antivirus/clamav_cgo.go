@@ -107,7 +107,6 @@ func (c *nativeClamAVEngine) loadAndSwap() error {
 		return fmt.Errorf("cl_engine_new returned nil")
 	}
 
-	// Guard against decompression bombs and oversized archive recursion.
 	_ = C.cl_engine_set_num(eng, C.CL_ENGINE_MAX_FILESIZE, 1024*1024*1024)
 	_ = C.cl_engine_set_num(eng, C.CL_ENGINE_MAX_SCANSIZE, 1024*1024*1024)
 	_ = C.cl_engine_set_num(eng, C.CL_ENGINE_MAX_RECURSION, 16)

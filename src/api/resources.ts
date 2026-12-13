@@ -19,19 +19,15 @@ export const launchboxStatusSchema = z.object({
   data_dir: z.string().optional(),
   stats: z.object({ games_count: z.number().optional(), database_size_bytes: z.number().optional(), last_updated: z.string().optional() }).passthrough().optional(),
 });
-export type LaunchBoxStatus = z.infer<typeof launchboxStatusSchema>;
 
 export const flareSolverrStatusSchema = z.object({ installed: z.boolean(), version: z.string(), binary: z.string() });
-export type FlareSolverrStatus = z.infer<typeof flareSolverrStatusSchema>;
 
 export const clamAVStatusSchema = z.object({ installed: z.boolean(), active: z.boolean(), version: z.string(), database_version: z.string(), binary: z.string() });
-export type ClamAVStatus = z.infer<typeof clamAVStatusSchema>;
 
 export const antivirusEngineStatusSchema = z.object({
   enabled: z.boolean(), engine: z.string(), engine_version: z.string(), database_version: z.string(),
   available: z.boolean(), workers: z.number(), quarantine_dir: z.string(),
 });
-export type AntivirusEngineStatus = z.infer<typeof antivirusEngineStatusSchema>;
 
 export const resourceMutationSchema = flareSolverrStatusSchema;
 

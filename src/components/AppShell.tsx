@@ -1,7 +1,7 @@
 import { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, UNSAFE_LocationContext, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, Compass, Download, Gamepad2, Home, Layers3, PanelLeftClose, PanelLeftOpen, Maximize2, Minus, RefreshCw, ScrollText, Search, Settings2, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Compass, Download, Gamepad2, Home, Layers3, PanelLeftClose, PanelLeftOpen, Maximize2, Minus, RefreshCw, ScrollText, Search, Settings2, X } from 'lucide-react';
 import { desktopApi, type AppUpdateState } from '../api/desktop';
 import { catalogApi, isRomCode } from '../api/catalog';
 import { libraryApi } from '../api/library';
@@ -17,7 +17,7 @@ import { tCore, useCoreT } from '../i18n/core';
 import { cancelSmoothScroll, smoothScrollToTop } from '../lib/scroll';
 import { applyWebViewportScale } from '../lib/viewportScale';
 import { ConsoleNavigation } from './ConsoleNavigation';
-import { takePendingInstallMetadata, useDownloads } from '../store/useDownloads';
+import { useDownloads } from '../store/useDownloads';
 import { INSTALLED_GAMES_QUERY_KEY, manifestToGame, useInstalledGames } from '../hooks/useInstalledGames';
 import { useProviders } from '../hooks/useProviders';
 import { LibrarySidebar } from './LibrarySidebar';
@@ -54,6 +54,16 @@ function TitleBar({ version }: { version?: string | null }) {
   </div>;
 }
 
+const DISCORD_INVITE_URL = 'https://discord.gg/drfVX2UrDQ';
+
+function DiscordIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 127.14 96.36" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z" />
+    </svg>
+  );
+}
+
 function Sidebar({ libraryCount }: { libraryCount: number }) {
   const t = useCoreT();
   const [expanded, setExpanded] = useState(true);
@@ -79,7 +89,6 @@ function Sidebar({ libraryCount }: { libraryCount: number }) {
       key={to}
       to={to}
       end={to === '/'}
-      title={label}
       aria-label={label}
       className={({ isActive }) => `group relative flex h-10 items-center overflow-hidden rounded-xl border text-[13px] font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-accent ${itemLayoutClass} ${isActive ? 'border-accent/25 bg-accent/12 text-accent shadow-xs' : 'border-transparent text-muted hover:bg-hover hover:text-ink'}`}
     >
@@ -116,9 +125,35 @@ function Sidebar({ libraryCount }: { libraryCount: number }) {
         {collectionLinks.map(renderLink)}
       </div>
     </nav>
-    <div className="mt-auto space-y-1 border-t border-line/60 px-2.5 py-3">
-      <button data-console-menu aria-label={expanded ? t('nav.collapseNav') : t('nav.expandNav')} title={expanded ? t('nav.collapseNav') : t('nav.expandNav')} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className={`group hidden h-10 items-center rounded-xl border border-transparent text-xs text-muted transition-all duration-150 hover:bg-hover hover:text-ink active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-accent min-[1280px]:flex ${itemLayoutClass}`}>{expanded ? <PanelLeftClose size={18} className="shrink-0 transition-transform duration-150 group-hover:scale-110" /> : <PanelLeftOpen size={18} className="shrink-0 transition-transform duration-150 group-hover:scale-110" />}<span className={labelClass}>{t('nav.collapseMenu')}</span></button>
-      <NavLink to="/settings" title={t('nav.settings')} aria-label={t('nav.settings')} className={({ isActive }) => `group relative flex h-10 items-center overflow-hidden rounded-xl border text-[13px] font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-accent ${itemLayoutClass} ${isActive ? 'border-accent/25 bg-accent/12 text-accent shadow-xs' : 'border-transparent text-muted hover:bg-hover hover:text-ink'}`}>
+    <div className="mt-auto px-2.5 pb-3 pt-2">
+      <a
+        href={DISCORD_INVITE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t('nav.discordAria')}
+        onClick={(event) => {
+          event.preventDefault();
+          void desktopApi.openExternal(DISCORD_INVITE_URL);
+        }}
+        className={`retro-glass-interactive group flex items-center overflow-hidden rounded-xl border shadow-sm transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-accent ${expanded ? 'mx-auto size-10 justify-center p-0 min-[1280px]:mx-0 min-[1280px]:h-auto min-[1280px]:w-full min-[1280px]:justify-start min-[1280px]:gap-2.5 min-[1280px]:px-2.5 min-[1280px]:py-2.5' : 'mx-auto size-10 justify-center p-0'}`}
+      >
+        <span aria-hidden="true" className={`flex shrink-0 items-center justify-center text-muted transition-colors group-hover:text-ink ${expanded ? 'size-full min-[1280px]:size-8 min-[1280px]:rounded-lg min-[1280px]:border min-[1280px]:border-line/70 min-[1280px]:bg-inset/80 min-[1280px]:text-ink' : 'size-full'}`}>
+          <DiscordIcon className={expanded ? 'size-5 min-[1280px]:size-4' : 'size-5'} />
+        </span>
+        <span className={`min-w-0 flex-1 ${labelClass}`}>
+          <span className="block truncate text-xs font-semibold leading-tight text-ink">
+            {t('nav.discordTitle')}
+          </span>
+          <span className="mt-0.5 block truncate text-[10px] leading-tight text-muted">
+            {t('nav.discordDescription')}
+          </span>
+        </span>
+        <ArrowUpRight aria-hidden="true" size={14} className={`shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink ${labelClass}`} />
+      </a>
+    </div>
+    <div className="shrink-0 space-y-1 border-t border-line/60 px-2.5 py-3">
+      <button data-console-menu aria-label={expanded ? t('nav.collapseNav') : t('nav.expandNav')} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className={`group hidden h-10 items-center rounded-xl border border-transparent text-xs text-muted transition-all duration-150 hover:bg-hover hover:text-ink active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-accent min-[1280px]:flex ${itemLayoutClass}`}>{expanded ? <PanelLeftClose size={18} className="shrink-0 transition-transform duration-150 group-hover:scale-110" /> : <PanelLeftOpen size={18} className="shrink-0 transition-transform duration-150 group-hover:scale-110" />}<span className={labelClass}>{t('nav.collapseMenu')}</span></button>
+      <NavLink to="/settings" aria-label={t('nav.settings')} className={({ isActive }) => `group relative flex h-10 items-center overflow-hidden rounded-xl border text-[13px] font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-accent ${itemLayoutClass} ${isActive ? 'border-accent/25 bg-accent/12 text-accent shadow-xs' : 'border-transparent text-muted hover:bg-hover hover:text-ink'}`}>
         {({ isActive }) => (
           <>
             {isActive && <span aria-hidden="true" className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-accent" />}
@@ -223,14 +258,14 @@ function Header({ onOpenLogs, unreadErrors }: { onOpenLogs: () => void; unreadEr
     navigate(`/explore?${new URLSearchParams({ ...(q ? { q } : {}), ...(selected ? { source: selected } : {}), ...(params.get('console') ? { console: params.get('console')! } : {}) })}`, { replace });
   }
   return <header className="retro-glass-strong relative z-10 flex h-12 shrink-0 items-center gap-1.5 border-b px-2.5 md:h-14 md:gap-3 md:px-5 lg:px-7">
-    <div className="flex shrink-0 items-center gap-1"><button title={t('header.backTitle')} aria-label={t('header.back')} className={`${iconButton} size-8 sm:size-8 md:size-9`} onClick={() => navigate(-1)}><ArrowLeft size={16} /></button><span className="hidden items-center md:inline-flex"><button title={t('header.forward')} aria-label={t('header.forward')} className={`${iconButton} md:size-9`} onClick={() => navigate(1)}><ArrowRight size={16} /></button></span></div>
+    <div className="flex shrink-0 items-center gap-1"><button aria-label={t('header.back')} className={`${iconButton} size-8 sm:size-8 md:size-9`} onClick={() => navigate(-1)}><ArrowLeft size={16} /></button><span className="hidden items-center md:inline-flex"><button aria-label={t('header.forward')} className={`${iconButton} md:size-9`} onClick={() => navigate(1)}><ArrowRight size={16} /></button></span></div>
     <form role="search" className="relative mx-auto min-w-0 flex-1 md:max-w-[520px]" onSubmit={(event) => { event.preventDefault(); void submit(value, location.pathname === '/explore'); }}>
       <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 z-10 -translate-y-1/2 text-brand-orange md:left-3" />
       <input ref={field} aria-label={t('header.searchAria')} maxLength={200} value={value} onChange={(event) => setValue(event.target.value)} placeholder={t('header.searchPlaceholder')} className={`retro-glass-subtle h-8 w-full rounded-xl border pl-8 text-xs text-ink shadow-inner transition-colors duration-150 placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent md:h-9 md:pl-9 md:text-[13px] ${value ? 'pr-16 md:pr-20' : 'pr-7 md:pr-14'}`} />
       {value ? (
         <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
           <button type="button" aria-label={t('header.clearSearch')} onClick={() => { setValue(''); void submit('', true); }} className="rounded-md p-1 text-muted transition-colors hover:bg-hover hover:text-ink"><X size={13} /></button>
-          <button type="submit" aria-label={t('header.submitSearch')} title={t('header.submitSearchTitle')} className="inline-flex items-center justify-center rounded-lg bg-accent px-2 py-1 text-[11px] font-semibold text-on-accent shadow-xs transition-all duration-150 hover:brightness-110 active:scale-95">
+          <button type="submit" aria-label={t('header.submitSearch')} className="inline-flex items-center justify-center rounded-lg bg-accent px-2 py-1 text-[11px] font-semibold text-on-accent shadow-xs transition-all duration-150 hover:brightness-110 active:scale-95">
             <Search size={12} aria-hidden="true" />
           </button>
         </div>
@@ -239,29 +274,28 @@ function Header({ onOpenLogs, unreadErrors }: { onOpenLogs: () => void; unreadEr
       )}
     </form>
     <div className="flex shrink-0 items-center gap-0.5 md:hidden">
-      <NavLink to="/retroarch" aria-label={t('nav.retroarch')} title={t('nav.retroarch')} className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
+      <NavLink to="/retroarch" aria-label={t('nav.retroarch')} className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
         <RetroArchIcon size={16} />
       </NavLink>
-      <NavLink to="/sources" aria-label={t('nav.sources')} title={t('nav.sources')} className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
+      <NavLink to="/sources" aria-label={t('nav.sources')} className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
         <Layers3 size={16} />
       </NavLink>
       <button
         type="button"
         onClick={onOpenLogs}
         aria-label={t('nav.logs')}
-        title={t('nav.logs')}
         data-log-label="Open logs viewer"
         className={`${iconButton} relative size-8 sm:size-8`}
       >
         <ScrollText size={16} />
         {unreadErrors > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-danger" />}
       </button>
-      <NavLink to="/settings" aria-label={t('nav.settings')} title={t('nav.settings')} className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
+      <NavLink to="/settings" aria-label={t('nav.settings')} className={({ isActive }) => `${iconButton} size-8 sm:size-8 ${isActive ? 'bg-accent/15 text-accent' : ''}`}>
         <Settings2 size={16} />
       </NavLink>
     </div>
     <div className="ml-auto hidden items-center gap-1.5 md:flex">
-      <Link to="/downloads" aria-label={t('nav.downloads')} title={t('nav.downloads')} className={`${iconButton} relative md:size-9`}>
+      <Link to="/downloads" aria-label={t('nav.downloads')} className={`${iconButton} relative md:size-9`}>
         <ArrowDownToLine size={17} />
         {activeDownloads > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-accent animate-pulse" />}
       </Link>
@@ -269,7 +303,6 @@ function Header({ onOpenLogs, unreadErrors }: { onOpenLogs: () => void; unreadEr
         type="button"
         onClick={onOpenLogs}
         aria-label={t('nav.logs')}
-        title={t('nav.logs')}
         data-log-label="Open logs viewer"
         className={`${iconButton} relative md:size-9`}
       >
@@ -590,26 +623,19 @@ export function AppShell() {
 
     completedDesktop.forEach((task) => {
       registeredTasksRef.current.add(task.id);
-      const pendingMeta = takePendingInstallMetadata(task.id);
-      const payload = pendingMeta
-        ? {
-            ...pendingMeta,
-            file_path: task.destination ?? pendingMeta.file_path,
-            size_bytes: task.receivedBytes || pendingMeta.size_bytes,
-          }
-        : {
-            code: task.romCode ?? undefined,
-            console: task.consoleName ?? null,
-            source: task.source,
-            game_url: task.gameUrl,
-            file_index: task.fileIndex,
-            title: task.title,
-            icon: task.icon,
-            filename: task.filename,
-            file_path: task.destination ?? undefined,
-            size_bytes: task.receivedBytes,
-            size_label: task.size,
-          };
+      const payload = {
+        code: task.romCode ?? undefined,
+        console: task.consoleName ?? null,
+        source: task.source,
+        game_url: task.gameUrl,
+        file_index: task.fileIndex,
+        title: task.title,
+        icon: task.icon,
+        filename: task.filename,
+        file_path: task.destination ?? undefined,
+        size_bytes: task.receivedBytes,
+        size_label: task.size,
+      };
 
       void libraryApi
         .registerInstalled(payload)
@@ -622,7 +648,7 @@ export function AppShell() {
               icon: manifest.images.icon?.url ?? task.icon,
               console: manifest.console,
               size: task.size,
-              downloads: pendingMeta?.downloads ?? null,
+              downloads: null,
               installedCode: manifest.code,
               installDir: manifest.install_dir,
             },

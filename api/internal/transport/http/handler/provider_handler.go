@@ -14,22 +14,18 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// ProviderHandler handles GET /api/providers and runtime YAML provider management.
 type ProviderHandler struct {
 	service ports.ProviderService
 }
 
-// NewProviderHandler creates a ProviderHandler with an injected ProviderService.
 func NewProviderHandler(service ports.ProviderService) *ProviderHandler {
 	return &ProviderHandler{service: service}
 }
 
-// List returns public discovery metadata for all registered providers in registration order.
 func (h *ProviderHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, h.service.ListProviders(c.Request.Context()))
 }
 
-// Import validates and persists a YAML provider manifest and reloads the active provider registry.
 func (h *ProviderHandler) Import(c *gin.Context) {
 	mgr, ok := h.service.(ports.ProviderManager)
 	if !ok {
@@ -52,7 +48,6 @@ func (h *ProviderHandler) Import(c *gin.Context) {
 	c.JSON(http.StatusCreated, resp)
 }
 
-// Delete removes a YAML provider manifest by ID and reloads active registries.
 func (h *ProviderHandler) Delete(c *gin.Context) {
 	mgr, ok := h.service.(ports.ProviderManager)
 	if !ok {
@@ -69,7 +64,6 @@ func (h *ProviderHandler) Delete(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-// Reload rescans the configured YAML import directory and updates active providers.
 func (h *ProviderHandler) Reload(c *gin.Context) {
 	mgr, ok := h.service.(ports.ProviderManager)
 	if !ok {

@@ -49,7 +49,6 @@ function switchTab(delta: number) {
   focus(next);
 }
 
-/** Only UI focus/navigation. Never reads or changes catalog data or preferences. */
 export function ConsoleNavigation() {
   const t = useCoreT();
   const navigate = useNavigate();
@@ -78,7 +77,7 @@ export function ConsoleNavigation() {
         if (!document.querySelector('dialog[open]')) { event.preventDefault(); back(); }
         return;
       }
-      // The existing lightbox owns its left/right keys; native controls own theirs.
+
       if (document.querySelector('dialog[open] [data-console-gallery]') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
       const direction = directions[event.key];
       if (direction) { event.preventDefault(); move(direction); }
@@ -92,7 +91,7 @@ export function ConsoleNavigation() {
       if (!document.hidden) {
         let pads: (Gamepad | null)[] = [];
         try { pads = [...(navigator.getGamepads?.() ?? [])]; } catch { /* Browser policy may disable Gamepad API. */ }
-        // Unknown mappings retain keyboard/mouse support, with no guessed buttons.
+
         const pad = pads.find((item) => item?.connected && item.mapping === 'standard');
         if (pad) {
           const identity = `${pad.index}:${pad.id}`;

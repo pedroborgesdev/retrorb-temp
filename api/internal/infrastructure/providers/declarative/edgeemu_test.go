@@ -49,7 +49,7 @@ func TestEdgeEmuDetailsSupportsDirectFileFormats(t *testing.T) {
 	}{
 		{"nintendo-gamecube/Super%20Mario%20Strikers%20%28USA%29.rvz", "Super Mario Strikers (USA)", "Nintendo GameCube", "RVZ"},
 		{"nintendo-gameboy-advance/Legend%20of%20Zelda%2C%20The%20-%20The%20Minish%20Cap%20%28USA%29.zip", "Legend of Zelda, The - The Minish Cap (USA)", "Game Boy Advance", "ZIP"},
-		// Synthetic title verifies that only the final extension is removed.
+
 		{"nintendo-gamecube/Game.Version%202%20%28USA%29.RVZ", "Game.Version 2 (USA)", "Nintendo GameCube", "RVZ"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
@@ -211,7 +211,6 @@ func TestEdgeEmuCapturedSearchAndDirectDownloads(t *testing.T) {
 		t.Fatalf("empty search failed: %+v %v", empty, err)
 	}
 
-	// URL-encoded user input must remain one form value, never override system.
 	query := "zelda & system=all+é?"
 	if _, err := p.SearchConsole(ctx, console, mapping, query, 1); err != nil {
 		t.Fatal(err)

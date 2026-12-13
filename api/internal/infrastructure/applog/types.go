@@ -2,7 +2,6 @@ package applog
 
 import "context"
 
-// Entry represents a single persisted INFO or ERROR log record.
 type Entry struct {
 	ID        int64          `json:"id"`
 	Timestamp string         `json:"ts"`
@@ -13,7 +12,6 @@ type Entry struct {
 	Attrs     map[string]any `json:"attrs,omitempty"`
 }
 
-// QueryParams configures log filtering when querying the store.
 type QueryParams struct {
 	Level   string
 	Source  string
@@ -22,13 +20,11 @@ type QueryParams struct {
 	Limit   int
 }
 
-// Counts summarizes buffered entries by severity level.
 type Counts struct {
 	Info  int `json:"info"`
 	Error int `json:"error"`
 }
 
-// QueryResult is returned by Store.Query and GET /api/logs.
 type QueryResult struct {
 	Entries       []Entry `json:"entries"`
 	Total         int     `json:"total"`
@@ -40,7 +36,6 @@ type QueryResult struct {
 
 type requestIDCtxKey struct{}
 
-// WithRequestID attaches an HTTP request correlation ID to ctx.
 func WithRequestID(ctx context.Context, reqID string) context.Context {
 	if ctx == nil || reqID == "" {
 		return ctx
@@ -48,7 +43,6 @@ func WithRequestID(ctx context.Context, reqID string) context.Context {
 	return context.WithValue(ctx, requestIDCtxKey{}, reqID)
 }
 
-// RequestIDFromContext retrieves the HTTP request correlation ID from ctx, if present.
 func RequestIDFromContext(ctx context.Context) string {
 	if ctx == nil {
 		return ""

@@ -32,7 +32,6 @@ test('file-based desktop pages can load covers from the local API on dynamic por
     }
     expect(requested.filter((url) => url.startsWith('/api/image?'))).toHaveLength(2);
 
-    // The desktop fix must not allow arbitrary remote HTTP images.
     const violation = await page.evaluate(() => new Promise<string>((resolve) => {
       document.addEventListener('securitypolicyviolation', (event) => {
         if (event.effectiveDirective === 'img-src') resolve(event.blockedURI);

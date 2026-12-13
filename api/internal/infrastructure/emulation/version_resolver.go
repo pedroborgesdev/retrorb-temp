@@ -8,7 +8,6 @@ import (
 	"retrorb/api/internal/domain"
 )
 
-// VersionResolver resolves exact installed or remote runtime and core builds without silent fallback.
 type VersionResolver struct {
 	registry *RegistryStore
 }
@@ -17,8 +16,6 @@ func NewVersionResolver(registry *RegistryStore) *VersionResolver {
 	return &VersionResolver{registry: registry}
 }
 
-// ResolveInstalledRuntime locates an installed RetroArch runtime matching version/build/sha256,
-// or the preferred/latest local runtime when version is unspecified.
 func (v *VersionResolver) ResolveInstalledRuntime(
 	env domain.EmulationEnvironment,
 	version, buildID, sha256Hex, installKey string,
@@ -75,7 +72,6 @@ func (v *VersionResolver) ResolveInstalledRuntime(
 		return rt, nil
 	}
 
-	// Never silently switch to another runtime version when an exact historical version was requested.
 	targetLabel := strings.TrimSpace(version)
 	if installKey != "" {
 		targetLabel = installKey
@@ -85,8 +81,6 @@ func (v *VersionResolver) ResolveInstalledRuntime(
 	)
 }
 
-// ResolveInstalledCore locates an installed core matching (coreID, version, buildID, sha256),
-// never silently substituting a different version when an exact build was requested.
 func (v *VersionResolver) ResolveInstalledCore(
 	env domain.EmulationEnvironment,
 	coreID, version, buildID, sha256Hex, installKey string,
@@ -127,7 +121,6 @@ func (v *VersionResolver) ResolveInstalledCore(
 		)
 	}
 
-	// Match exact build first (SHA-256 or InstallKey or Version+BuildID).
 	for _, c := range candidates {
 		if installKey != "" && c.InstallKey != installKey {
 			continue
@@ -149,7 +142,6 @@ func (v *VersionResolver) ResolveInstalledCore(
 		return c, nil
 	}
 
-	// Fallback if same version without buildId/sha match is impossible: return explicit historical error.
 	targetLabel := strings.TrimSpace(version)
 	if installKey != "" {
 		targetLabel = installKey

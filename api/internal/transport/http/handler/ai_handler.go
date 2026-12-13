@@ -12,18 +12,15 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-// AIHandler handles POST /api/ai/describe.
 type AIHandler struct {
 	service ports.AIService
 	logger  *slog.Logger
 }
 
-// NewAIHandler creates an AIHandler with an injected AIService.
 func NewAIHandler(service ports.AIService, logger *slog.Logger) *AIHandler {
 	return &AIHandler{service: service, logger: logger}
 }
 
-// Describe validates the JSON request body and delegates AI description generation.
 func (h *AIHandler) Describe(c *gin.Context) {
 	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, 1<<20))
 	if err != nil {

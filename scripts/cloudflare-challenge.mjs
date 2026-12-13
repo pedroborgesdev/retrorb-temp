@@ -70,16 +70,13 @@ async function captureChallenge(page) {
         if (challenge?.siteKey && challenge.data && challenge.pageData && challenge.action) {
           return { frame, challenge };
         }
-      } catch { /* The frame may have navigated. */ }
+      } catch {  }
     }
     await wait(150);
   }
   throw new Error('challenge parameters unavailable');
 }
 
-// A clearance cookie can appear before Cloudflare submits its final form.
-// Observe that navigation: evaluating another fetch while it commits races with
-// document destruction, and can incorrectly reject a successful challenge.
 export function observeTargetResponse(page, target) {
   let accepted = false;
   page.on('response', (response) => {
@@ -117,7 +114,7 @@ async function main() {
         const allowed = url.protocol === 'https:' &&
           (url.hostname === target.hostname || url.hostname === 'challenges.cloudflare.com' || url.hostname.endsWith('.challenges.cloudflare.com'));
         if (allowed) return route.continue();
-      } catch { /* Block invalid URLs. */ }
+      } catch {  }
       return route.abort();
     });
     await context.addInitScript(() => {

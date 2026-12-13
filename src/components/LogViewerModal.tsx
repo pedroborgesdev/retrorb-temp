@@ -201,7 +201,7 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title={t('logs.title')} wide fixedHeight onClose={onClose}>
       <div data-log-ignore="true" className="flex h-full min-h-0 flex-col gap-3">
-        {/* Top metadata + actions bar */}
+
         <div className="retro-glass-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="retro-glass-subtle inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] text-ink">
@@ -218,7 +218,6 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
             </span>
             {logFile && (
               <span
-                title={logFile}
                 className="hidden max-w-[300px] truncate font-mono text-[11px] text-muted lg:inline"
               >
                 {t('logs.fileLabel')}: {logFile} ({formatBytes(fileSize)})
@@ -231,7 +230,7 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => setAutoRefresh((v) => !v)}
               className={filterPillClass(autoRefresh)}
-              title={t('logs.autoRefresh')}
+              aria-label={t('logs.autoRefresh')}
             >
               <span
                 aria-hidden="true"
@@ -243,7 +242,7 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => void loadLogs({ flushFirst: true })}
               className={`${button} min-h-8 px-2.5 py-1 text-xs`}
-              title={t('logs.refresh')}
+              aria-label={t('logs.refresh')}
             >
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               <span className="hidden sm:inline">{t('logs.refresh')}</span>
@@ -253,7 +252,7 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
               onClick={() => void handleCopy()}
               disabled={entries.length === 0}
               className={`${button} min-h-8 px-2.5 py-1 text-xs`}
-              title={t('logs.copy')}
+              aria-label={t('logs.copy')}
             >
               {copied ? <Check size={13} className="text-accent" /> : <Copy size={13} />}
               <span className="hidden sm:inline">{copied ? t('logs.copied') : t('logs.copy')}</span>
@@ -263,7 +262,7 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
               onClick={handleExport}
               disabled={entries.length === 0}
               className={`${button} min-h-8 px-2.5 py-1 text-xs`}
-              title={t('logs.export')}
+              aria-label={t('logs.export')}
             >
               <Download size={13} />
               <span className="hidden sm:inline">{t('logs.export')}</span>
@@ -273,7 +272,7 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={handleOpenFolder}
                 className={`${button} min-h-8 px-2.5 py-1 text-xs`}
-                title={t('logs.openFolder')}
+                aria-label={t('logs.openFolder')}
               >
                 <FolderOpen size={13} />
                 <span className="hidden sm:inline">{t('logs.openFolder')}</span>
@@ -284,7 +283,7 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
               onClick={() => void handleClear()}
               disabled={clearing}
               className={`${button} min-h-8 border-danger/30 px-2.5 py-1 text-xs text-danger hover:bg-danger/10`}
-              title={t('logs.clear')}
+              aria-label={t('logs.clear')}
             >
               <Trash2 size={13} />
               <span className="hidden sm:inline">{t('logs.clear')}</span>
@@ -292,7 +291,6 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        {/* Filter bar */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1">
             {(['ALL', 'INFO', 'ERROR'] as const).map((lvl) => (
@@ -344,7 +342,6 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        {/* Entries list */}
         <div className="retro-glass-subtle min-h-0 flex-1 overflow-y-auto rounded-xl border">
           {loading && entries.length === 0 ? (
             <LoadingState compact />
@@ -382,7 +379,7 @@ export function LogViewerModal({ onClose }: { onClose: () => void }) {
                         <span className="w-4 shrink-0" />
                       )}
 
-                      <span title={entry.ts} className="shrink-0 tabular-nums text-muted">
+                      <span className="shrink-0 tabular-nums text-muted">
                         {formatTime(entry.ts)}
                       </span>
 

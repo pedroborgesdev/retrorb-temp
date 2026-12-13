@@ -17,13 +17,11 @@ import (
 )
 
 const (
-	// MetadataZipURL is the official LaunchBox metadata archive URL.
 	MetadataZipURL = "https://gamesdb.launchbox-app.com/Metadata.zip"
 	batchSize      = 10000
 	downloadAgent  = "Retrorb-LaunchBox/1.0"
 )
 
-// Importer handles downloading, extracting, and streaming LaunchBox XML metadata into SQLite.
 type Importer struct {
 	mu      sync.Mutex
 	dataDir string
@@ -39,7 +37,6 @@ type ImportProgress struct {
 
 type ProgressFunc func(ImportProgress)
 
-// NewImporter creates an Importer storing Metadata.zip, extracted XMLs, and launchbox.db in dataDir.
 func NewImporter(dataDir string) *Importer {
 	return &Importer{
 		dataDir: dataDir,
@@ -53,7 +50,6 @@ func (im *Importer) ExtractDir() string { return filepath.Join(im.dataDir, "extr
 func (im *Importer) DBPath() string     { return filepath.Join(im.dataDir, "launchbox.db") }
 func (im *Importer) TempDBPath() string { return filepath.Join(im.dataDir, "launchbox.db.tmp") }
 
-// NeedsImport reports whether launchbox.db is absent or contains zero games.
 func (im *Importer) NeedsImport(ctx context.Context) bool {
 	if _, err := os.Stat(im.DBPath()); err != nil {
 		return true
@@ -71,16 +67,6 @@ func (im *Importer) NeedsImport(ctx context.Context) bool {
 	return count == 0
 }
 
-// EnsureReady imports existing local Metadata.zip (or downloads it if missing) when the DB is empty.
-func (im *Importer) EnsureReady(ctx context.Context) (*ImportResult, error) {
-	if !im.NeedsImport(ctx) {
-		return nil, nil
-	}
-	return im.Refresh(ctx, false)
-}
-
-// Refresh imports LaunchBox metadata atomically into SQLite.
-// If forceDownload is true or Metadata.zip is not present locally, it downloads Metadata.zip first.
 func (im *Importer) Refresh(ctx context.Context, forceDownload bool) (*ImportResult, error) {
 	return im.RefreshWithProgress(ctx, forceDownload, nil)
 }

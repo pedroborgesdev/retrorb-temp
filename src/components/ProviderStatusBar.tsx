@@ -41,7 +41,6 @@ export function ProviderStatusBar({ entries }: { entries: readonly ProviderStatu
           return (
             <div
               key={entry.provider}
-              title={entry.state === 'error' ? entry.errorMessage : undefined}
               className={`retro-glass-subtle inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${STATE_CLASSES[entry.state]}`}
             >
               <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${tone.dot}`} />
@@ -70,7 +69,6 @@ export function ProviderStatusBar({ entries }: { entries: readonly ProviderStatu
                       type="button"
                       onClick={entry.onRetry}
                       aria-label={retryLabel}
-                      title={retryLabel}
                       className="ml-0.5 inline-flex size-4 items-center justify-center rounded-full text-danger transition-colors hover:bg-danger/20 active:scale-95"
                     >
                       <RotateCw size={10} aria-hidden="true" />

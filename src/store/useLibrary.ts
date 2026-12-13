@@ -108,9 +108,6 @@ export function hydrateLibraryState(saved: unknown, current: LibraryState): Libr
     ? (saved.preferences as { enabledSources?: unknown; knownSources?: unknown })
     : {};
 
-  // Non-destructive hydration: preserve all syntactically valid source IDs even if a dynamic
-  // provider is not in the static fallback list or is temporarily absent. Preference
-  // reconciliation only runs after `GET /api/providers` succeeds.
   const validSavedEnabled = sanitizeSourceList(rawPrefs.enabledSources) ?? parsed.data.preferences.enabledSources;
   const validSavedKnown = sanitizeSourceList(rawPrefs.knownSources);
 
@@ -179,7 +176,7 @@ export const useLibrary = create<LibraryState>()(persist((set) => ({
   storage: createJSONStorage(() => ({
     getItem: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
     setItem: (key, value) => { try { localStorage.setItem(key, value); } catch { if (typeof window !== 'undefined') window.dispatchEvent(new Event('storage-unavailable')); } },
-    removeItem: (key) => { try { localStorage.removeItem(key); } catch { /* In-memory state still works. */ } },
+    removeItem: (key) => { try { localStorage.removeItem(key); } catch {  } },
   })),
   partialize: ({ entries, recents, handoffs, preferences }) => ({ entries, recents, handoffs, preferences }),
   merge: hydrateLibraryState,

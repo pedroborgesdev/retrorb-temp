@@ -77,7 +77,6 @@ describe('images batch client', () => {
       'data:image/png;base64,AQID',
     );
 
-    // Subsequent call on cached item resolves from memory without hitting fetch again.
     const cachedResolved = new Map<string, string | null>();
     await streamImageBundle(
       [{ url: 'https://images.launchbox-app.com/box3d.png', width: 720 }],
@@ -193,7 +192,6 @@ describe('images batch client', () => {
     const batchPayload = JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.body));
     expect(batchPayload.items.some((entry: { w: number }) => entry.w === 64)).toBe(false);
 
-    // Repeat hint uses cached LaunchBox lookup and cached images without extra HTTP calls.
     prefetchLaunchBoxMedia({
       launchboxId: 777,
       title: 'The Legend of Zelda: The Minish Cap',

@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-/* Tailwind entry point and shared design tokens; no component CSS. */
 @theme inline {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -78,6 +77,17 @@
       scrollbar-width: thin;
       scrollbar-color: var(--retro-orange, #F58634) var(--retro-glass);
     }
+  }
+
+  img,
+  picture,
+  svg {
+    -webkit-user-drag: none;
+    user-drag: none;
+  }
+
+  img {
+    user-select: none;
   }
 }
 
@@ -372,7 +382,6 @@
   animation-delay: calc(min(var(--stagger, 0), 8) * 28ms);
 }
 
-/* Opacity-only entry keeps animated rows inside their scroll container. */
 @keyframes retro-file-enter {
   from { opacity: 0; }
   to { opacity: 1; }

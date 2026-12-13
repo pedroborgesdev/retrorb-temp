@@ -70,10 +70,6 @@ function resolveStableGroupKey(
   return pickUniqueKey(group.id, usedInBatch);
 }
 
-/**
- * Stabilizes grouped search results across progressive updates so existing cards keep their React/FLIP
- * identity (`groupKey`) and primary metadata even when newly arrived providers join a cluster or reorder.
- */
 export function stabilizeGroupedGames(
   state: GroupStabilizerState,
   scopeKey: string,

@@ -26,7 +26,6 @@ var (
 	safeProviderIDRe = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
 )
 
-// ProviderService exposes public provider discovery metadata and runtime YAML management.
 type ProviderService struct {
 	definitions ports.ProviderDefinitionRegistry
 	logger      *slog.Logger
@@ -41,24 +40,20 @@ type ProviderService struct {
 	runtime     declarative.RuntimeOptions
 }
 
-// NewProviderService constructs a read-only ProviderService backed by a definition registry.
 func NewProviderService(definitions ports.ProviderDefinitionRegistry) *ProviderService {
 	return &ProviderService{definitions: definitions}
 }
 
-// WithLogger attaches a structured logger to record provider management events.
 func (s *ProviderService) WithLogger(logger *slog.Logger) *ProviderService {
 	s.logger = logger
 	return s
 }
 
-// WithRuntime shares the same CAPTCHA queue with providers imported at runtime.
 func (s *ProviderService) WithRuntime(runtime declarative.RuntimeOptions) *ProviderService {
 	s.runtime = runtime
 	return s
 }
 
-// WithManagement configures live YAML import, deletion, and directory reload against manifestDir.
 func (s *ProviderService) WithManagement(
 	manifestDir string,
 	registry *providers.Registry,
@@ -80,7 +75,6 @@ func (s *ProviderService) WithManagement(
 	return s
 }
 
-// ListProviders returns all registered provider definitions in deterministic order.
 func (s *ProviderService) ListProviders(_ context.Context) domain.ProvidersResponse {
 	return s.snapshotResponse()
 }
@@ -106,8 +100,6 @@ func (s *ProviderService) snapshotResponse() domain.ProvidersResponse {
 	}
 }
 
-// ImportProvider strictly validates rawYAML, writes it as <id>.yaml in manifestDir, and hot-reloads
-// all registries and console overlays atomically (rolling back the written file on error).
 func (s *ProviderService) ImportProvider(_ context.Context, _ string, rawYAML []byte) (domain.ProviderImportResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -141,7 +133,6 @@ func (s *ProviderService) ImportProvider(_ context.Context, _ string, rawYAML []
 	targetPath := filepath.Join(s.manifestDir, targetFile)
 	altYMLPath := filepath.Join(s.manifestDir, manifest.Provider.ID+".yml")
 
-	// Backup previous file contents for clean rollback if directory reload/catalog validation fails.
 	prevBytes, prevErr := os.ReadFile(targetPath)
 	hadPrev := prevErr == nil
 	altBytes, altErr := os.ReadFile(altYMLPath)
@@ -189,7 +180,6 @@ func (s *ProviderService) ImportProvider(_ context.Context, _ string, rawYAML []
 	}, nil
 }
 
-// DeleteProvider removes the YAML manifest for id from manifestDir and reloads registries atomically.
 func (s *ProviderService) DeleteProvider(_ context.Context, id string) (domain.ProvidersResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -241,7 +231,6 @@ func (s *ProviderService) DeleteProvider(_ context.Context, id string) (domain.P
 	return resp, nil
 }
 
-// ReloadProviders rescans manifestDir on disk and replaces all active providers/catalog mappings.
 func (s *ProviderService) ReloadProviders(_ context.Context) (domain.ProvidersResponse, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -298,7 +287,6 @@ func (s *ProviderService) reloadLocked() error {
 		return domain.BadRequest(fmt.Sprintf("Failed to compile YAML sources: %v", err))
 	}
 
-	// Validate console catalog overlay against a temporary clone before committing runtime mutations.
 	if s.catalogRepo != nil {
 		tempReg := providers.NewRegistry(declSet.Providers...)
 		checkRepo := s.catalogRepo.WithProviderMappings(declSet.ConsoleMappings)

@@ -25,14 +25,13 @@ const (
 )
 
 var (
-	semverDirRe   = regexp.MustCompile(`href="(?:[^"]*/)?([0-9]+\.[0-9]+(?:\.[0-9]+)?)/"`)
-	htmlHrefRe    = regexp.MustCompile(`href="([^"]+)"`)
+	semverDirRe = regexp.MustCompile(`href="(?:[^"]*/)?([0-9]+\.[0-9]+(?:\.[0-9]+)?)/"`)
+	htmlHrefRe  = regexp.MustCompile(`href="([^"]+)"`)
 )
 
-// CoreCatalogEntry defines metadata, supported platforms, and firmware definitions for one Libretro core.
 type CoreCatalogEntry struct {
 	ID                 string
-	LibretroName       string // base name on buildbot e.g. "mgba" -> mgba_libretro.so
+	LibretroName       string
 	DisplayName        string
 	Description        string
 	Platforms          []string
@@ -43,16 +42,14 @@ type CoreCatalogEntry struct {
 	Firmware           []domain.FirmwareRequirement
 }
 
-// PlatformMapping maps a canonical console name to RetroArch cores or marks it as standalone-only.
 type PlatformMapping struct {
 	Platform        string
-	Engine          string // "retroarch" | "standalone"
+	Engine          string
 	PreferredCoreID string
 	AlternativeIDs  []string
 	Note            string
 }
 
-// CoreCatalog combines built-in compatibility tables, Libretro .info files, and Buildbot remote feeds.
 type CoreCatalog struct {
 	httpClient     ports.HTTPDoer
 	stableBaseURL  string
@@ -65,7 +62,6 @@ type CoreCatalog struct {
 	firmware       map[string]domain.FirmwareRequirement
 }
 
-// NewCoreCatalog creates a CoreCatalog backed by curated compatibility mappings and Buildbot feeds.
 func NewCoreCatalog(client ports.HTTPDoer) *CoreCatalog {
 	if client == nil {
 		client = http.DefaultClient
@@ -83,7 +79,6 @@ func NewCoreCatalog(client ports.HTTPDoer) *CoreCatalog {
 	return c
 }
 
-// WithBaseURLs overrides remote Libretro endpoints (used in tests and offline mirrors).
 func (c *CoreCatalog) WithBaseURLs(stableBase, nightlyBase, assetsBase string) *CoreCatalog {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -402,7 +397,7 @@ func (c *CoreCatalog) ResolvePlatform(platform string) (PlatformMapping, bool) {
 	if m, ok := c.mappings[key]; ok {
 		return m, true
 	}
-	// Friendly aliases if legacy manifests use short platform labels.
+
 	aliases := map[string]string{
 		"gba":           "game boy advance",
 		"gbc":           "game boy color",
@@ -465,8 +460,6 @@ func (c *CoreCatalog) CompatibleCoresForPlatform(platform string) []CoreCatalogE
 	return out
 }
 
-// EnrichFromInfoDir parses installed Libretro .info files under coreInfoDir to dynamically populate
-// extensions, save/state support, needs_fullpath, and firmware/BIOS definitions without hardcoding.
 func (c *CoreCatalog) EnrichFromInfoDir(coreInfoDir string) {
 	entries, err := os.ReadDir(coreInfoDir)
 	if err != nil {
@@ -654,7 +647,6 @@ func splitPipe(raw string) []string {
 	return out
 }
 
-// FetchRemoteRuntimes queries Libretro's stable directory index and builds available runtime versions for env.
 func (c *CoreCatalog) FetchRemoteRuntimes(ctx context.Context, env domain.EmulationEnvironment) ([]domain.RuntimeVersionInfo, error) {
 	if !env.Supported {
 		return nil, domain.BadRequest(env.UnsupportedNote)
@@ -706,7 +698,6 @@ func (c *CoreCatalog) FetchRemoteRuntimes(ctx context.Context, env domain.Emulat
 	return out, nil
 }
 
-// ResolveRuntimeArtifactURL inspects the Buildbot stable version directory HTML and picks the best portable artifact URL.
 func (c *CoreCatalog) ResolveRuntimeArtifactURL(ctx context.Context, env domain.EmulationEnvironment, version string) string {
 	c.mu.RLock()
 	stableBase := c.stableBaseURL
@@ -791,7 +782,6 @@ func (c *CoreCatalog) ResolveRuntimeArtifactURL(ctx context.Context, env domain.
 	return fallback
 }
 
-// FetchRemoteCores queries Libretro Buildbot's .index-extended file (with HTML directory listing fallback).
 func (c *CoreCatalog) FetchRemoteCores(ctx context.Context, env domain.EmulationEnvironment) ([]domain.CoreVersionInfo, error) {
 	if !env.Supported {
 		return nil, domain.BadRequest(env.UnsupportedNote)

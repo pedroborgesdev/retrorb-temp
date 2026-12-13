@@ -146,7 +146,6 @@ export function LibrarySidebar({ fullWidth = false }: { fullWidth?: boolean }) {
         key={game.code}
         to={`/library/game/${encodeURIComponent(game.code)}`}
         aria-current={isActive ? 'page' : undefined}
-        title={game.title}
         style={activeRowStyle}
         onMouseEnter={handleRowPrefetchStart}
         onFocus={handleRowPrefetchStart}

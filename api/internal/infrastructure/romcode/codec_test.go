@@ -82,7 +82,6 @@ func TestDecode_RejectsCorruptTamperedAndUnsupportedCodes(t *testing.T) {
 		t.Fatalf("Encode() failed: %v", err)
 	}
 
-	// Flip last character to corrupt CRC16
 	last := code[len(code)-1]
 	replacement := "A"
 	if last == 'A' {
@@ -93,7 +92,6 @@ func TestDecode_RejectsCorruptTamperedAndUnsupportedCodes(t *testing.T) {
 		t.Fatal("expected CRC rejection for tampered code")
 	}
 
-	// Future version bits (bits 6..7 == 0xC0) with valid CRC must still be rejected
 	packet := []byte{0xC0, 0x00, 0x11, 0x22, 'a', 'b', 'c'}
 	crc := uint16(crc32.ChecksumIEEE(packet) & 0xFFFF)
 	packet = append(packet, byte(crc>>8), byte(crc))
@@ -111,7 +109,7 @@ func TestDecode_RejectsCorruptTamperedAndUnsupportedCodes(t *testing.T) {
 }
 
 func TestEncodeDecode_V2RegisteredAndDynamicProviders(t *testing.T) {
-	// 1. Zero-config dynamic 5th+ provider encodes using V2 format under unified RO1- prefix
+
 	dynURL := "https://vault.example.org/games/snes/chrono-trigger?rev=1"
 	dynCode, err := Encode("customvault", dynURL, 1, "Chrono Trigger (USA).zip")
 	if err != nil {
@@ -128,7 +126,6 @@ func TestEncodeDecode_V2RegisteredAndDynamicProviders(t *testing.T) {
 		t.Fatalf("dynamic round-trip mismatch: %+v", dynDecoded)
 	}
 
-	// 2. Registered compact 5th+ provider (prefix/suffix stripped + 1-byte ID) under unified RO1- prefix
 	spec, ok := RegisterProviderSpec("fifthsrc", "roms.fifth.example", "fifth.example", "library/", ".html")
 	if !ok || spec.ID < 4 {
 		t.Fatalf("expected valid spec ID >= 4, got ok=%v spec=%+v", ok, spec)
@@ -149,7 +146,6 @@ func TestEncodeDecode_V2RegisteredAndDynamicProviders(t *testing.T) {
 		t.Fatalf("registered V2 round-trip mismatch: %+v", regDecoded)
 	}
 
-	// 3. Backward compatibility: legacy RO2- codes with version bits 0 still decode cleanly.
 	rawV2Body := base64.RawURLEncoding.DecodeString
 	rawBytes, err := rawV2Body(strings.TrimPrefix(dynCode, Prefix))
 	if err != nil {

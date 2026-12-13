@@ -14,7 +14,7 @@ import (
 const (
 	SupportedSchemaVersion = 1
 
-	MaxManifestBytes            = 256 << 10 // 256 KiB
+	MaxManifestBytes            = 256 << 10
 	MaxManifests                = 64
 	MaxSearchItems              = 200
 	DefaultSearchItems          = 100
@@ -23,8 +23,8 @@ const (
 	MaxImageItems               = 50
 	MaxRegions                  = 64
 	MaxTransformsPerField       = 16
-	MaxIntermediateValueBytes   = 64 << 10 // 64 KiB
-	MaxDocumentBudgetBytes      = 8 << 20  // 8 MiB
+	MaxIntermediateValueBytes   = 64 << 10
+	MaxDocumentBudgetBytes      = 8 << 20
 	MaxSelectorBytes            = 512
 	MaxRegexPatternBytes        = 1024
 	MaxAffixBytes               = 1024
@@ -142,7 +142,6 @@ func validationErr(file, field, msg string) error {
 	}
 }
 
-// Validate enforces all structural, semantic, and security invariants for a decoded Manifest.
 func Validate(m Manifest) error {
 	file := m.SourceFile
 

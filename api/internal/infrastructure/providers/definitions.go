@@ -31,23 +31,16 @@ var (
 	}
 )
 
-var builtinProviderDefinitions []domain.ProviderDefinition
-
-// BuiltinDefinitions returns an empty slice because all ROM providers are loaded dynamically from YAML.
 func BuiltinDefinitions() []domain.ProviderDefinition {
 	return []domain.ProviderDefinition{}
 }
 
-// DefinitionRegistry stores validated public ProviderDefinition entries in deterministic
-// registration order, matched 1:1 with a ports.ProviderRegistry.
 type DefinitionRegistry struct {
 	mu    sync.RWMutex
 	order []string
 	items map[string]domain.ProviderDefinition
 }
 
-// NewDefinitionRegistry validates and builds a DefinitionRegistry whose entries match
-// the registered providers in registry 1:1 and in identical order.
 func NewDefinitionRegistry(registry ports.ProviderRegistry, defs ...domain.ProviderDefinition) (*DefinitionRegistry, error) {
 	r := &DefinitionRegistry{}
 	if err := r.Replace(registry, defs...); err != nil {
@@ -56,7 +49,6 @@ func NewDefinitionRegistry(registry ports.ProviderRegistry, defs ...domain.Provi
 	return r, nil
 }
 
-// Replace validates defs against registry and atomically replaces the stored definitions.
 func (r *DefinitionRegistry) Replace(registry ports.ProviderRegistry, defs ...domain.ProviderDefinition) error {
 	if registry == nil {
 		return errors.New("provider registry is required")
@@ -117,7 +109,6 @@ func (r *DefinitionRegistry) Replace(registry ports.ProviderRegistry, defs ...do
 	return nil
 }
 
-// Get returns the public provider definition for id, if registered.
 func (r *DefinitionRegistry) Get(id string) (domain.ProviderDefinition, bool) {
 	if r == nil {
 		return domain.ProviderDefinition{}, false
@@ -128,7 +119,6 @@ func (r *DefinitionRegistry) Get(id string) (domain.ProviderDefinition, bool) {
 	return def, ok
 }
 
-// Keys returns provider definition identifiers in registration order.
 func (r *DefinitionRegistry) Keys() []string {
 	if r == nil {
 		return []string{}
@@ -140,7 +130,6 @@ func (r *DefinitionRegistry) Keys() []string {
 	return out
 }
 
-// All returns all provider definitions in registration order.
 func (r *DefinitionRegistry) All() []domain.ProviderDefinition {
 	if r == nil {
 		return []domain.ProviderDefinition{}
