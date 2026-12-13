@@ -1,0 +1,302 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { autoUpdater } from 'electron-updater';
+
+export type UpdateChannel = 'stable' | 'beta';
+
+export type AppUpdateStatus =
+  | 'unsupported'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'not-available'
+  | 'error';
+
+export type AppUpdateUnsupportedReason = 'dev_mode' | 'linux_non_appimage' | null;
+
+export interface AppUpdateState {
+  status: AppUpdateStatus;
+  currentVersion: string;
+  availableVersion: string | null;
+  releaseNotes: string | null;
+  releaseUrl: string;
+  progressPercent: number;
+  transferredBytes: number;
+  totalBytes: number;
+  channel: UpdateChannel;
+  error: string | null;
+  lastCheckedAt: string | null;
+  canInstall: boolean;
+  unsupportedReason: AppUpdateUnsupportedReason;
+}
+
+export interface InstallUpdateResult {
+  ok: boolean;
+  reason?: 'game_running' | 'downloads_active' | 'not_ready';
+}
+
+export interface AppUpdaterManagerOptions {
+  dataDir: string;
+  currentVersion: string;
+  isPackaged: boolean;
+  hasActiveDownloads: () => boolean;
+  isGameRunning: () => Promise<boolean>;
+  stopSidecar: () => Promise<void>;
+}
+
+const DEFAULT_RELEASES_URL = 'https://github.com/pedroborgesdev/retrorb-temp/releases';
+
+function normalizeReleaseNotes(raw: unknown): string | null {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed || null;
+  }
+  if (Array.isArray(raw)) {
+    const joined = raw
+      .map((entry) => {
+        if (entry && typeof entry === 'object' && 'note' in entry && typeof entry.note === 'string') {
+          return entry.note.trim();
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n\n');
+    return joined || null;
+  }
+  return null;
+}
+
+export class AppUpdaterManager {
+  private readonly options: AppUpdaterManagerOptions;
+  private readonly configPath: string;
+  private readonly listeners = new Set<(state: AppUpdateState) => void>();
+  private state: AppUpdateState;
+  private initialTimer: ReturnType<typeof setTimeout> | null = null;
+  private installing = false;
+
+  constructor(options: AppUpdaterManagerOptions) {
+    this.options = options;
+    this.configPath = path.join(options.dataDir, 'updater.json');
+
+    const channel = this.loadChannel();
+    const canInstall =
+      options.isPackaged && (process.platform === 'win32' || Boolean(process.env.APPIMAGE));
+    const unsupportedReason: AppUpdateUnsupportedReason = !options.isPackaged
+      ? 'dev_mode'
+      : !canInstall && process.platform === 'linux'
+        ? 'linux_non_appimage'
+        : null;
+
+    this.state = {
+      status: options.isPackaged ? 'idle' : 'unsupported',
+      currentVersion: options.currentVersion,
+      availableVersion: null,
+      releaseNotes: null,
+      releaseUrl: DEFAULT_RELEASES_URL,
+      progressPercent: 0,
+      transferredBytes: 0,
+      totalBytes: 0,
+      channel,
+      error: null,
+      lastCheckedAt: null,
+      canInstall,
+      unsupportedReason,
+    };
+
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.allowPrerelease = channel === 'beta';
+    autoUpdater.allowDowngrade = false;
+
+    this.registerListeners();
+  }
+
+  private loadChannel(): UpdateChannel {
+    try {
+      if (fs.existsSync(this.configPath)) {
+        const parsed = JSON.parse(fs.readFileSync(this.configPath, 'utf8')) as { channel?: string };
+        if (parsed?.channel === 'beta') return 'beta';
+      }
+    } catch {
+      // Ignore malformed updater config file and fall back to stable.
+    }
+    return 'stable';
+  }
+
+  private saveChannel(channel: UpdateChannel): void {
+    try {
+      fs.mkdirSync(path.dirname(this.configPath), { recursive: true });
+      fs.writeFileSync(this.configPath, JSON.stringify({ channel }, null, 2) + '\n', 'utf8');
+    } catch {
+      // Non-fatal persistence error.
+    }
+  }
+
+  private emit(): void {
+    const snap = this.getState();
+    for (const listener of this.listeners) {
+      listener(snap);
+    }
+  }
+
+  private updateState(patch: Partial<AppUpdateState>): void {
+    this.state = { ...this.state, ...patch };
+    this.emit();
+  }
+
+  private registerListeners(): void {
+    autoUpdater.on('checking-for-update', () => {
+      this.updateState({
+        status: 'checking',
+        error: null,
+      });
+    });
+
+    autoUpdater.on('update-available', (info) => {
+      const version = typeof info?.version === 'string' ? info.version : null;
+      this.updateState({
+        status: 'available',
+        availableVersion: version,
+        releaseNotes: normalizeReleaseNotes(info?.releaseNotes),
+        releaseUrl: version ? `${DEFAULT_RELEASES_URL}/tag/v${version.replace(/^v/i, '')}` : DEFAULT_RELEASES_URL,
+        progressPercent: 0,
+        transferredBytes: 0,
+        totalBytes: 0,
+        error: null,
+        lastCheckedAt: new Date().toISOString(),
+      });
+    });
+
+    autoUpdater.on('update-not-available', () => {
+      this.updateState({
+        status: 'not-available',
+        availableVersion: null,
+        releaseNotes: null,
+        progressPercent: 0,
+        transferredBytes: 0,
+        totalBytes: 0,
+        error: null,
+        lastCheckedAt: new Date().toISOString(),
+      });
+    });
+
+    autoUpdater.on('download-progress', (progress) => {
+      this.updateState({
+        status: 'downloading',
+        progressPercent: Math.max(0, Math.min(100, Math.round(progress.percent ?? 0))),
+        transferredBytes: progress.transferred ?? 0,
+        totalBytes: progress.total ?? 0,
+        error: null,
+      });
+    });
+
+    autoUpdater.on('update-downloaded', (info) => {
+      const version = typeof info?.version === 'string' ? info.version : this.state.availableVersion;
+      this.updateState({
+        status: 'downloaded',
+        availableVersion: version,
+        releaseNotes: normalizeReleaseNotes(info?.releaseNotes) ?? this.state.releaseNotes,
+        progressPercent: 100,
+        error: null,
+        lastCheckedAt: this.state.lastCheckedAt ?? new Date().toISOString(),
+      });
+    });
+
+    autoUpdater.on('error', (err) => {
+      if (!this.options.isPackaged) return;
+      this.updateState({
+        status: 'error',
+        error: err instanceof Error ? err.message : String(err),
+        lastCheckedAt: new Date().toISOString(),
+      });
+    });
+  }
+
+  getState(): AppUpdateState {
+    return { ...this.state };
+  }
+
+  subscribe(listener: (state: AppUpdateState) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  scheduleInitialCheck(): void {
+    if (!this.options.isPackaged) return;
+    if (this.initialTimer) clearTimeout(this.initialTimer);
+    this.initialTimer = setTimeout(() => {
+      this.initialTimer = null;
+      void this.checkForUpdates();
+    }, 6000);
+  }
+
+  dispose(): void {
+    if (this.initialTimer) {
+      clearTimeout(this.initialTimer);
+      this.initialTimer = null;
+    }
+  }
+
+  async checkForUpdates(): Promise<AppUpdateState> {
+    if (!this.options.isPackaged) {
+      return this.getState();
+    }
+    try {
+      await autoUpdater.checkForUpdates();
+    } catch (err) {
+      this.updateState({
+        status: 'error',
+        error: err instanceof Error ? err.message : String(err),
+        lastCheckedAt: new Date().toISOString(),
+      });
+    }
+    return this.getState();
+  }
+
+  async downloadUpdate(): Promise<AppUpdateState> {
+    if (!this.options.isPackaged || !this.state.canInstall) {
+      return this.getState();
+    }
+    try {
+      this.updateState({ status: 'downloading', progressPercent: 0, error: null });
+      await autoUpdater.downloadUpdate();
+    } catch (err) {
+      this.updateState({
+        status: 'error',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return this.getState();
+  }
+
+  setChannel(channel: UpdateChannel): AppUpdateState {
+    autoUpdater.allowPrerelease = channel === 'beta';
+    this.saveChannel(channel);
+    this.updateState({ channel });
+    return this.getState();
+  }
+
+  async installUpdate(): Promise<InstallUpdateResult> {
+    if (this.installing || this.state.status !== 'downloaded' || !this.state.canInstall) {
+      return { ok: false, reason: 'not_ready' };
+    }
+    if (this.options.hasActiveDownloads()) {
+      return { ok: false, reason: 'downloads_active' };
+    }
+    if (await this.options.isGameRunning()) {
+      return { ok: false, reason: 'game_running' };
+    }
+
+    this.installing = true;
+    try {
+      await this.options.stopSidecar();
+      autoUpdater.quitAndInstall(false, true);
+      return { ok: true };
+    } catch {
+      this.installing = false;
+      return { ok: false, reason: 'not_ready' };
+    }
+  }
+}

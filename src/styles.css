@@ -1,0 +1,635 @@
+@import "tailwindcss";
+
+/* Tailwind entry point and shared design tokens; no component CSS. */
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-canvas: var(--retro-canvas);
+  --color-sidebar: var(--retro-sidebar);
+  --color-brand-surface: var(--retro-brand-surface);
+  --color-surface: var(--retro-surface);
+  --color-hover: var(--retro-hover);
+  --color-inset: var(--retro-inset);
+  --color-line: var(--retro-line);
+  --color-ink: var(--retro-ink);
+  --color-muted: var(--retro-muted);
+  --color-accent: var(--retro-accent);
+  --color-on-accent: var(--retro-on-accent);
+  --color-success: var(--retro-success);
+  --color-danger: var(--retro-danger);
+  --color-paper: var(--retro-paper);
+  --color-brand-ink: var(--retro-brand-ink);
+  --color-brand-teal: var(--retro-teal);
+  --color-brand-petrol: var(--retro-petrol);
+  --color-brand-coral: var(--retro-coral);
+  --color-brand-orange: var(--retro-orange);
+  --color-brand-gold: var(--retro-gold);
+  --color-brand-blue: var(--retro-blue);
+  --color-brand-green: var(--retro-green);
+  --spacing-sidebar: 220px;
+}
+
+@layer base {
+  html,
+  body {
+    overflow: hidden;
+    background-color: var(--retro-canvas, #1B1C1E);
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background-color: var(--retro-glass);
+    border-left: 1px solid var(--retro-glass-border);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--retro-orange, #F58634) 82%, transparent);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--retro-orange, #F58634);
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background-color: color-mix(in srgb, var(--retro-orange, #F58634) 92%, white);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  .retro-main-scroll::-webkit-scrollbar-track {
+    background-color: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--retro-orange, #F58634) var(--retro-glass);
+    }
+  }
+}
+
+@keyframes retro-page-in {
+  from {
+    transform: translateY(10px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-page-out {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes retro-rise {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-tab-in {
+  from {
+    transform: translateX(12px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-paginate-next {
+  from {
+    transform: translateX(14px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-paginate-prev {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-page-chip-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px) scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes retro-menu-in-down {
+  from {
+    transform: translateY(-8px) scale(0.97);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-menu-in-up {
+  from {
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-modal-in {
+  from {
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes retro-startup-exit {
+  0%, 20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes retro-startup-content-exit {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-12px) scale(0.97); }
+}
+
+.retro-startup-exit {
+  animation: retro-startup-exit 600ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.retro-startup-content-exit {
+  animation: retro-startup-content-exit 380ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes retro-toast-in {
+  from {
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes retro-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-11px) rotate(-2deg);
+  }
+}
+
+@keyframes retro-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes retro-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes retro-desc-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes retro-desc-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes retro-ai-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes retro-skeleton-pulse {
+  0%, 100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes retro-field-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+.retro-page-enter {
+  animation: retro-page-in 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-page-exit {
+  animation: retro-page-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+.retro-library-sidebar-slot {
+  --library-sidebar-w: 224px;
+  width: var(--library-sidebar-w);
+}
+
+@media (min-width: 1024px) {
+  .retro-library-sidebar-slot {
+    --library-sidebar-w: 244px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .retro-library-sidebar-slot {
+    --library-sidebar-w: 264px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .retro-library-sidebar-slot {
+    --library-sidebar-w: 292px;
+  }
+}
+
+@keyframes retro-library-sidebar-in {
+  0% {
+    width: 0px;
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    width: var(--library-sidebar-w);
+    opacity: 1;
+  }
+}
+
+@keyframes retro-library-sidebar-out {
+  0% {
+    width: var(--library-sidebar-w);
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.85;
+  }
+  100% {
+    width: 0px;
+    opacity: 0;
+  }
+}
+
+.retro-library-sidebar-enter {
+  animation: retro-library-sidebar-in 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  will-change: width, opacity;
+}
+
+.retro-library-sidebar-exit {
+  animation: retro-library-sidebar-out 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: width, opacity;
+  pointer-events: none;
+}
+
+.retro-rise {
+  animation: retro-rise 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(min(var(--stagger, 0), 8) * 28ms);
+}
+
+/* Opacity-only entry keeps animated rows inside their scroll container. */
+@keyframes retro-file-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.retro-file-enter {
+  animation: retro-file-enter 300ms ease-out backwards;
+  animation-delay: calc(min(var(--stagger, 0), 10) * 35ms);
+}
+
+.retro-tab-enter {
+  animation: retro-tab-in 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-paginate-next {
+  animation: retro-paginate-next 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-paginate-prev {
+  animation: retro-paginate-prev 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-page-chip-in {
+  animation: retro-page-chip-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-menu-down {
+  animation: retro-menu-in-down 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-menu-up {
+  animation: retro-menu-in-up 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-modal[open] {
+  animation: retro-modal-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-modal[open]::backdrop {
+  animation: retro-backdrop-in 220ms ease-out backwards;
+}
+
+.retro-modal-desktop::backdrop {
+  inset: 2.25rem 0 0;
+}
+
+.retro-toast {
+  animation: retro-toast-in 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-float {
+  animation: retro-float 3.2s ease-in-out infinite;
+}
+
+.retro-orbit {
+  animation: retro-orbit 9s linear infinite;
+}
+
+.retro-orbit-reverse {
+  animation: retro-orbit 13s linear infinite reverse;
+}
+
+.retro-lume-rim {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, var(--lume-color, var(--retro-accent)) 42%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--lume-color, var(--retro-accent)) 12%, transparent);
+}
+
+.retro-lume-wash {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lume-color, var(--retro-accent)) 10%, transparent) 0%,
+    color-mix(in srgb, var(--lume-color, var(--retro-accent)) 3%, transparent) 24%,
+    transparent 52%
+  );
+}
+
+.retro-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+}
+
+.retro-pop {
+  animation: retro-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.retro-sheen {
+  position: relative;
+}
+
+.retro-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  background-image: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.12) 50%, transparent 75%);
+  transform: translateX(-140%);
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.retro-sheen:hover::after {
+  transform: translateX(140%);
+}
+
+.retro-desc-from-right {
+  animation: retro-desc-from-right 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-desc-from-left {
+  animation: retro-desc-from-left 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-ai-block {
+  animation: retro-ai-reveal 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(min(var(--ai-step, 0), 10) * 45ms);
+}
+
+.retro-skeleton-group {
+  animation: retro-skeleton-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  will-change: opacity;
+}
+
+.retro-field-in {
+  animation: retro-field-in 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes retro-count-tick {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes retro-dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes retro-badge-pulse {
+  0% {
+    border-color: var(--retro-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--retro-accent) 28%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.retro-count-tick {
+  animation: retro-count-tick 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.retro-dot-in {
+  animation: retro-dot-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.retro-badge-pulse {
+  animation: retro-badge-pulse 520ms ease-out;
+}
+
+@layer components {
+  .retro-glass {
+    background-color: var(--retro-glass);
+    border-color: var(--retro-glass-border);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+  }
+
+  .retro-glass-strong {
+    background-color: var(--retro-glass-strong);
+    border-color: var(--retro-glass-border);
+    backdrop-filter: blur(20px) saturate(125%);
+    -webkit-backdrop-filter: blur(20px) saturate(125%);
+  }
+
+  .retro-glass-subtle {
+    background-color: var(--retro-glass-subtle);
+    border-color: var(--retro-glass-border);
+    backdrop-filter: blur(12px) saturate(115%);
+    -webkit-backdrop-filter: blur(12px) saturate(115%);
+  }
+
+  .retro-glass-interactive {
+    background-color: var(--retro-glass);
+    border-color: var(--retro-glass-border);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+  }
+
+  .retro-glass-interactive:hover {
+    background-color: var(--retro-glass-hover);
+    border-color: var(--retro-glass-border-hover);
+  }
+}
+
+.retro-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.retro-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-file-enter,
+  .retro-count-tick,
+  .retro-dot-in,
+  .retro-badge-pulse {
+    animation: none;
+  }
+}
+
+[data-animations="off"],
+[data-animations="off"] *,
+[data-animations="off"] *::before,
+[data-animations="off"] *::after,
+[data-animations="off"] ::backdrop {
+  animation: none !important;
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition: none !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+  will-change: auto !important;
+}
+
+[data-animations="off"] .retro-sheen::after,
+[data-animations="off"] .retro-grain,
+[data-animations="off"] .retro-lume-wash {
+  display: none !important;
+}
+
+.retro-cv-console {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 178px;
+}
+
+.retro-cv-game {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+}
+
+.retro-cv-core {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 156px;
+}

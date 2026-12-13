@@ -1,0 +1,33 @@
+{
+  "runtime_version": "b13077",
+  "model": {
+    "id": "SmolLM2-360M-Instruct-Q4_K_M",
+    "filename": "smollm2-360m-q4_k_m.gguf",
+    "url": "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/7be6f65f1db715fe5dc5a4634c0d459b4eed42ec/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+    "sha256": "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2",
+    "size": 270590880,
+    "license": "Apache-2.0"
+  },
+  "runtimes": {
+    "linux/amd64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13077/llama-b13077-bin-ubuntu-x64.tar.gz",
+      "sha256": "51ed6dd1371e96aaa678a8ed68cb182c30ff3ad26484110b75b21b1defe40033",
+      "format": "tar.gz"
+    },
+    "linux/arm64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13077/llama-b13077-bin-ubuntu-arm64.tar.gz",
+      "sha256": "004a211a19f9e842c9c261759a8925417aa65024578f1adc6d5d6196f6399e96",
+      "format": "tar.gz"
+    },
+    "windows/amd64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13077/llama-b13077-bin-win-cpu-x64.zip",
+      "sha256": "19dacdc381efc6791e5100e12ffa7708591a4c2ef22fac3149d135e0e036df26",
+      "format": "zip"
+    },
+    "windows/arm64": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13077/llama-b13077-bin-win-cpu-arm64.zip",
+      "sha256": "41a817b75842d7a1cec716d29c2ffa558194d1520246ce1c2586bcbfb2b9ad9f",
+      "format": "zip"
+    }
+  }
+}

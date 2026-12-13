@@ -1,0 +1,311 @@
+# EdgeEmu: formulário e links diretos observados na captura Burp.
+# Uma requisição por busca, sem enriquecimento e sem paginação no site.
+schema_version: 1
+
+provider:
+  id: edgeemu
+  label: EdgeEmu
+  base_url: https://edgeemu.net
+  domain: edgeemu.net
+  timeout_seconds: 15
+  search_budget_seconds: 18
+  headers:
+    Accept: text/html,application/xhtml+xml
+    Origin: https://edgeemu.net
+    Referer: https://edgeemu.net/
+    User-Agent: Mozilla/5.0
+  presentation:
+    palette: green
+    texture: grid
+    logo_url: https://edgeemu.net/img/logo.png
+
+network:
+  allowed_image_hosts: [edgeemu.net]
+  allowed_download_hosts: [edgeemu.net]
+  download_retry:
+    hosts: [edgeemu.net]
+    attempts: 1
+    busy_statuses: [429, 503]
+    max_connections: 4
+
+search:
+  unpaginated: true
+  request:
+    method: POST
+    path: /search.php
+    form:
+      search: "{{query}}"
+      system: all
+  results:
+    selector: .grid .item details[data-name]
+    url_must_contain: /download/
+    max_items: 100
+    fields:
+      title:
+        selector: summary
+        from: text
+        required: true
+        transforms: [trim, collapse_whitespace]
+      url:
+        selector: 'a[href^="/download/"]'
+        from: attribute
+        attribute: href
+        required: true
+        transforms: [absolute_url]
+      console:
+        selector: p:nth-of-type(2) span
+        from: text
+        transforms:
+          - trim
+          - map_values:
+              "Atari 2600": "Atari 2600"
+              "Atari 5200": "Atari 5200"
+              "Atari 7800": "Atari 7800"
+              "Atari Jaguar": "Atari Jaguar"
+              "Atari Lynx": "Atari Lynx"
+              "Atari ST": "Atari ST"
+              "Bandai WonderSwan": "WonderSwan"
+              "Coleco ColecoVision": "ColecoVision"
+              "Commodore 64": "Commodore 64"
+              "Commodore Amiga": "Amiga"
+              "Commodore Plus-4": "Commodore Plus4 C16"
+              "Commodore VIC-20": "Commodore VIC20"
+              "Fairchild Channel F": "Fairchild Channel F"
+              "GCE Vectrex": "GCE Vectrex"
+              "Microsoft MSX / MSX2": "MSX"
+              "NEC PC Engine CD / TurboGrafx CD": "TurboGrafx-CD / PC Engine CD"
+              "NEC PC Engine SuperGrafx": "Super Grafx"
+              "NEC PC Engine / TurboGrafx 16": "TurboGrafx-16 / PC Engine"
+              "Nintendo DS": "Nintendo DS"
+              "Nintendo Famicom Disk System (FDS)": "Nintendo Famicom Disk System"
+              "Nintendo Game Boy": "Game Boy"
+              "Nintendo Game Boy Advance": "Game Boy Advance"
+              "Nintendo Game Boy Color": "Game Boy Color"
+              "Nintendo Gamecube": "Nintendo GameCube"
+              "Nintendo 64": "Nintendo 64"
+              "Nintendo Entertainment System (NES)": "Nintendo Entertainment System"
+              "Nintendo Virtual Boy": "Nintendo Virtual Boy"
+              "Super NES (SNES)": "Super Nintendo Entertainment System"
+              "Panasonic 3DO": "3DO"
+              "Philips CDi": "Philips CD-i"
+              "RCA Studio II": "RCA Studio II"
+              "Sega 32X": "Sega 32X"
+              "Sega Dreamcast": "Sega Dreamcast"
+              "Sega Game Gear": "Sega Game Gear"
+              "Sega Master System / Mark III": "Sega Master System"
+              "Sega Mega-CD / Sega CD": "Sega CD"
+              "Sega Mega Drive / Genesis": "Sega Genesis / Mega Drive"
+              "Sega PICO": "Sega Pico"
+              "Sega Saturn": "Sega Saturn"
+              "Sega SG-1000": "Sega SG-1000"
+              "Sinclair ZX Spectrum +3": "ZX Spectrum"
+              "SNK Neo Geo CD": "Neo Geo CD"
+              "SNK Neo Geo Pocket Color": "Neo Geo Pocket Color"
+              "Watara Supervision": "Watara Supervision"
+      size:
+        selector: p:first-of-type span
+        from: text
+        transforms:
+          - regex:
+              pattern: '^([0-9.]+[kmgt]?)'
+              group: 1
+          - uppercase
+          - suffix:
+              value: B
+      downloads:
+        selector: p:first-of-type span
+        from: text
+        transforms:
+          - regex:
+              pattern: ',\s*([0-9,]+)\s+DLs'
+              group: 1
+          - strip_commas
+          - parse_int
+
+console_search:
+  request:
+    method: POST
+    path: /search.php
+    form:
+      search: "{{query}}"
+      system: "{{console}}"
+  consoles:
+    - canonical_name: "Atari 2600"
+      value: atari-2600
+    - canonical_name: "Atari 5200"
+      value: atari-5200
+    - canonical_name: "Atari 7800"
+      value: atari-7800
+    - canonical_name: "Atari Jaguar"
+      value: atari-jaguar
+    - canonical_name: "Atari Lynx"
+      value: atari-lynx
+    - canonical_name: "Atari ST"
+      value: atari-st
+    - canonical_name: "WonderSwan"
+      value: bandai-wonderswan
+    - canonical_name: "ColecoVision"
+      value: colecovision
+    - canonical_name: "Commodore 64"
+      value: commodore-64
+    - canonical_name: "Amiga"
+      value: commodore-amiga
+    - canonical_name: "Commodore Plus4 C16"
+      value: commodore-plus-4
+    - canonical_name: "Commodore VIC20"
+      value: commodore-vic-20
+    - canonical_name: "Fairchild Channel F"
+      value: fairchild-channel-f
+    - canonical_name: "GCE Vectrex"
+      value: gce-vectrex
+    - canonical_name: "MSX"
+      value: microsoft-msx
+    - canonical_name: "TurboGrafx-CD / PC Engine CD"
+      value: nec-pc-engine-cd-turbografx-cd
+    - canonical_name: "Super Grafx"
+      value: nec-pc-engine-supergrafx
+    - canonical_name: "TurboGrafx-16 / PC Engine"
+      value: nec-pc-engine-turbografx-16
+    - canonical_name: "Nintendo DS"
+      value: nintendo-ds
+    - canonical_name: "Nintendo Famicom Disk System"
+      value: nintendo-fds
+    - canonical_name: "Game Boy"
+      value: nintendo-gameboy
+    - canonical_name: "Game Boy Advance"
+      value: nintendo-gameboy-advance
+    - canonical_name: "Game Boy Color"
+      value: nintendo-gameboy-color
+    - canonical_name: "Nintendo GameCube"
+      value: nintendo-gamecube
+    - canonical_name: "Nintendo 64"
+      value: nintendo-64
+    - canonical_name: "Nintendo Entertainment System"
+      value: nintendo-nes
+    - canonical_name: "Nintendo Virtual Boy"
+      value: nintendo-virtualboy
+    - canonical_name: "Super Nintendo Entertainment System"
+      value: nintendo-snes
+    - canonical_name: "3DO"
+      value: panasonic-3do
+    - canonical_name: "Philips CD-i"
+      value: philips-cdi
+    - canonical_name: "RCA Studio II"
+      value: rca-studioii
+    - canonical_name: "Sega 32X"
+      value: sega-32x
+    - canonical_name: "Sega Dreamcast"
+      value: sega-dreamcast
+    - canonical_name: "Sega Game Gear"
+      value: sega-gamegear
+    - canonical_name: "Sega Master System"
+      value: sega-sms
+    - canonical_name: "Sega CD"
+      value: sega-cd
+    - canonical_name: "Sega Genesis / Mega Drive"
+      value: sega-genesis
+    - canonical_name: "Sega Pico"
+      value: sega-pico
+    - canonical_name: "Sega Saturn"
+      value: sega-saturn
+    - canonical_name: "Sega SG-1000"
+      value: sega-sg1000
+    - canonical_name: "ZX Spectrum"
+      value: sinclair-zx-spectrum-3
+    - canonical_name: "Neo Geo CD"
+      value: snk-neo-geo-cd
+    - canonical_name: "Neo Geo Pocket Color"
+      value: snk-ngpc
+    - canonical_name: "Watara Supervision"
+      value: watara-supervision
+
+details:
+  # Os resultados são os próprios arquivos; não solicitar o ZIP como HTML.
+  fetch_page: false
+  request:
+    method: GET
+    url: "{{game_url}}"
+  fields:
+    name:
+      from: page_url
+      required: true
+      transforms:
+        - regex:
+            pattern: '/([^/?#]+)\.[A-Za-z0-9]+$'
+            group: 1
+        - url_unescape
+    console:
+      from: page_url
+      transforms:
+        - regex:
+            pattern: '/download/([^/]+)/'
+            group: 1
+        - map_values:
+            atari-2600: "Atari 2600"
+            atari-5200: "Atari 5200"
+            atari-7800: "Atari 7800"
+            atari-jaguar: "Atari Jaguar"
+            atari-jaguar-cd: "Atari Jaguar CD"
+            atari-lynx: "Atari Lynx"
+            atari-st: "Atari ST"
+            bandai-wonderswan: "WonderSwan"
+            colecovision: "ColecoVision"
+            commodore-64: "Commodore 64"
+            commodore-amiga: "Amiga"
+            commodore-amiga-cd: "Commodore Amiga CD"
+            commodore-amiga-cd32: "Commodore Amiga CD32"
+            commodore-plus-4: "Commodore Plus4 C16"
+            commodore-vic-20: "Commodore VIC20"
+            fairchild-channel-f: "Fairchild Channel F"
+            gce-vectrex: "GCE Vectrex"
+            microsoft-msx: "MSX"
+            nec-pc-engine-cd-turbografx-cd: "TurboGrafx-CD / PC Engine CD"
+            nec-pc-engine-supergrafx: "Super Grafx"
+            nec-pc-engine-turbografx-16: "TurboGrafx-16 / PC Engine"
+            nintendo-ds: "Nintendo DS"
+            nintendo-fds: "Nintendo Famicom Disk System"
+            nintendo-gameboy: "Game Boy"
+            nintendo-gameboy-advance: "Game Boy Advance"
+            nintendo-gameboy-color: "Game Boy Color"
+            nintendo-gamecube: "Nintendo GameCube"
+            nintendo-64: "Nintendo 64"
+            nintendo-nes: "Nintendo Entertainment System"
+            nintendo-satellaview: "Nintendo Satellaview"
+            nintendo-virtualboy: "Nintendo Virtual Boy"
+            nintendo-snes: "Super Nintendo Entertainment System"
+            panasonic-3do: "3DO"
+            philips-cdi: "Philips CD-i"
+            rca-studioii: "RCA Studio II"
+            sega-32x: "Sega 32X"
+            sega-dreamcast: "Sega Dreamcast"
+            sega-gamegear: "Sega Game Gear"
+            sega-sms: "Sega Master System"
+            sega-cd: "Sega CD"
+            sega-genesis: "Sega Genesis / Mega Drive"
+            sega-pico: "Sega Pico"
+            sega-saturn: "Sega Saturn"
+            sega-sg1000: "Sega SG-1000"
+            sinclair-zx-spectrum-3: "ZX Spectrum"
+            snk-neo-geo-cd: "Neo Geo CD"
+            snk-ngpc: "Neo Geo Pocket Color"
+            watara-supervision: "Watara Supervision"
+  download_pipeline:
+    max_workers: 1
+    initial_item:
+      filename:
+        from: page_url
+        transforms:
+          - regex:
+              pattern: '/([^/?#]+)$'
+              group: 1
+          - url_unescape
+      type:
+        from: page_url
+        transforms:
+          - regex:
+              pattern: '\.([A-Za-z0-9]+)$'
+              group: 1
+          - uppercase
+      download_url:
+        from: page_url
+        required: true
