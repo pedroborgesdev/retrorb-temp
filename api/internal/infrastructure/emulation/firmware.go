@@ -765,7 +765,6 @@ func containsFold(list []string, target string) bool {
 }
 
 func fmtQuoteCfg(val string) string {
-	escaped := strings.ReplaceAll(val, `\`, `\\`)
-	escaped = strings.ReplaceAll(escaped, `"`, `\"`)
-	return fmt.Sprintf(`"%s"`, escaped)
+	cleaned := strings.NewReplacer("\r", "", "\n", "", `"`, "").Replace(val)
+	return fmt.Sprintf(`"%s"`, cleaned)
 }

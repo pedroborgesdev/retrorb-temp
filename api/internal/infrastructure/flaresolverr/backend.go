@@ -215,6 +215,7 @@ type apiCookie struct {
 }
 type apiResponse struct {
 	Status   string `json:"status"`
+	Message  string `json:"message"`
 	Solution struct {
 		URL       string      `json:"url"`
 		Status    int         `json:"status"`
@@ -248,6 +249,13 @@ func (b *managedBackend) call(ctx context.Context, input any) (apiResponse, erro
 		return out, errors.New("invalid or oversized FlareSolverr response")
 	}
 	if json.Unmarshal(body, &out) != nil || res.StatusCode != 200 || out.Status != "ok" {
+		message := strings.Join(strings.Fields(out.Message), " ")
+		if len(message) > 512 {
+			message = message[:512]
+		}
+		if message != "" {
+			return out, fmt.Errorf("FlareSolverr could not complete the challenge: %s", message)
+		}
 		return out, errors.New("FlareSolverr could not complete the challenge")
 	}
 	return out, nil

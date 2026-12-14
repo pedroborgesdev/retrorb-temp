@@ -88,6 +88,21 @@ func TestUnconfirmedCleanupPoisonsBackend(t *testing.T) {
 		t.Fatal("must not launch a replacement browser while old job may be running", err)
 	}
 }
+
+func TestCallPreservesBoundedFlareSolverrErrorMessage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"status":"error","message":"Chrome failed to start\nmissing shared library"}`))
+	}))
+	defer srv.Close()
+	b := newManagedBackend(Options{})
+	b.endpoint = srv.URL
+	_, err := b.call(context.Background(), map[string]string{"cmd": "request.get"})
+	if err == nil || !strings.Contains(err.Error(), "Chrome failed to start missing shared library") {
+		t.Fatalf("FlareSolverr diagnostic was lost: %v", err)
+	}
+}
+
 func TestProcessReadinessFailureDoesNotRestart(t *testing.T) {
 	b := newManagedBackend(Options{Binary: "/definitely-missing-flaresolverr", Address: "127.0.0.1:0", StartupTimeout: time.Second})
 	if err := b.Start(context.Background()); err == nil {

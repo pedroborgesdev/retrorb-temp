@@ -31,3 +31,11 @@ func forceKillProcess(cmd *exec.Cmd) error {
 	}
 	return cmd.Process.Kill()
 }
+
+func compatPathForRetroArch(path string, _ bool) string {
+	return path
+}
+
+func prepareShortLaunchDir(gameDir string) (string, func()) {
+	return gameDir, nil
+}

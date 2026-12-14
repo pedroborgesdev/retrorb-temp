@@ -1000,9 +1000,26 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		return failLaunch(err, nil)
 	}
 
+	launchGameDir, cleanupLaunchDir := prepareShortLaunchDir(gameDir)
+	launchProfileDir := profileDir
+	launchContentPath := contentPath
+	if launchGameDir != "" && launchGameDir != gameDir {
+		launchProfileDir = filepath.Join(launchGameDir, profileID)
+		if rel, relErr := filepath.Rel(gameDir, contentPath); relErr == nil &&
+			rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			launchContentPath = filepath.Join(launchGameDir, rel)
+		}
+	}
+	failLaunchWithCleanup := func(err error, missing []domain.FirmwareRequirement) (domain.GameEmulationStatus, error) {
+		if cleanupLaunchDir != nil {
+			cleanupLaunchDir()
+		}
+		return failLaunch(err, missing)
+	}
+
 	var welcomeSpec *welcomeOverlaySpec
 	if strings.TrimSpace(req.WelcomeBannerPNG) != "" {
-		specOverlay, overlayErr := prepareWelcomeOverlay(profileDir, req.WelcomeBannerPNG, req.ViewportAspect)
+		specOverlay, overlayErr := prepareWelcomeOverlay(launchProfileDir, req.WelcomeBannerPNG, req.ViewportAspect)
 		if overlayErr != nil {
 			if m.logger != nil {
 				m.logger.Warn("prepare welcome overlay failed", "game", game.Code, "error", overlayErr)
@@ -1012,13 +1029,13 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		}
 	}
 
-	cfgPath, err := m.config.GenerateWithExtras(profileDir, core, snap.Preferences, nil, welcomeSpec.configDirectives())
+	cfgPath, err := m.config.GenerateWithExtras(launchProfileDir, core, snap.Preferences, nil, welcomeSpec.configDirectives())
 	if err != nil {
-		return failLaunch(err, nil)
+		return failLaunchWithCleanup(err, nil)
 	}
 	if game.ActiveEmulationProfile != profileID || game.EmulationEngine != "retroarch" {
 		if _, setErr := m.library.SetActiveEmulationProfile(ctx, game.Code, "retroarch", profileID); setErr != nil {
-			return failLaunch(setErr, nil)
+			return failLaunchWithCleanup(setErr, nil)
 		}
 	}
 
@@ -1038,7 +1055,7 @@ func (m *EmulationManager) executePrepareAndLaunch(
 		RuntimeDir:    rt.InstallDir,
 		CorePath:      core.CorePath,
 		ConfigPath:    cfgPath,
-		ContentPath:   contentPath,
+		ContentPath:   launchContentPath,
 		SavesDir:      filepath.Join(profileDir, "saves"),
 		SaveStatesDir: filepath.Join(profileDir, "states"),
 		Fullscreen:    !snap.Preferences.WindowedMode,
@@ -1048,7 +1065,7 @@ func (m *EmulationManager) executePrepareAndLaunch(
 	}
 	proc, err := adapter.Launch(spec)
 	if err != nil {
-		return failLaunch(err, nil)
+		return failLaunchWithCleanup(err, nil)
 	}
 	if m.logger != nil {
 		m.logger.Info("emulator process started", "source", "emulation", "category", "emulation.launch", "code", game.Code, "title", game.Title, "pid", proc.PID(), "core", core.CoreID, "core_version", core.Version, "runtime_version", rt.Version, "profile", profileID, "content_file", filepath.Base(contentPath), "fullscreen", spec.Fullscreen)
@@ -1067,6 +1084,9 @@ func (m *EmulationManager) executePrepareAndLaunch(
 	var overlayStopOnce sync.Once
 	runningStatus := m.pm.AttachProcess(game.Code, spec.SavesDir, proc, func(startedAt time.Time, _ int, _ []string, _ error) {
 		overlayStopOnce.Do(func() { close(overlayStopCh) })
+		if cleanupLaunchDir != nil {
+			cleanupLaunchDir()
+		}
 		elapsed := int64(time.Since(startedAt).Seconds())
 		if elapsed < 0 {
 			elapsed = 0

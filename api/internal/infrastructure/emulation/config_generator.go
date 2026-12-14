@@ -71,27 +71,27 @@ func (g *ConfigGenerator) GenerateWithExtras(
 	}
 
 	systemDir := g.registry.FirmwareDir()
-	kv["system_directory"] = systemDir
+	kv["system_directory"] = compatPathForRetroArch(systemDir, true)
 
 	coresRoot := g.registry.CoresDir()
 	if strings.TrimSpace(core.InstallDir) != "" {
 		coresRoot = core.InstallDir
 	}
-	kv["savefile_directory"] = savesDir
-	kv["savestate_directory"] = statesDir
-	kv["libretro_directory"] = coresRoot
-	kv["libretro_info_path"] = g.registry.CoreInfoDir()
-	kv["assets_directory"] = g.registry.AssetsDir()
-	kv["joypad_autoconfig_dir"] = g.registry.AutoconfigDir()
-	kv["video_shader_dir"] = g.registry.ShadersDir()
-	kv["overlay_directory"] = g.registry.OverlaysDir()
-	kv["content_database_path"] = g.registry.DatabaseDir()
-	kv["cheat_database_path"] = g.registry.CheatsDir()
+	kv["savefile_directory"] = compatPathForRetroArch(savesDir, true)
+	kv["savestate_directory"] = compatPathForRetroArch(statesDir, true)
+	kv["libretro_directory"] = compatPathForRetroArch(coresRoot, true)
+	kv["libretro_info_path"] = compatPathForRetroArch(g.registry.CoreInfoDir(), true)
+	kv["assets_directory"] = compatPathForRetroArch(g.registry.AssetsDir(), true)
+	kv["joypad_autoconfig_dir"] = compatPathForRetroArch(g.registry.AutoconfigDir(), true)
+	kv["video_shader_dir"] = compatPathForRetroArch(g.registry.ShadersDir(), true)
+	kv["overlay_directory"] = compatPathForRetroArch(g.registry.OverlaysDir(), true)
+	kv["content_database_path"] = compatPathForRetroArch(g.registry.DatabaseDir(), true)
+	kv["cheat_database_path"] = compatPathForRetroArch(g.registry.CheatsDir(), true)
 	kv["menu_driver"] = "ozone"
 	kv["menu_show_settings"] = "true"
 	kv["kiosk_mode_enable"] = "false"
-	kv["rgui_config_directory"] = configDir
-	kv["core_options_path"] = filepath.Join(configDir, "retroarch-core-options.cfg")
+	kv["rgui_config_directory"] = compatPathForRetroArch(configDir, true)
+	kv["core_options_path"] = compatPathForRetroArch(filepath.Join(configDir, "retroarch-core-options.cfg"), false)
 	kv["savefiles_in_content_dir"] = "false"
 	kv["savestates_in_content_dir"] = "false"
 	kv["sort_savefiles_enable"] = "false"
@@ -104,6 +104,10 @@ func (g *ConfigGenerator) GenerateWithExtras(
 	kv["frontend_log_level"] = "1"
 	kv["libretro_log_level"] = "2"
 	for k, v := range extraDirectives {
+		if k == "input_overlay" {
+			kv[k] = compatPathForRetroArch(v, false)
+			continue
+		}
 		kv[k] = v
 	}
 

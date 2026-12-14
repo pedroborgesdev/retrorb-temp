@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -17,7 +18,10 @@ import (
 	"retrorb/api/internal/ports"
 )
 
-const maxCapturedLogLines = 120
+const (
+	maxCapturedLogLines = 120
+	maxReadLogFileBytes = 256 * 1024
+)
 
 type RetroArchCLIAdapter struct{}
 
@@ -39,18 +43,23 @@ func (a *RetroArchCLIAdapter) Launch(spec ports.EmulatorLaunchSpec) (ports.Emula
 		return nil, domain.BadRequest("Incomplete arguments to launch RetroArch.")
 	}
 
-	args := make([]string, 0, 6)
-	if spec.Fullscreen {
-		args = append(args, "-f")
+	var logFilePath string
+	if runtime.GOOS == "windows" {
+		if f, err := os.CreateTemp("", "retrorb-retroarch-*.log"); err == nil {
+			logFilePath = f.Name()
+			_ = f.Close()
+		}
 	}
-	args = append(args,
-		"-L", spec.CorePath,
-		"--config", spec.ConfigPath,
-		spec.ContentPath,
-	)
+
+	launchSpec := spec
+	launchSpec.CorePath = compatPathForRetroArch(spec.CorePath, false)
+	launchSpec.ConfigPath = compatPathForRetroArch(spec.ConfigPath, false)
+	launchSpec.ContentPath = compatPathForRetroArch(spec.ContentPath, false)
+
+	args := buildRetroArchArgs(launchSpec, logFilePath)
 	cmd := exec.Command(spec.RuntimePath, args...)
-	if strings.TrimSpace(spec.RuntimeDir) != "" {
-		cmd.Dir = spec.RuntimeDir
+	if launchDir := resolveLaunchDir(spec.RuntimePath, spec.RuntimeDir); launchDir != "" {
+		cmd.Dir = launchDir
 	}
 	_, fuseErr := exec.LookPath("fusermount")
 	if env := buildLaunchEnv(runtime.GOOS, spec.RuntimePath, os.Environ(), fuseErr == nil); env != nil {
@@ -60,23 +69,64 @@ func (a *RetroArchCLIAdapter) Launch(spec ports.EmulatorLaunchSpec) (ports.Emula
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		cleanupTempLogFile(logFilePath)
 		return nil, err
 	}
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
+		cleanupTempLogFile(logFilePath)
 		return nil, err
 	}
 
 	if err := cmd.Start(); err != nil {
+		cleanupTempLogFile(logFilePath)
 		return nil, fmt.Errorf("launch RetroArch: %w", err)
 	}
 
 	proc := &cliEmulatorProcess{
-		cmd:    cmd,
-		doneCh: make(chan struct{}),
+		cmd:         cmd,
+		doneCh:      make(chan struct{}),
+		logFilePath: logFilePath,
 	}
 	go proc.consumePipesAndWait(stdout, stderr)
 	return proc, nil
+}
+
+func buildRetroArchArgs(spec ports.EmulatorLaunchSpec, logFilePath string) []string {
+	args := make([]string, 0, 9)
+	if spec.Fullscreen {
+		args = append(args, "-f")
+	}
+	if strings.TrimSpace(logFilePath) != "" {
+		args = append(args, "--verbose", "--log-file", logFilePath)
+	}
+	args = append(args,
+		"-L", spec.CorePath,
+		"--config", spec.ConfigPath,
+		spec.ContentPath,
+	)
+	return args
+}
+
+func resolveLaunchDir(runtimePath, runtimeDir string) string {
+	binDir := filepath.Dir(strings.TrimSpace(runtimePath))
+	rtDir := strings.TrimSpace(runtimeDir)
+	if rtDir == "" {
+		if binDir != "" && binDir != "." {
+			return binDir
+		}
+		return ""
+	}
+	if binDir != "" && binDir != "." && isWithinDir(rtDir, binDir) {
+		return binDir
+	}
+	return rtDir
+}
+
+func cleanupTempLogFile(path string) {
+	if strings.TrimSpace(path) != "" {
+		_ = os.Remove(path)
+	}
 }
 
 func buildLaunchEnv(goos, runtimePath string, baseEnv []string, hasFusermount bool) []string {
@@ -132,12 +182,13 @@ func buildLaunchEnv(goos, runtimePath string, baseEnv []string, hasFusermount bo
 }
 
 type cliEmulatorProcess struct {
-	cmd      *exec.Cmd
-	doneCh   chan struct{}
-	mu       sync.Mutex
-	logs     []string
-	exitCode int
-	waitErr  error
+	cmd         *exec.Cmd
+	doneCh      chan struct{}
+	logFilePath string
+	mu          sync.Mutex
+	logs        []string
+	exitCode    int
+	waitErr     error
 }
 
 func (p *cliEmulatorProcess) PID() int {
@@ -175,6 +226,12 @@ func (p *cliEmulatorProcess) consumePipesAndWait(stdout, stderr io.ReadCloser) {
 	wg.Wait()
 
 	err := p.cmd.Wait()
+	if p.logFilePath != "" {
+		for _, line := range readTailLogFile(p.logFilePath, maxReadLogFileBytes) {
+			p.appendLog(line)
+		}
+		cleanupTempLogFile(p.logFilePath)
+	}
 	code := 0
 	if err != nil {
 		var exitErr *exec.ExitError
@@ -189,6 +246,49 @@ func (p *cliEmulatorProcess) consumePipesAndWait(stdout, stderr io.ReadCloser) {
 	p.waitErr = err
 	p.mu.Unlock()
 	close(p.doneCh)
+}
+
+func readTailLogFile(path string, maxBytes int64) []string {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil || info.IsDir() || info.Size() == 0 {
+		return nil
+	}
+
+	var offset int64
+	if maxBytes > 0 && info.Size() > maxBytes {
+		offset = info.Size() - maxBytes
+		if _, err := f.Seek(offset, io.SeekStart); err != nil {
+			return nil
+		}
+	}
+
+	raw, err := io.ReadAll(io.LimitReader(f, maxBytes))
+	if err != nil || len(raw) == 0 {
+		return nil
+	}
+
+	content := strings.TrimRight(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
+	if content == "" {
+		return nil
+	}
+	lines := strings.Split(content, "\n")
+	if offset > 0 && len(lines) > 1 {
+		lines = lines[1:]
+	}
+
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
 func (p *cliEmulatorProcess) Stop(ctx context.Context, force bool) error {

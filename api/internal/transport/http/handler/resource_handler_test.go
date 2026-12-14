@@ -33,6 +33,50 @@ func TestFlareAssetName(t *testing.T) {
 	}
 }
 
+func TestLookupFlareReleaseArtifactFallsBackOnGitHubRateLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, `{"message":"API rate limit exceeded"}`, http.StatusForbidden)
+	}))
+	defer server.Close()
+
+	for asset, digest := range flareFallbackSHA256 {
+		artifact, fallback, err := lookupFlareReleaseArtifact(context.Background(), server.Client(), server.URL, asset, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !fallback || artifact.Version != flareFallbackVersion || artifact.Name != asset || artifact.SHA256 != digest {
+			t.Fatalf("unexpected fallback artifact: %+v fallback=%v", artifact, fallback)
+		}
+		wantURL := "https://github.com/FlareSolverr/FlareSolverr/releases/download/" + flareFallbackVersion + "/" + asset
+		if artifact.DownloadURL != wantURL {
+			t.Fatalf("fallback URL = %q, want %q", artifact.DownloadURL, wantURL)
+		}
+	}
+}
+
+func TestLookupFlareReleaseArtifactUsesLatestAndAuthenticates(t *testing.T) {
+	const digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer test-token" {
+			t.Errorf("Authorization = %q", got)
+		}
+		if got := r.Header.Get("User-Agent"); got != "RetroOrb-Resources/1.0" {
+			t.Errorf("User-Agent = %q", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"v9.9.9","assets":[{"name":"flaresolverr_linux_x64.tar.gz","browser_download_url":"https://github.com/FlareSolverr/FlareSolverr/releases/download/v9.9.9/flaresolverr_linux_x64.tar.gz","digest":"sha256:` + digest + `"}]}`))
+	}))
+	defer server.Close()
+
+	artifact, fallback, err := lookupFlareReleaseArtifact(context.Background(), server.Client(), server.URL, "flaresolverr_linux_x64.tar.gz", " test-token ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fallback || artifact.Version != "v9.9.9" || artifact.SHA256 != digest {
+		t.Fatalf("did not select latest release artifact: %+v fallback=%v", artifact, fallback)
+	}
+}
+
 func TestClamAssetSuffix(t *testing.T) {
 	for _, test := range []struct {
 		goos, arch, want string
@@ -139,6 +183,13 @@ func TestExtractFlareBinary(t *testing.T) {
 		if _, err := entry.Write([]byte("test-exe")); err != nil {
 			t.Fatal(err)
 		}
+		runtimeEntry, err := zw.Create("package/_internal/browser.dll")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := runtimeEntry.Write([]byte("test-runtime")); err != nil {
+			t.Fatal(err)
+		}
 		if err := zw.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -151,6 +202,7 @@ func TestExtractFlareBinary(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertContent(t, target, "test-exe")
+		assertContent(t, filepath.Join(filepath.Dir(target), "_internal", "browser.dll"), "test-runtime")
 	})
 
 	t.Run("tar gzip", func(t *testing.T) {
@@ -168,6 +220,13 @@ func TestExtractFlareBinary(t *testing.T) {
 		if _, err := tw.Write(payload); err != nil {
 			t.Fatal(err)
 		}
+		runtimePayload := []byte("test-chromium")
+		if err := tw.WriteHeader(&tar.Header{Name: "package/_internal/chrome/chrome", Mode: 0o755, Size: int64(len(runtimePayload)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write(runtimePayload); err != nil {
+			t.Fatal(err)
+		}
 		if err := tw.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -183,7 +242,43 @@ func TestExtractFlareBinary(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertContent(t, target, string(payload))
+		assertContent(t, filepath.Join(filepath.Dir(target), "_internal", "chrome", "chrome"), string(runtimePayload))
 	})
+}
+
+func TestExtractFlareBinaryRejectsUnsafeTarEntries(t *testing.T) {
+	for name, entry := range map[string]tar.Header{
+		"path traversal": {Name: "../outside", Mode: 0o644, Size: 1, Typeflag: tar.TypeReg},
+		"symbolic link":  {Name: "package/link", Linkname: "../../outside", Typeflag: tar.TypeSymlink},
+	} {
+		t.Run(name, func(t *testing.T) {
+			archive := filepath.Join(t.TempDir(), "asset.tar.gz")
+			f, err := os.Create(archive)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gz := gzip.NewWriter(f)
+			tw := tar.NewWriter(gz)
+			if err := tw.WriteHeader(&entry); err != nil {
+				t.Fatal(err)
+			}
+			if entry.Size > 0 {
+				_, _ = tw.Write([]byte("x"))
+			}
+			if err := tw.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := gz.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := extractFlareBinary(archive, "flaresolverr_linux_x64.tar.gz", filepath.Join(t.TempDir(), "flaresolverr")); err == nil {
+				t.Fatal("expected unsafe archive to be rejected")
+			}
+		})
+	}
 }
 
 func assertContent(t *testing.T, path, want string) {

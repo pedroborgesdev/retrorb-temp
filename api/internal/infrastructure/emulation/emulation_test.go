@@ -1517,3 +1517,97 @@ func TestSummarizeEmulatorFailure_IncludesSetMessage(t *testing.T) {
 		t.Fatalf("expected summary to contain SET_MESSAGE details, got: %q", summary)
 	}
 }
+
+func TestResolveLaunchDirAndArgs_WindowsNestedRuntimeAndLogFile(t *testing.T) {
+	installDir := filepath.Join(t.TempDir(), "1.22.2-stable")
+	nestedDir := filepath.Join(installDir, "RetroArch-Win64")
+	binPath := filepath.Join(nestedDir, "retroarch.exe")
+
+	if got := resolveLaunchDir(binPath, installDir); got != nestedDir {
+		t.Fatalf("resolveLaunchDir nested = %q, want %q", got, nestedDir)
+	}
+	externalDir := t.TempDir()
+	if got := resolveLaunchDir(binPath, externalDir); got != externalDir {
+		t.Fatalf("resolveLaunchDir external = %q, want %q", got, externalDir)
+	}
+
+	args := buildRetroArchArgs(ports.EmulatorLaunchSpec{
+		Fullscreen:  true,
+		CorePath:    "snes9x_libretro.dll",
+		ConfigPath:  "retroarch.cfg",
+		ContentPath: "zelda.zip",
+	}, "C:\\temp\\ra.log")
+	joined := strings.Join(args, " ")
+	want := "-f --verbose --log-file C:\\temp\\ra.log -L snes9x_libretro.dll --config retroarch.cfg zelda.zip"
+	if joined != want {
+		t.Fatalf("buildRetroArchArgs = %q, want %q", joined, want)
+	}
+
+	logPath := filepath.Join(t.TempDir(), "ra.log")
+	_ = os.WriteFile(logPath, []byte("line-1\r\nline-2\r\n[ERROR] Failed to load core.\r\n"), 0o644)
+	lines := readTailLogFile(logPath, 64)
+	if len(lines) != 3 || lines[2] != "[ERROR] Failed to load core." {
+		t.Fatalf("readTailLogFile = %#v", lines)
+	}
+	truncated := readTailLogFile(logPath, 30)
+	if len(truncated) == 0 || truncated[len(truncated)-1] != "[ERROR] Failed to load core." {
+		t.Fatalf("readTailLogFile truncated = %#v", truncated)
+	}
+}
+
+func TestWindowsLongPathCompatAndSingleBackslashConfig(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows MAX_PATH shortening only applies on Windows")
+	}
+	base := t.TempDir()
+	longCode := "RO1-ZQAKz0TQsQrCQBjDcV8mo23IpGNx7SCoi1vhYi3qd8KdCD69VIQuyfDffk6j_Xit_t-Ea5vyO-55SAtWCZe29-hIEPMF4nl2gnYQj1dDXEPsIPZT3CDWPM-v7IdSIUKb06GDts1nen4HAMcY"
+	gameDir := filepath.Join(base, "Super Nintendo Entertainment System", longCode)
+	profileDir := filepath.Join(gameDir, "snes9x_2026-12-13")
+	if err := os.MkdirAll(profileDir, 0o755); err != nil {
+		t.Fatalf("mkdir long profileDir: %v", err)
+	}
+	romName := "Legend of Zelda, The - A Link to the Past (USA).zip"
+	romPath := filepath.Join(gameDir, romName)
+	if err := os.WriteFile(romPath, []byte("rom"), 0o644); err != nil {
+		t.Fatalf("write long romPath: %v", err)
+	}
+	if len(romPath) < 260 {
+		t.Fatalf("expected test ROM path >= 260 chars, got %d (%q)", len(romPath), romPath)
+	}
+
+	shortGameDir, cleanup := prepareShortLaunchDir(gameDir)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	shortRom := compatPathForRetroArch(romPath, false)
+	if len(shortRom) >= 260 {
+		t.Fatalf("expected shortened ROM path < 260 chars, got %d (%q)", len(shortRom), shortRom)
+	}
+	if filepath.Base(shortRom) != romName {
+		t.Fatalf("expected shortened ROM path to preserve basename %q, got %q", romName, shortRom)
+	}
+	if _, err := os.Stat(shortRom); err != nil {
+		t.Fatalf("shortened ROM path not accessible: %v", err)
+	}
+
+	reg, err := NewRegistryStore(filepath.Join(base, "emulators"))
+	if err != nil {
+		t.Fatalf("NewRegistryStore: %v", err)
+	}
+	gen := NewConfigGenerator(reg)
+	shortProfileDir := filepath.Join(shortGameDir, "snes9x_2026-12-13")
+	cfgPath, err := gen.GenerateWithExtras(shortProfileDir, domain.CoreVersionInfo{CoreID: "snes9x"}, domain.RetroArchPreferences{}, nil, nil)
+	if err != nil {
+		t.Fatalf("GenerateWithExtras: %v", err)
+	}
+	if len(cfgPath) >= 260 {
+		t.Fatalf("expected cfgPath < 260 chars, got %d (%q)", len(cfgPath), cfgPath)
+	}
+	rawCfg, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatalf("read retroarch.cfg: %v", err)
+	}
+	if strings.Contains(string(rawCfg), `\\`) {
+		t.Fatalf("retroarch.cfg must not contain escaped double backslashes:\n%s", string(rawCfg))
+	}
+}

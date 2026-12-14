@@ -243,7 +243,7 @@ func buildAppWithLogStore(cfg config.Config, logger *slog.Logger, logStore *appl
 		Game:      handler.NewGameHandler(gameSvc, logger),
 		AI:        handler.NewAIHandler(aiSvc, logger),
 		LocalAI:   handler.NewLocalAIHandler(localAI),
-		Resources: handler.NewResourceHandler(cfg.DataDir, logger, flare.StopManaged, cfg.AntivirusDBDir, avMgr),
+		Resources: handler.NewResourceHandler(cfg.DataDir, logger, flare.StopManaged, cfg.AntivirusDBDir, avMgr).WithGitHubToken(cfg.GitHubToken),
 		Download:  handler.NewDownloadHandler(downloadSvc, logger),
 		Roms:      handler.NewRomHandler(romCodeSvc, logger),
 		Image:     handler.NewImageHandler(imageSvc, logger),
