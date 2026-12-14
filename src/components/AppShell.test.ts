@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from './AppShell';
+import { AppUpdateModal, hasPendingUpdate, shouldPromptUpdate } from './AppUpdateModal';
+import type { AppUpdateState } from '../api/desktop';
 
 function renderShell(initialEntry: string, ShellComponent: ComponentType = AppShell): string {
   const client = new QueryClient({
@@ -48,8 +50,10 @@ describe('AppShell Header search', () => {
     expect(filledHtml).toContain('href="/retroarch"');
     expect(filledHtml).toContain('RetroArch');
     expect(filledHtml).toContain('href="/downloads"');
+    expect(filledHtml).toContain('aria-label="Updates"');
     expect(filledHtml).toContain('aria-label="Logs"');
-    expect(filledHtml.indexOf('href="/downloads"')).toBeLessThan(filledHtml.indexOf('aria-label="Logs"'));
+    expect(filledHtml.indexOf('href="/downloads"')).toBeLessThan(filledHtml.indexOf('aria-label="Updates"'));
+    expect(filledHtml.indexOf('aria-label="Updates"')).toBeLessThan(filledHtml.indexOf('aria-label="Logs"'));
     expect(emptyHtml).toContain('href="https://discord.gg/drfVX2UrDQ"');
     expect(emptyHtml).toContain('aria-label="Join the Retrorb Discord server"');
     expect(emptyHtml).toContain('Retrorb Discord');
@@ -109,6 +113,60 @@ describe('AppShell LibrarySidebar slot', () => {
     expect(disabledHtml).toContain('data-animations="off"');
     expect(disabledHtml).not.toContain('retro-library-sidebar-enter');
     expect(disabledHtml).not.toContain('retro-page-enter');
+  });
+});
+
+describe('AppUpdateModal and update prompt helpers', () => {
+  const baseState: AppUpdateState = {
+    status: 'available',
+    currentVersion: '0.1.1',
+    availableVersion: '0.1.2',
+    releaseNotes: 'Correções gerais',
+    releaseUrl: 'https://github.com/pedroborgesdev/retrorb-temp/releases/tag/v0.1.2',
+    progressPercent: 0,
+    transferredBytes: 0,
+    totalBytes: 0,
+    channel: 'stable',
+    error: null,
+    lastCheckedAt: '2026-12-14T00:00:00.000Z',
+    canInstall: true,
+    unsupportedReason: null,
+  };
+
+  it('identifica atualização pendente e controla exibição automática do popup por sessão', () => {
+    expect(hasPendingUpdate(null)).toBe(false);
+    expect(hasPendingUpdate({ ...baseState, status: 'not-available', availableVersion: null })).toBe(false);
+    expect(hasPendingUpdate({ ...baseState, status: 'available' })).toBe(true);
+    expect(hasPendingUpdate({ ...baseState, status: 'downloading', progressPercent: 45 })).toBe(true);
+    expect(hasPendingUpdate({ ...baseState, status: 'downloaded', progressPercent: 100 })).toBe(true);
+
+    expect(shouldPromptUpdate(baseState, null)).toBe(true);
+    expect(shouldPromptUpdate(baseState, '0.1.2')).toBe(false);
+    expect(shouldPromptUpdate({ ...baseState, availableVersion: '0.1.3' }, '0.1.2')).toBe(true);
+    expect(shouldPromptUpdate({ ...baseState, status: 'downloading' }, null)).toBe(false);
+  });
+
+  it('renderiza popup no padrão Modal com botões de aceitar e negar quando há nova versão', () => {
+    const html = renderToStaticMarkup(
+      createElement(AppUpdateModal, {
+        state: baseState,
+        canCheck: true,
+        installBlockReason: null,
+        onAccept: () => {},
+        onInstall: () => {},
+        onCheck: () => {},
+        onOpenRelease: () => {},
+        onClose: () => {},
+      }),
+    );
+
+    expect(html).toContain('retro-modal');
+    expect(html).toContain('Update available');
+    expect(html).toContain('Retrorb v0.1.2');
+    expect(html).toContain('v0.1.1');
+    expect(html).toContain('Update now');
+    expect(html).toContain('Not now');
+    expect(html).toContain('Correções gerais');
   });
 });
 

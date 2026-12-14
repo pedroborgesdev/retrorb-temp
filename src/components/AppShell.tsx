@@ -1,13 +1,14 @@
 import { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, UNSAFE_LocationContext, useLocation, useNavigate, useOutlet, useSearchParams } from 'react-router-dom';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Compass, Download, Gamepad2, Home, Layers3, PanelLeftClose, PanelLeftOpen, Maximize2, Minus, RefreshCw, ScrollText, Search, Settings2, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Compass, Gamepad2, Home, Layers3, PanelLeftClose, PanelLeftOpen, Maximize2, Minus, RefreshCw, ScrollText, Search, Settings2, X } from 'lucide-react';
 import { desktopApi, type AppUpdateState } from '../api/desktop';
 import { catalogApi, isRomCode } from '../api/catalog';
 import { libraryApi } from '../api/library';
 import { useLibrary } from '../store/useLibrary';
 import { iconButton } from './ui';
 import { AppLogo } from './AppLogo';
+import { AppUpdateModal, hasPendingUpdate, shouldPromptUpdate } from './AppUpdateModal';
 import { LogViewerModal } from './LogViewerModal';
 import { themeVariables } from '../lib/colors';
 import { syncAnimationsAttribute } from '../lib/animations';
@@ -215,7 +216,19 @@ function MobileBottomNav({ libraryCount }: { libraryCount: number }) {
   );
 }
 
-function Header({ onOpenLogs, unreadErrors }: { onOpenLogs: () => void; unreadErrors: number }) {
+function Header({
+  onOpenLogs,
+  unreadErrors,
+  onOpenUpdates,
+  hasUpdateAvailable,
+  updateBusy,
+}: {
+  onOpenLogs: () => void;
+  unreadErrors: number;
+  onOpenUpdates: () => void;
+  hasUpdateAvailable: boolean;
+  updateBusy: boolean;
+}) {
   const t = useCoreT();
   const navigate = useNavigate();
   const location = useLocation();
@@ -282,6 +295,16 @@ function Header({ onOpenLogs, unreadErrors }: { onOpenLogs: () => void; unreadEr
       </NavLink>
       <button
         type="button"
+        onClick={onOpenUpdates}
+        aria-label={hasUpdateAvailable ? t('nav.updatesAvailable') : t('nav.updates')}
+        data-log-label="Open updates modal"
+        className={`${iconButton} relative size-8 sm:size-8`}
+      >
+        <RefreshCw size={15} className={updateBusy ? 'animate-spin' : undefined} />
+        {hasUpdateAvailable && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-accent animate-pulse" />}
+      </button>
+      <button
+        type="button"
         onClick={onOpenLogs}
         aria-label={t('nav.logs')}
         data-log-label="Open logs viewer"
@@ -301,6 +324,16 @@ function Header({ onOpenLogs, unreadErrors }: { onOpenLogs: () => void; unreadEr
       </Link>
       <button
         type="button"
+        onClick={onOpenUpdates}
+        aria-label={hasUpdateAvailable ? t('nav.updatesAvailable') : t('nav.updates')}
+        data-log-label="Open updates modal"
+        className={`${iconButton} relative md:size-9`}
+      >
+        <RefreshCw size={16} className={updateBusy ? 'animate-spin' : undefined} />
+        {hasUpdateAvailable && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-accent animate-pulse" />}
+      </button>
+      <button
+        type="button"
         onClick={onOpenLogs}
         aria-label={t('nav.logs')}
         data-log-label="Open logs viewer"
@@ -318,16 +351,9 @@ function Header({ onOpenLogs, unreadErrors }: { onOpenLogs: () => void; unreadEr
 function AnimatedShellContent({
   mainRef,
   animationsEnabled,
-  updateBanner,
 }: {
   mainRef: RefObject<HTMLElement | null>;
   animationsEnabled: boolean;
-  updateBanner: {
-    state: AppUpdateState;
-    onDownload: () => void;
-    onInstall: () => void;
-    onDismiss: () => void;
-  } | null;
 }) {
   const location = useLocation();
   const liveLocationContext = useContext(UNSAFE_LocationContext);
@@ -445,7 +471,7 @@ function AnimatedShellContent({
       observer?.disconnect();
       window.removeEventListener('resize', sync);
     };
-  }, [mainRef, effectiveDisplayedKey, Boolean(updateBanner)]);
+  }, [mainRef, effectiveDisplayedKey]);
 
   const renderedOutlet = transition.routeChanged ? settledRef.current.outlet : currentOutlet;
   const activeLocationContext = transition.routeChanged ? settledRef.current.locationContext : liveLocationContext;
@@ -501,57 +527,6 @@ function AnimatedShellContent({
                 : 'mx-auto max-w-[1440px]'
             }
           >
-            {updateBanner && (
-              <div
-                role="region"
-                aria-label={tCore('settings.cat.updates')}
-                className="retro-glass mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/35 px-3.5 py-2 text-xs text-ink shadow-md"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <RefreshCw size={14} className="shrink-0 text-accent" aria-hidden="true" />
-                  <span className="truncate font-medium">
-                    {updateBanner.state.status === 'downloaded'
-                      ? tCore('updater.bannerDownloaded', { version: updateBanner.state.availableVersion ?? '' })
-                      : tCore('updater.bannerAvailable', { version: updateBanner.state.availableVersion ?? '' })}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {updateBanner.state.status === 'downloaded' && updateBanner.state.canInstall ? (
-                    <button
-                      type="button"
-                      onClick={updateBanner.onInstall}
-                      className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-on-accent transition-all hover:brightness-110"
-                    >
-                      <RefreshCw size={12} aria-hidden="true" />
-                      <span>{tCore('updater.bannerRestart')}</span>
-                    </button>
-                  ) : updateBanner.state.canInstall ? (
-                    <button
-                      type="button"
-                      onClick={updateBanner.onDownload}
-                      className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-on-accent transition-all hover:brightness-110"
-                    >
-                      <Download size={12} aria-hidden="true" />
-                      <span>{tCore('updater.bannerDownload')}</span>
-                    </button>
-                  ) : null}
-                  <Link
-                    to="/settings?tab=updates"
-                    className="retro-glass-interactive rounded-lg border px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:border-accent/40"
-                  >
-                    {tCore('updater.bannerDetails')}
-                  </Link>
-                  <button
-                    type="button"
-                    aria-label={tCore('updater.bannerDismiss')}
-                    onClick={updateBanner.onDismiss}
-                    className="rounded-md p-1 text-muted transition-colors hover:bg-hover hover:text-ink"
-                  >
-                    <X size={13} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            )}
             {transition.showOutlet && (
               <div
                 key={effectiveDisplayedKey}
@@ -584,7 +559,10 @@ export function AppShell() {
   const syncServerTasks = useDownloads((s) => s.syncServerTasks);
   const registeredTasksRef = useRef<Set<string>>(new Set());
   const [updateState, setUpdateState] = useState<AppUpdateState | null>(null);
-  const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateInstallBlockReason, setUpdateInstallBlockReason] = useState<'game_running' | 'downloads_active' | null>(null);
+  const promptedUpdateVersionRef = useRef<string | null>(null);
+  const autoInstallPendingRef = useRef(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [unreadErrors, setUnreadErrors] = useState(() => getUnreadErrorCount());
   const routeLocation = useLocation();
@@ -760,36 +738,81 @@ export function AppShell() {
     });
   }, [routeLocation.pathname, routeLocation.search]);
 
-  const showUpdateBanner =
-    updateState !== null &&
-    (updateState.status === 'available' || updateState.status === 'downloaded') &&
-    updateState.availableVersion !== dismissedUpdateVersion;
+  useEffect(() => {
+    if (shouldPromptUpdate(updateState, promptedUpdateVersionRef.current)) {
+      promptedUpdateVersionRef.current = updateState!.availableVersion;
+      setUpdateInstallBlockReason(null);
+      setUpdateModalOpen(true);
+    }
+  }, [updateState]);
 
-  const updateBanner = showUpdateBanner && updateState
-    ? {
-        state: updateState,
-        onDownload: () => {
-          void desktopApi.updaterDownload().then((st) => st && setUpdateState(st));
-        },
-        onInstall: () => {
-          void desktopApi.updaterInstall().then((res) => {
-            if (!res.ok) {
-              if (res.reason === 'game_running') {
-                setNotice(tCore('settings.updates.blockedGameRunning'));
-              } else if (res.reason === 'downloads_active') {
-                setNotice(tCore('settings.updates.blockedDownloadsActive'));
-              }
-            }
-          });
-        },
-        onDismiss: () => setDismissedUpdateVersion(updateState.availableVersion),
+  const handleInstallUpdate = () => {
+    setUpdateInstallBlockReason(null);
+    void desktopApi.updaterInstall().then((res) => {
+      if (!res.ok) {
+        if (res.reason === 'game_running') {
+          setUpdateInstallBlockReason('game_running');
+          setNotice(tCore('settings.updates.blockedGameRunning'));
+        } else if (res.reason === 'downloads_active') {
+          setUpdateInstallBlockReason('downloads_active');
+          setNotice(tCore('settings.updates.blockedDownloadsActive'));
+        }
       }
-    : null;
+    });
+  };
+
+  useEffect(() => {
+    if (updateState?.status === 'error') {
+      autoInstallPendingRef.current = false;
+      return;
+    }
+    if (!autoInstallPendingRef.current || updateState?.status !== 'downloaded') return;
+    autoInstallPendingRef.current = false;
+    handleInstallUpdate();
+  }, [updateState?.status]);
+
+  const handleAcceptUpdate = () => {
+    setUpdateInstallBlockReason(null);
+    autoInstallPendingRef.current = true;
+    void desktopApi.updaterDownload().then((st) => {
+      if (st) setUpdateState(st);
+    });
+  };
+
+  const handleOpenUpdates = () => {
+    setUpdateInstallBlockReason(null);
+    setUpdateModalOpen(true);
+    if (
+      desktopApi.canCheckUpdates &&
+      updateState?.unsupportedReason !== 'dev_mode' &&
+      updateState?.status !== 'checking' &&
+      updateState?.status !== 'downloading' &&
+      updateState?.status !== 'available' &&
+      updateState?.status !== 'downloaded'
+    ) {
+      void desktopApi.updaterCheck().then((st) => st && setUpdateState(st));
+    }
+  };
+
+  const hasUpdateAvailable = hasPendingUpdate(updateState);
+  const updateBusy = updateState?.status === 'checking' || updateState?.status === 'downloading';
 
   return <WindowChromeProvider><div id="app-shell-root" data-animations={preferences.animationsEnabled ? 'on' : 'off'} style={{ ...themeVariables(preferences.theme, 'brand'), colorScheme: preferences.theme }} className="flex h-[calc(100dvh/var(--retro-web-zoom,1))] min-h-0 flex-col overflow-hidden bg-canvas font-sans text-sm text-ink antialiased selection:bg-accent/30 [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-accent [&_[data-console-focused]]:outline-2 [&_[data-console-focused]]:outline-offset-2 [&_[data-console-focused]]:outline-accent">
     <a href="#main-content" onClick={(event) => { event.preventDefault(); main.current?.focus(); }} className="sr-only z-50 rounded-md bg-accent p-3 text-on-accent focus:not-sr-only focus:absolute">{t('shell.skipToContent')}</a>
-    {desktopApi.available && <TitleBar version={updateState?.currentVersion} />}<div className="flex min-h-0 flex-1"><Sidebar libraryCount={libraryCount} /><div className="relative isolate flex min-w-0 flex-1 flex-col"><div id="main-backdrop" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden"><PageBackdropHost /></div><Header onOpenLogs={() => { markLogsViewed(); setLogsOpen(true); }} unreadErrors={unreadErrors} /><AnimatedShellContent mainRef={main} animationsEnabled={preferences.animationsEnabled} updateBanner={updateBanner} /><MobileBottomNav libraryCount={libraryCount} /></div></div>
+    {desktopApi.available && <TitleBar version={updateState?.currentVersion} />}<div className="flex min-h-0 flex-1"><Sidebar libraryCount={libraryCount} /><div className="relative isolate flex min-w-0 flex-1 flex-col"><div id="main-backdrop" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden"><PageBackdropHost /></div><Header onOpenLogs={() => { markLogsViewed(); setLogsOpen(true); }} unreadErrors={unreadErrors} onOpenUpdates={handleOpenUpdates} hasUpdateAvailable={hasUpdateAvailable} updateBusy={updateBusy} /><AnimatedShellContent mainRef={main} animationsEnabled={preferences.animationsEnabled} /><MobileBottomNav libraryCount={libraryCount} /></div></div>
     <ConsoleNavigation />
+    {updateModalOpen && (
+      <AppUpdateModal
+        state={updateState}
+        canCheck={desktopApi.canCheckUpdates}
+        installBlockReason={updateInstallBlockReason}
+        onAccept={handleAcceptUpdate}
+        onInstall={handleInstallUpdate}
+        onCheck={() => void desktopApi.updaterCheck().then((st) => st && setUpdateState(st))}
+        onOpenRelease={(url) => void desktopApi.openExternal(url)}
+        onClose={() => setUpdateModalOpen(false)}
+      />
+    )}
     {logsOpen && <LogViewerModal onClose={() => setLogsOpen(false)} />}
     <ResourceSetup />
     {notice && <div role="status" className="retro-toast retro-glass-strong fixed bottom-[64px] left-3 right-3 z-50 flex items-center gap-3 overflow-hidden rounded-xl border p-3.5 text-xs shadow-lg md:bottom-4 md:left-auto md:right-4 md:max-w-md md:p-4"><span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-brand-orange" /><span className="retro-pop flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"><Check size={14} strokeWidth={2.5} /></span><p className="min-w-0 flex-1 break-words">{notice}</p><button aria-label={t('shell.closeNotice')} className={iconButton} onClick={() => setNotice(null)}><X size={14} /></button></div>}

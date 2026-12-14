@@ -229,7 +229,7 @@ export class AppUpdaterManager {
     this.initialTimer = setTimeout(() => {
       this.initialTimer = null;
       void this.checkForUpdates();
-    }, 6000);
+    }, 1500);
   }
 
   dispose(): void {
@@ -241,6 +241,9 @@ export class AppUpdaterManager {
 
   async checkForUpdates(): Promise<AppUpdateState> {
     if (!this.options.isPackaged) {
+      return this.getState();
+    }
+    if (this.state.status === 'checking' || this.state.status === 'downloading') {
       return this.getState();
     }
     try {
