@@ -234,7 +234,7 @@ export function SettingsPage() {
         title={t('settings.title')}
         description={t('settings.description')}
         icon={Settings2}
-        palette="coral"
+        palette="orange"
       />
       <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 sm:gap-5 lg:grid-cols-[192px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         <div

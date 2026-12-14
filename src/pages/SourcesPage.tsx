@@ -192,7 +192,7 @@ export function SourcesPage() {
         title={t('sources.title')}
         description={t('sources.description')}
         icon={Layers3}
-        palette="teal"
+        palette="orange"
         translucent
       >
         <div className="flex flex-wrap items-center gap-2">
