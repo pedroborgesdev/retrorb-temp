@@ -48,6 +48,21 @@ export interface AppUpdaterManagerOptions {
 
 const DEFAULT_RELEASES_URL = 'https://github.com/pedroborgesdev/retrorb-temp/releases';
 
+function formatUpdaterError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (/Cannot find latest(?:-linux)?\.yml/i.test(raw) && /\b404\b/.test(raw)) {
+    return 'A atualização mais recente ainda está sendo publicada para este sistema. Tente novamente em alguns minutos.';
+  }
+  const withoutStack = raw.split(/\s+at\s+\S+\s*\(/)[0] ?? raw;
+  const withoutHeaders = withoutStack.split(/\s*Headers:\s*\{/)[0] ?? withoutStack;
+  const firstLine = withoutHeaders
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)[0];
+  const cleaned = (firstLine || raw).replace(/\s+/g, ' ').trim();
+  return cleaned.length > 240 ? `${cleaned.slice(0, 237)}...` : cleaned;
+}
+
 function normalizeReleaseNotes(raw: unknown): string | null {
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
@@ -208,7 +223,7 @@ export class AppUpdaterManager {
       if (!this.options.isPackaged) return;
       this.updateState({
         status: 'error',
-        error: err instanceof Error ? err.message : String(err),
+        error: formatUpdaterError(err),
         lastCheckedAt: new Date().toISOString(),
       });
     });
@@ -251,7 +266,7 @@ export class AppUpdaterManager {
     } catch (err) {
       this.updateState({
         status: 'error',
-        error: err instanceof Error ? err.message : String(err),
+        error: formatUpdaterError(err),
         lastCheckedAt: new Date().toISOString(),
       });
     }
@@ -268,7 +283,7 @@ export class AppUpdaterManager {
     } catch (err) {
       this.updateState({
         status: 'error',
-        error: err instanceof Error ? err.message : String(err),
+        error: formatUpdaterError(err),
       });
     }
     return this.getState();

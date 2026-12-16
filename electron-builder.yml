@@ -1,6 +1,5 @@
 appId: com.retrorb.app
 productName: Retrorb
-executableName: retrorb
 directories:
   output: release
 files:
@@ -14,8 +13,9 @@ publish:
   provider: github
   owner: pedroborgesdev
   repo: retrorb-temp
-  releaseType: release
+  releaseType: draft
 linux:
+  executableName: retrorb
   extraResources:
     - from: api/bin/retrorb-api
       to: api/retrorb-api

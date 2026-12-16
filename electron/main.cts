@@ -13,11 +13,20 @@ type RetrorbPaths = ReturnType<typeof resolveRetrorbPaths>;
 const development = process.argv.includes('--dev');
 
 if (app.isPackaged) {
-  const legacyProfile = path.join(app.getPath('appData'), 'RetroOrb');
-  const currentProfile = app.getPath('userData');
-  if (legacyProfile !== currentProfile && fs.existsSync(legacyProfile) && !fs.existsSync(currentProfile)) {
+  const appDataDir = app.getPath('appData');
+  const lowerProfile = path.join(appDataDir, 'retrorb');
+  const legacyProfile = path.join(appDataDir, 'RetroOrb');
+  if (fs.existsSync(lowerProfile)) {
+    app.setPath('userData', lowerProfile);
+  } else if (fs.existsSync(legacyProfile)) {
     app.setPath('userData', legacyProfile);
+  } else {
+    app.setPath('userData', lowerProfile);
   }
+}
+app.setName('Retrorb');
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.retrorb.app');
 }
 const entry = development ? 'http://127.0.0.1:5173/' : pathToFileURL(path.join(__dirname, '../dist/index.html')).href;
 let window: BrowserWindow | null = null;

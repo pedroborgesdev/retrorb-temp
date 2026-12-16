@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { stampWindowsExecutable } from './stamp-win-exe.mjs';
 
 const options = new Map();
 for (const arg of process.argv.slice(2)) {
@@ -29,8 +30,14 @@ mkdirSync(binDir, { recursive: true });
 const binaryName = targetOS === 'windows' ? 'retrorb-api.exe' : 'retrorb-api';
 const outputPath = resolve(binDir, binaryName);
 
+const goArgs = ['build'];
+if (targetOS === 'windows') {
+  goArgs.push('-ldflags=-s -w -H=windowsgui');
+}
+goArgs.push('-o', outputPath, './cmd/server');
+
 console.log(`Compilando API para ${targetOS}/${targetArch}: ${outputPath}`);
-const res = spawnSync('go', ['build', '-o', outputPath, './cmd/server'], {
+const res = spawnSync('go', goArgs, {
   cwd: apiDir,
   stdio: 'inherit',
   env: { ...process.env, GOOS: targetOS, GOARCH: targetArch, CGO_ENABLED: '0' },
@@ -39,4 +46,14 @@ const res = spawnSync('go', ['build', '-o', outputPath, './cmd/server'], {
 if (res.status !== 0) {
   if (res.error) console.error(res.error.message);
   process.exit(res.status ?? 1);
+}
+
+if (targetOS === 'windows') {
+  await stampWindowsExecutable(outputPath, {
+    root,
+    description: 'Retrorb',
+    productName: 'Retrorb',
+    internalName: 'Retrorb',
+    originalFilename: binaryName,
+  });
 }

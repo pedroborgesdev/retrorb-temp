@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadAPIEnv } from './api-env.mjs';
+import { stampWindowsExecutable } from './stamp-win-exe.mjs';
 
 const root = process.cwd();
 const apiDir = resolve(root, 'api');
@@ -24,13 +25,27 @@ if (configuredBinary && existsSync(configuredBinary)) {
   command = configuredBinary;
 } else if (!usePrebuilt || !existsSync(defaultBinary)) {
   mkdirSync(binDir, { recursive: true });
-  const buildRes = spawnSync('go', ['build', '-o', defaultBinary, './cmd/server'], {
+  const goArgs = ['build'];
+  if (process.platform === 'win32') {
+    goArgs.push('-ldflags=-s -w');
+  }
+  goArgs.push('-o', defaultBinary, './cmd/server');
+  const buildRes = spawnSync('go', goArgs, {
     cwd: apiDir,
     stdio: 'inherit',
     env,
   });
   if (buildRes.status !== 0) {
     process.exit(buildRes.status ?? 1);
+  }
+  if (process.platform === 'win32') {
+    await stampWindowsExecutable(defaultBinary, {
+      root,
+      description: 'Retrorb',
+      productName: 'Retrorb',
+      internalName: 'Retrorb',
+      originalFilename: binaryName,
+    });
   }
 }
 
