@@ -339,7 +339,6 @@ func (c *CoreCatalog) seedDefaults() {
 	}{
 		{"Xbox 360", "Xbox 360 requires standalone emulator integration (e.g. Xenia), outside RetroArch's scope in this version."},
 		{"PlayStation 3", "PlayStation 3 requires a standalone emulator (e.g. RPCS3), not supported by RetroArch."},
-		{"PlayStation 4", "PlayStation 4 requires a dedicated standalone emulator."},
 		{"PlayStation Vita", "PlayStation Vita requires a standalone emulator (e.g. Vita3K)."},
 		{"Nintendo Wii U", "Nintendo Wii U requires a standalone emulator (e.g. Cemu) in this version."},
 		{"Xbox", "Original Xbox requires a standalone emulator (e.g. xemu)."},

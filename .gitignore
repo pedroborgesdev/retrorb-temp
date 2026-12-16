@@ -18,3 +18,4 @@ api/.env.local
 api/server
 emulators/
 .superpowers/
+packaging/windows/setup/ui-dist/

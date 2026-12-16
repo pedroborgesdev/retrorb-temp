@@ -57,12 +57,13 @@ func Open(dir string, maxThumbBytes int64) (*Store, error) {
 	}
 	conn.SetMaxOpenConns(2)
 	conn.SetMaxIdleConns(1)
+	conn.SetConnMaxIdleTime(2 * time.Minute)
 
 	for _, p := range []string{
 		"PRAGMA journal_mode=WAL;",
 		"PRAGMA synchronous=NORMAL;",
 		"PRAGMA busy_timeout=5000;",
-		"PRAGMA cache_size=-4096;",
+		"PRAGMA cache_size=-2048;",
 		"PRAGMA temp_store=FILE;",
 	} {
 		if _, err := conn.Exec(p); err != nil {

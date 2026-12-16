@@ -38,11 +38,11 @@ export function ResourceSetup() {
   const [error, setError] = useState<string | null>(null);
   const [completedThisSession, setCompletedThisSession] = useState(false);
   const launchbox = useQuery({ queryKey: ['resource', 'launchbox'], queryFn: ({ signal }) => resourcesApi.launchboxStatus(signal), enabled: desktopApi.available, retry: false });
-  const clam = useQuery({ queryKey: ['resource', 'clamav'], queryFn: ({ signal }) => resourcesApi.clamAVStatus(signal), enabled: desktopApi.available, retry: false });
-  const flare = useQuery({ queryKey: ['resource', 'flaresolverr'], queryFn: ({ signal }) => resourcesApi.flareSolverrStatus(signal), enabled: desktopApi.available, retry: false });
-  const ai = useQuery({ queryKey: LOCAL_AI_STATUS_KEY, queryFn: ({ signal }) => localAIApi.status(signal), enabled: desktopApi.available, retry: false });
-
   const needsSetup = !completedThisSession && (page !== 'welcome' || import.meta.env.VITE_ALWAYS_ONBOARDING || !complete || (!launchbox.isLoading && !launchbox.error && launchbox.data?.ready === false));
+  const clam = useQuery({ queryKey: ['resource', 'clamav'], queryFn: ({ signal }) => resourcesApi.clamAVStatus(signal), enabled: desktopApi.available && needsSetup, retry: false });
+  const flare = useQuery({ queryKey: ['resource', 'flaresolverr'], queryFn: ({ signal }) => resourcesApi.flareSolverrStatus(signal), enabled: desktopApi.available && needsSetup, retry: false });
+  const ai = useQuery({ queryKey: LOCAL_AI_STATUS_KEY, queryFn: ({ signal }) => localAIApi.status(signal), enabled: desktopApi.available && needsSetup, retry: false });
+
   if (!needsSetup || !desktopApi.available) return null;
 
   const report = (resource: SetupResource) => (value: ResourceOperationProgress) => setProgress((previous) => ({ ...previous, [resource]: value }));

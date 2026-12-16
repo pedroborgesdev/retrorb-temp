@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"retrorb/api/internal/domain"
 	"retrorb/api/internal/ports"
@@ -37,6 +38,11 @@ type FileRepository struct {
 	allowedHosts     map[string]string
 	providerMappings map[string][]domain.ConsoleProvider
 	aliases          map[string]string
+	runtimeGen       uint64
+	cachedCatalog    domain.ConsoleCatalog
+	cachedModTime    time.Time
+	cachedSize       int64
+	cachedValid      bool
 }
 
 func NewFileRepository(path string) *FileRepository {
@@ -109,12 +115,48 @@ func (r *FileRepository) UpdateRuntime(registry ports.ProviderRegistry, mappings
 	r.allowedHosts = hosts
 	r.aliases = catalogAliases(registry)
 	r.providerMappings = clonedMappings
+	r.runtimeGen++
+	r.cachedValid = false
+	r.cachedCatalog = domain.ConsoleCatalog{}
 	r.mu.Unlock()
+}
+
+func cloneConsoleCatalog(cat domain.ConsoleCatalog) domain.ConsoleCatalog {
+	if len(cat.Consoles) == 0 {
+		return domain.ConsoleCatalog{Consoles: append([]domain.ConsoleEntry(nil), cat.Consoles...)}
+	}
+	consoles := make([]domain.ConsoleEntry, len(cat.Consoles))
+	for i, entry := range cat.Consoles {
+		cloned := entry
+		if entry.Image != nil {
+			img := *entry.Image
+			cloned.Image = &img
+		}
+		if entry.CorrelativeNames != nil {
+			cloned.CorrelativeNames = append([]string(nil), entry.CorrelativeNames...)
+		}
+		if entry.Providers != nil {
+			provs := make([]domain.ConsoleProvider, len(entry.Providers))
+			for j, p := range entry.Providers {
+				provs[j] = cloneConsoleProvider(p)
+			}
+			cloned.Providers = provs
+		}
+		consoles[i] = cloned
+	}
+	return domain.ConsoleCatalog{Consoles: consoles}
 }
 
 func (r *FileRepository) Load() (domain.ConsoleCatalog, error) {
 	r.mu.RLock()
 	path := r.path
+	gen := r.runtimeGen
+	info, statErr := os.Stat(path)
+	if statErr == nil && r.cachedValid && info.ModTime().Equal(r.cachedModTime) && info.Size() == r.cachedSize {
+		cached := cloneConsoleCatalog(r.cachedCatalog)
+		r.mu.RUnlock()
+		return cached, nil
+	}
 	aliases := make(map[string]string, len(r.aliases))
 	for id, source := range r.aliases {
 		aliases[id] = source
@@ -133,6 +175,9 @@ func (r *FileRepository) Load() (domain.ConsoleCatalog, error) {
 	}
 	r.mu.RUnlock()
 
+	if statErr != nil {
+		return domain.ConsoleCatalog{}, domain.ServiceUnavailable("Could not load console catalog.", statErr)
+	}
 	if len(hosts) == 0 {
 		hosts = defaultAllowedProviders
 	}
@@ -153,7 +198,21 @@ func (r *FileRepository) Load() (domain.ConsoleCatalog, error) {
 	if err := applyCatalogAliases(&cat, aliases, hosts); err != nil {
 		return domain.ConsoleCatalog{}, err
 	}
-	return validateCatalogWithHosts(cat, hosts)
+	validated, err := validateCatalogWithHosts(cat, hosts)
+	if err != nil {
+		return domain.ConsoleCatalog{}, err
+	}
+
+	r.mu.Lock()
+	if r.runtimeGen == gen {
+		r.cachedCatalog = cloneConsoleCatalog(validated)
+		r.cachedModTime = info.ModTime()
+		r.cachedSize = info.Size()
+		r.cachedValid = true
+	}
+	r.mu.Unlock()
+
+	return validated, nil
 }
 
 func (r *FileRepository) ResolveConsole(name string) (domain.ConsoleEntry, error) {
@@ -193,15 +252,67 @@ func parseCatalogJSON(raw []byte) (domain.ConsoleCatalog, error) {
 	if err := json.Unmarshal(raw, &top); err != nil || len(top) != 1 {
 		return domain.ConsoleCatalog{}, domain.ServiceUnavailable("Console catalog has invalid structure.", err)
 	}
-	if _, ok := top["consoles"]; !ok {
+	consolesRaw, ok := top["consoles"]
+	if !ok {
 		return domain.ConsoleCatalog{}, domain.ServiceUnavailable("Console catalog has invalid structure.", nil)
 	}
 
-	var catalog domain.ConsoleCatalog
-	if err := json.Unmarshal(raw, &catalog); err != nil || catalog.Consoles == nil {
+	var names []string
+	if err := json.Unmarshal(consolesRaw, &names); err == nil && names != nil {
+		seen := make(map[string]struct{}, len(names))
+		consoles := make([]domain.ConsoleEntry, 0, len(names))
+		for _, rawName := range names {
+			trimmed := strings.TrimSpace(rawName)
+			if trimmed == "" {
+				return domain.ConsoleCatalog{}, domain.ServiceUnavailable("A catalog console entry has invalid values.", nil)
+			}
+			key := NormalizeName(trimmed)
+			if _, dup := seen[key]; dup {
+				return domain.ConsoleCatalog{}, domain.ServiceUnavailable(fmt.Sprintf("Duplicate console in catalog: %q.", trimmed), nil)
+			}
+			seen[key] = struct{}{}
+			consoles = append(consoles, domain.ConsoleEntry{
+				Name:             trimmed,
+				Image:            nil,
+				CorrelativeNames: []string{trimmed},
+				Providers:        []domain.ConsoleProvider{},
+			})
+		}
+		return domain.ConsoleCatalog{Consoles: consoles}, nil
+	}
+
+	var consoles []domain.ConsoleEntry
+	if err := json.Unmarshal(consolesRaw, &consoles); err != nil || consoles == nil {
 		return domain.ConsoleCatalog{}, domain.ServiceUnavailable("Console catalog has invalid structure.", err)
 	}
-	return catalog, nil
+	seen := make(map[string]struct{}, len(consoles))
+	for i := range consoles {
+		trimmed := strings.TrimSpace(consoles[i].Name)
+		if trimmed == "" {
+			return domain.ConsoleCatalog{}, domain.ServiceUnavailable("A catalog console entry has invalid values.", nil)
+		}
+		key := NormalizeName(trimmed)
+		if _, dup := seen[key]; dup {
+			return domain.ConsoleCatalog{}, domain.ServiceUnavailable(fmt.Sprintf("Duplicate console in catalog: %q.", trimmed), nil)
+		}
+		seen[key] = struct{}{}
+		consoles[i].Name = trimmed
+		if consoles[i].Image != nil {
+			img := strings.TrimSpace(*consoles[i].Image)
+			if img == "" {
+				consoles[i].Image = nil
+			} else {
+				consoles[i].Image = &img
+			}
+		}
+		if len(consoles[i].CorrelativeNames) == 0 {
+			consoles[i].CorrelativeNames = []string{trimmed}
+		}
+		if consoles[i].Providers == nil {
+			consoles[i].Providers = []domain.ConsoleProvider{}
+		}
+	}
+	return domain.ConsoleCatalog{Consoles: consoles}, nil
 }
 
 func validateCatalogWithHosts(catalog domain.ConsoleCatalog, allowedHosts map[string]string) (domain.ConsoleCatalog, error) {
@@ -265,6 +376,15 @@ func applyProviderMappings(catalog *domain.ConsoleCatalog, mappings map[string][
 		for _, existing := range entry.Providers {
 			seen[existing.Name] = struct{}{}
 		}
+		seenAliases := make(map[string]struct{}, len(entry.CorrelativeNames)+len(mappings[canonical])+1)
+		if key := NormalizeName(entry.Name); key != "" {
+			seenAliases[key] = struct{}{}
+		}
+		for _, alias := range entry.CorrelativeNames {
+			if key := NormalizeName(alias); key != "" {
+				seenAliases[key] = struct{}{}
+			}
+		}
 		for _, prov := range mappings[canonical] {
 			if _, exists := seen[prov.Name]; exists {
 				return domain.ServiceUnavailable(
@@ -274,6 +394,14 @@ func applyProviderMappings(catalog *domain.ConsoleCatalog, mappings map[string][
 			}
 			seen[prov.Name] = struct{}{}
 			entry.Providers = append(entry.Providers, cloneConsoleProvider(prov))
+			if alias := strings.TrimSpace(prov.ConsoleName); alias != "" {
+				if key := NormalizeName(alias); key != "" {
+					if _, hasAlias := seenAliases[key]; !hasAlias {
+						seenAliases[key] = struct{}{}
+						entry.CorrelativeNames = append(entry.CorrelativeNames, alias)
+					}
+				}
+			}
 		}
 	}
 	return nil

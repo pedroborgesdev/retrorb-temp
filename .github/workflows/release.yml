@@ -65,10 +65,29 @@ jobs:
       - name: Build frontend and Electron
         run: npm run build:app
 
-      - name: Package & upload to GitHub Draft Release
+      - name: Package & upload Linux to GitHub Draft Release
+        if: matrix.api_platform == 'linux'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder ${{ matrix.platform_flag }} --x64 --config electron-builder.yml --publish always
+        run: npx electron-builder --linux --x64 --config electron-builder.yml --publish always
+
+      - name: Package Windows Setup & manifest
+        if: matrix.api_platform == 'windows'
+        shell: bash
+        run: |
+          npx electron-builder --win --x64 --config electron-builder.yml --publish never
+          npm run build:installer
+          node scripts/generate-win-manifest.mjs
+
+      - name: Upload Windows artifacts to GitHub Draft Release
+        if: matrix.api_platform == 'windows' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          gh release upload "$TAG" "release/retrorb_setup_${VERSION}_x64.exe" release/win-update-manifest.json --clobber
 
   publish:
     name: Publish GitHub Release

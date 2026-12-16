@@ -151,12 +151,6 @@ func buildAppWithLogStore(cfg config.Config, logger *slog.Logger, logStore *appl
 		}
 	}
 	consoleLogoResolver := application.NewConsoleLogoResolver(nil, localCache, cfg.GitHubToken, logger)
-	var cancelWarmup context.CancelFunc
-	if localCache != nil {
-		var warmupCtx context.Context
-		warmupCtx, cancelWarmup = context.WithCancel(context.Background())
-		go consoleLogoResolver.Warmup(warmupCtx)
-	}
 	consoleSvc := application.NewConsoleServiceWithRegistry(catalogRepo, registry).
 		WithLogoResolver(consoleLogoResolver)
 	providerSvc := application.NewProviderService(defRegistry).WithLogger(logger).WithRuntime(captchaRuntime).WithManagement(
@@ -258,9 +252,6 @@ func buildAppWithLogStore(cfg config.Config, logger *slog.Logger, logStore *appl
 	})
 
 	cleanup := func() error {
-		if cancelWarmup != nil {
-			cancelWarmup()
-		}
 		var firstErr error
 		if err := localAI.Close(); err != nil {
 			firstErr = err
@@ -297,7 +288,10 @@ func buildAppWithLogStore(cfg config.Config, logger *slog.Logger, logStore *appl
 
 func main() {
 	if os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(256 << 20)
+		debug.SetMemoryLimit(128 << 20)
+	}
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(50)
 	}
 	cfg := config.Load()
 	consoleHandler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})

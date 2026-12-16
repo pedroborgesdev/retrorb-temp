@@ -15,7 +15,7 @@ import (
 const (
 	defaultLogFilename   = "retrorb.log"
 	defaultMaxFileBytes  = 10 << 20
-	defaultRingCapacity  = 2000
+	defaultRingCapacity  = 500
 	defaultQueryLimit    = 500
 	maxQueryLimit        = 2000
 	maxLoadScanLineBytes = 1024 * 1024
@@ -329,6 +329,7 @@ func (s *Store) Clear() error {
 		s.file = nil
 	}
 	_ = os.Remove(s.filePath + ".1")
+	clear(s.ring)
 	s.ring = s.ring[:0]
 	s.fileSize = 0
 

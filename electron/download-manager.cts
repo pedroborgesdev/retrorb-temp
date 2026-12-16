@@ -51,6 +51,9 @@ function parseContentRange(header) {
   };
 }
 
+const PROGRESS_EMIT_INTERVAL_MS = 100;
+const MAX_COMPLETED_TASKS = 50;
+
 export class DownloadManager {
   tasks = new Map();
   reservations = new Map();
@@ -71,6 +74,21 @@ export class DownloadManager {
   emit(task) {
     const snapshot = { ...task };
     for (const listener of this.listeners) listener(snapshot);
+  }
+
+  pruneCompletedTasks() {
+    let completedCount = 0;
+    for (const task of this.tasks.values()) {
+      if (task.status === 'completed') completedCount += 1;
+    }
+    if (completedCount <= MAX_COMPLETED_TASKS) return;
+    for (const [id, task] of this.tasks) {
+      if (task.status === 'completed') {
+        this.tasks.delete(id);
+        completedCount -= 1;
+        if (completedCount <= MAX_COMPLETED_TASKS) break;
+      }
+    }
   }
 
   async reserve(filename, id, targetDir = this.options.root) {
@@ -230,13 +248,18 @@ export class DownloadManager {
         task.totalBytes = length && /^\d+$/.test(length) ? Number(length) : null;
       }
       const reader = response.body.getReader();
+      let lastProgressEmit = 0;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         if (active.controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
         await file.write(value);
         task.receivedBytes += value.byteLength;
-        this.emit(task);
+        const now = Date.now();
+        if (now - lastProgressEmit >= PROGRESS_EMIT_INTERVAL_MS) {
+          lastProgressEmit = now;
+          this.emit(task);
+        }
       }
       if (task.totalBytes !== null && task.receivedBytes > task.totalBytes) {
         await file.close();
@@ -259,6 +282,7 @@ export class DownloadManager {
       task.destination = active.finalPath;
       this.active.delete(task.id);
       this.running.delete(task.id);
+      this.pruneCompletedTasks();
       this.emit(task);
     } catch (error) {
       await file?.close().catch(() => undefined);

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	defaultWorkers     = 2
+	defaultWorkers     = 1
 	defaultQueueBuffer = 128
 	scanCacheNamespace = "antivirus_scan"
 	scanCacheTTL       = 30 * 24 * time.Hour
@@ -104,8 +104,15 @@ func (m *Manager) EnqueueScan(req ports.AntivirusScanRequest) {
 	select {
 	case m.queue <- req:
 	default:
-
-		go m.executeRequest(req)
+		go func(r ports.AntivirusScanRequest) {
+			select {
+			case m.queue <- r:
+			case <-m.ctx.Done():
+				m.mu.Lock()
+				delete(m.pending, r.FilePath)
+				m.mu.Unlock()
+			}
+		}(req)
 	}
 }
 

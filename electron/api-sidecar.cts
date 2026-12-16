@@ -69,7 +69,8 @@ export class ApiSidecar {
       RETRORB_LOGS_DIR: this.paths.logsDir,
       PROVIDER_MANIFEST_DIR: this.paths.pluginsDir,
       CONSOLE_CATALOG_PATH: this.paths.catalogPath,
-      GOMEMLIMIT: process.env.GOMEMLIMIT || '256MiB',
+      GOMEMLIMIT: process.env.GOMEMLIMIT || '128MiB',
+      GOGC: process.env.GOGC || '50',
       CORS_ORIGINS: process.env.CORS_ORIGINS || 'null,file://,http://127.0.0.1:5173,http://localhost:5173',
     };
 

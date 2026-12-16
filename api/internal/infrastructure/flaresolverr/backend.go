@@ -30,12 +30,19 @@ type Options struct {
 	Address        string
 	SolveTimeout   time.Duration
 	StartupTimeout time.Duration
+	IdleTimeout    time.Duration
 	Resolver       ports.IPResolver
 	Logger         *slog.Logger
 }
 
 func (o Options) jobTimeout() time.Duration {
 	return 2 * (o.solveTimeout() + o.startupTimeout() + 20*time.Second)
+}
+func (o Options) idleTimeout() time.Duration {
+	if o.IdleTimeout > 0 {
+		return o.IdleTimeout
+	}
+	return 3 * time.Minute
 }
 func (o Options) solveTimeout() time.Duration {
 	if o.SolveTimeout > 0 {

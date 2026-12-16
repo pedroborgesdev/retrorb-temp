@@ -44,6 +44,28 @@ export function useImageBundle(requests: ImageBundleRequest[]): {
   );
   const requestsKey = uncachedRequests.map((item) => item.key).join('\n');
 
+  useEffect(() => {
+    const activeKeys = new Set(uniqueRequests.map((item) => item.key));
+    setResolved((prev) => {
+      let changed = false;
+      const next: Record<string, string> = {};
+      for (const key of Object.keys(prev)) {
+        if (activeKeys.has(key)) next[key] = prev[key];
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+    setFailed((prev) => {
+      let changed = false;
+      const next: Record<string, true> = {};
+      for (const key of Object.keys(prev)) {
+        if (activeKeys.has(key)) next[key] = prev[key];
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [uniqueRequests]);
+
   const queuedKeySet = useMemo(() => {
     const set = new Set<string>();
     for (const item of uncachedRequests) {

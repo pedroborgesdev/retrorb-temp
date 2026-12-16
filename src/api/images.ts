@@ -34,10 +34,10 @@ interface ImageBatchResponseItem {
 
 export const MAX_IMAGE_BUNDLE_ITEMS = 24;
 export const HOVER_PREFETCH_DELAY_MS = 120;
-export const HOVER_PREFETCH_MAX_SCREENSHOTS = 4;
+export const HOVER_PREFETCH_MAX_SCREENSHOTS = 1;
 
-const MAX_CACHE_ENTRIES = 60;
-const MAX_MEDIA_CACHE_ENTRIES = 60;
+const MAX_CACHE_ENTRIES = 24;
+const MAX_MEDIA_CACHE_ENTRIES = 32;
 const ALLOWED_MIME_RE = /^image\/(png|jpeg|jpg|webp|gif|avif)$/i;
 
 const bundleCache = new Map<string, string>();

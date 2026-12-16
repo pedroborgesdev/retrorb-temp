@@ -654,10 +654,11 @@ export function AppShell() {
     };
   }, [syncServerTasks]);
 
+  const hasActiveServerTasks = tasks.some(
+    (task) => task.platform === 'web' && (task.status === 'queued' || task.status === 'downloading' || task.status === 'scanning'),
+  );
+
   useEffect(() => {
-    const hasActiveServerTasks = tasks.some(
-      (task) => task.platform === 'web' && (task.status === 'queued' || task.status === 'downloading' || task.status === 'scanning'),
-    );
     if (!hasActiveServerTasks) return;
 
     let cancelled = false;
@@ -710,7 +711,7 @@ export function AppShell() {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
     };
-  }, [tasks, syncServerTasks, queryClient, setNotice]);
+  }, [hasActiveServerTasks, syncServerTasks, queryClient, setNotice]);
 
   useLayoutEffect(() => {
     syncAnimationsAttribute(preferences.animationsEnabled);

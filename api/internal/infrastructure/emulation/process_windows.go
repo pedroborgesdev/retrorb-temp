@@ -36,7 +36,12 @@ func requestGracefulProcessStop(cmd *exec.Cmd) error {
 		return nil
 	}
 
-	return exec.Command("taskkill", "/PID", strconv.Itoa(cmd.Process.Pid)).Run()
+	killCmd := exec.Command("taskkill", "/PID", strconv.Itoa(cmd.Process.Pid))
+	killCmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:    true,
+		CreationFlags: 0x08000000,
+	}
+	return killCmd.Run()
 }
 
 func forceKillProcess(cmd *exec.Cmd) error {
@@ -166,7 +171,10 @@ func prepareShortLaunchDir(gameDir string) (string, func()) {
 	_ = os.Remove(linkPath)
 
 	cmd := exec.Command("cmd", "/c", "mklink", "/J", linkPath, absTarget)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:    true,
+		CreationFlags: 0x08000000,
+	}
 	if err := cmd.Run(); err != nil {
 		return shortDir, nil
 	}

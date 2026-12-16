@@ -9,6 +9,10 @@ import (
 	"image/png"
 )
 
+const maxDecodePixels int64 = 25_000_000
+
+var imageDecodeSem = make(chan struct{}, 2)
+
 func NormalizeThumbWidth(w int) int {
 	switch {
 	case w <= 0:
@@ -30,6 +34,13 @@ func ResizeThumbnail(raw []byte, contentType string, targetWidth int, quality in
 	if targetWidth <= 0 || len(raw) == 0 {
 		return raw, contentType, false
 	}
+
+	cfg, _, cfgErr := image.DecodeConfig(bytes.NewReader(raw))
+	if cfgErr != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxDecodePixels {
+		return raw, contentType, false
+	}
+	imageDecodeSem <- struct{}{}
+	defer func() { <-imageDecodeSem }()
 
 	src, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {

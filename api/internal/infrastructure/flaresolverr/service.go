@@ -33,21 +33,35 @@ type result struct {
 }
 
 type Service struct {
-	backend   backend
-	queue     chan job
-	ctx       context.Context
-	cancel    context.CancelFunc
-	done      chan struct{}
-	startOnce sync.Once
-	closeOnce sync.Once
-	timeout   time.Duration
-	closeErr  error
+	backend     backend
+	queue       chan job
+	ctx         context.Context
+	cancel      context.CancelFunc
+	done        chan struct{}
+	startOnce   sync.Once
+	closeOnce   sync.Once
+	timeout     time.Duration
+	idleTimeout time.Duration
+	closeErr    error
 }
 
-func New(opts Options) *Service { return newService(newManagedBackend(opts), 64, opts.jobTimeout()) }
+func New(opts Options) *Service {
+	return newServiceWithIdle(newManagedBackend(opts), 64, opts.jobTimeout(), opts.idleTimeout())
+}
 func newService(b backend, capacity int, timeout time.Duration) *Service {
+	return newServiceWithIdle(b, capacity, timeout, 0)
+}
+func newServiceWithIdle(b backend, capacity int, timeout time.Duration, idleTimeout time.Duration) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{backend: b, queue: make(chan job, capacity), ctx: ctx, cancel: cancel, done: make(chan struct{}), timeout: timeout}
+	return &Service{
+		backend:     b,
+		queue:       make(chan job, capacity),
+		ctx:         ctx,
+		cancel:      cancel,
+		done:        make(chan struct{}),
+		timeout:     timeout,
+		idleTimeout: idleTimeout,
+	}
 }
 func (s *Service) startWorker()                    { s.startOnce.Do(func() { go s.run() }) }
 func (s *Service) Start(ctx context.Context) error { _, err := s.submit(ctx, ""); return err }
@@ -83,6 +97,31 @@ func (s *Service) submit(ctx context.Context, target string) (ports.BrowserSessi
 func (s *Service) run() {
 	defer close(s.done)
 	defer func() { s.closeErr = s.backend.Close() }()
+
+	active := false
+	var idleTimer *time.Timer
+	var idleCh <-chan time.Time
+	stopIdle := func() {
+		if idleTimer != nil {
+			if !idleTimer.Stop() {
+				select {
+				case <-idleTimer.C:
+				default:
+				}
+			}
+			idleTimer = nil
+		}
+		idleCh = nil
+	}
+	armIdle := func() {
+		if active && s.idleTimeout > 0 {
+			stopIdle()
+			idleTimer = time.NewTimer(s.idleTimeout)
+			idleCh = idleTimer.C
+		}
+	}
+	defer stopIdle()
+
 	for {
 		select {
 		case <-s.ctx.Done():
@@ -92,13 +131,23 @@ func (s *Service) run() {
 		select {
 		case <-s.ctx.Done():
 			return
+		case <-idleCh:
+			idleTimer = nil
+			idleCh = nil
+			if active {
+				_ = s.backend.Close()
+				active = false
+			}
 		case j := <-s.queue:
+			stopIdle()
 			if j.stop {
 				j.result <- result{err: s.backend.Close()}
+				active = false
 				continue
 			}
 			if err := j.ctx.Err(); err != nil {
 				j.result <- result{err: err}
+				armIdle()
 				continue
 			}
 
@@ -107,10 +156,13 @@ func (s *Service) run() {
 			for attempt := 0; attempt < 2; attempt++ {
 				if err := s.backend.Start(ctx); err != nil {
 					r.err = err
-				} else if j.url != "" {
-					r.session, r.err = s.backend.Solve(ctx, j.url)
 				} else {
-					r.err = nil
+					active = true
+					if j.url != "" {
+						r.session, r.err = s.backend.Solve(ctx, j.url)
+					} else {
+						r.err = nil
+					}
 				}
 				recovery, ok := s.backend.(interface{ CanRetry() bool })
 				if r.err == nil || j.ctx.Err() != nil || ctx.Err() != nil || !ok || !recovery.CanRetry() {
@@ -122,6 +174,7 @@ func (s *Service) run() {
 				r.err = fmt.Errorf("flaresolverr: %w", r.err)
 			}
 			j.result <- r
+			armIdle()
 		}
 	}
 }

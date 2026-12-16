@@ -32,16 +32,19 @@ func (s *ConsoleService) ListConsoles(ctx context.Context) (domain.ConsoleCatalo
 		return domain.ConsoleCatalog{}, err
 	}
 	if s.registry != nil {
-		filtered := make([]domain.ConsoleEntry, len(cat.Consoles))
-		for i, entry := range cat.Consoles {
+		filtered := make([]domain.ConsoleEntry, 0, len(cat.Consoles))
+		for _, entry := range cat.Consoles {
 			activeProviders := make([]domain.ConsoleProvider, 0, len(entry.Providers))
 			for _, prov := range entry.Providers {
 				if _, ok := s.registry.Get(prov.Name); ok {
 					activeProviders = append(activeProviders, prov)
 				}
 			}
+			if len(activeProviders) == 0 {
+				continue
+			}
 			entry.Providers = activeProviders
-			filtered[i] = entry
+			filtered = append(filtered, entry)
 		}
 		cat.Consoles = filtered
 	}

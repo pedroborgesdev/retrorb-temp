@@ -79,6 +79,11 @@ export function useFlipList(
     return () => observer.disconnect();
   }, [containerRef, enabled, animationsEnabled, resetKey]);
 
+  useEffect(() => () => {
+    cancelAllAnimations(activeAnimsRef.current);
+    prevRectsRef.current.clear();
+  }, []);
+
   useIsomorphicLayoutEffect(() => {
     const container = containerRef.current;
     if (!enabled || !container) {

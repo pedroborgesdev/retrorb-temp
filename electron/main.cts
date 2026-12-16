@@ -89,6 +89,7 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       backgroundThrottling: true,
+      spellcheck: false,
     },
   });
   let lastZoomFactor = 1;
@@ -142,6 +143,10 @@ function createWindow() {
 }
 
 app.commandLine.appendSwitch('disk-cache-size', String(64 * 1024 * 1024));
+app.commandLine.appendSwitch(
+  'disable-features',
+  'Translate,MediaRouter,AutofillServerCommunication,HardwareMediaKeyHandling',
+);
 
 app.whenReady().then(async () => {
   const paths = resolveRetrorbPaths({
@@ -178,6 +183,8 @@ app.whenReady().then(async () => {
     stopSidecar: async () => {
       if (sidecar) await sidecar.stop();
     },
+    fetcher: (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => net.fetch(url, init),
+    quitApp: () => app.quit(),
   });
   updater.subscribe((state) => {
     if (window && !window.isDestroyed()) window.webContents.send('updater:changed', state);

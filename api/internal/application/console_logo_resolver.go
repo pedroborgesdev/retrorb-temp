@@ -27,7 +27,7 @@ const (
 	consoleLogosCacheNamespace = "console_logos"
 	consoleLogosCacheKey       = "github_catalog_v1"
 	consoleLogosCacheTTL       = 14 * 24 * time.Hour
-	consoleLogosMemTTL         = 10 * time.Minute
+	consoleLogosMemTTL         = 2 * time.Minute
 	consoleLogosRetryCooldown  = 5 * time.Minute
 	consoleLogosRequestTimeout = 5 * time.Second
 	consoleLogosMinScore       = 85.0
@@ -122,7 +122,6 @@ var consoleLogoAliasGroups = [][]string{
 	{"Sony PlayStation", "PlayStation", "PlayStation 1", "PS1", "PSX", "Sony PlayStation 1"},
 	{"Sony PlayStation 2", "PlayStation 2", "PS2"},
 	{"Sony PlayStation 3", "PlayStation 3", "PS3"},
-	{"Sony PlayStation 4", "PlayStation 4", "PS4"},
 	{"Sony PlayStation 5", "PlayStation 5", "PS5"},
 	{"Sony PSP", "PlayStation Portable", "PSP"},
 	{"Sony PlayStation Vita", "PlayStation Vita", "PS Vita", "PSVita", "PSV"},
@@ -131,8 +130,6 @@ var consoleLogoAliasGroups = [][]string{
 	{"Microsoft Xbox", "Xbox", "Xbox Original", "Original Xbox", "Xbox Classic"},
 	{"Microsoft Xbox 360", "Xbox 360"},
 	{"Microsoft Xbox One", "Xbox One"},
-	{"Microsoft Xbox Series X", "Xbox Series X"},
-	{"Microsoft Xbox Series S", "Xbox Series S"},
 	{"Sega SG-1000", "SG-1000", "SG1000"},
 	{"Sega Master System", "Master System", "SMS"},
 	{"Sega Genesis", "Genesis", "Sega Mega Drive", "Mega Drive"},
@@ -223,11 +220,12 @@ type ConsoleLogoResolver struct {
 	rawBaseURL  string
 	logger      *slog.Logger
 
-	sf           cache.SingleFlight[[][]indexedConsoleLogo]
-	mu           sync.RWMutex
-	memRepos     [][]indexedConsoleLogo
-	memExpiresAt time.Time
-	retryAfter   time.Time
+	sf            cache.SingleFlight[[][]indexedConsoleLogo]
+	mu            sync.RWMutex
+	memRepos      [][]indexedConsoleLogo
+	memExpiresAt  time.Time
+	memEvictTimer *time.Timer
+	retryAfter    time.Time
 }
 
 func NewConsoleLogoResolver(
@@ -253,11 +251,30 @@ func NewConsoleLogoResolver(
 	}
 }
 
+func (r *ConsoleLogoResolver) scheduleMemEvictLocked() {
+	if r.memEvictTimer != nil {
+		r.memEvictTimer.Stop()
+	}
+	r.memEvictTimer = time.AfterFunc(consoleLogosMemTTL, func() {
+		r.mu.Lock()
+		if len(r.memRepos) > 0 && !time.Now().Before(r.memExpiresAt) {
+			r.memRepos = nil
+			r.memExpiresAt = time.Time{}
+			r.memEvictTimer = nil
+		}
+		r.mu.Unlock()
+	})
+}
+
 func (r *ConsoleLogoResolver) ClearCache() {
 	if r == nil {
 		return
 	}
 	r.mu.Lock()
+	if r.memEvictTimer != nil {
+		r.memEvictTimer.Stop()
+		r.memEvictTimer = nil
+	}
 	r.memRepos = nil
 	r.memExpiresAt = time.Time{}
 	r.retryAfter = time.Time{}
@@ -282,12 +299,9 @@ func (r *ConsoleLogoResolver) ResolveCatalog(ctx context.Context, consoles []dom
 		return
 	}
 	for i := range consoles {
-		matched := r.matchConsole(consoles[i], repos)
-		if matched != "" {
+		if matched := r.matchConsole(consoles[i], repos); matched != "" {
 			u := matched
 			consoles[i].Image = &u
-		} else {
-			consoles[i].Image = nil
 		}
 	}
 }
@@ -319,6 +333,7 @@ func (r *ConsoleLogoResolver) loadCatalog(ctx context.Context) ([][]indexedConso
 			r.mu.Lock()
 			r.memRepos = cached.Repos
 			r.memExpiresAt = time.Now().Add(consoleLogosMemTTL)
+			r.scheduleMemEvictLocked()
 			r.retryAfter = time.Time{}
 			r.mu.Unlock()
 			return cached.Repos, true
@@ -375,6 +390,7 @@ func (r *ConsoleLogoResolver) loadCatalog(ctx context.Context) ([][]indexedConso
 		r.mu.Lock()
 		r.memRepos = collected
 		r.memExpiresAt = time.Now().Add(consoleLogosMemTTL)
+		r.scheduleMemEvictLocked()
 		r.retryAfter = time.Time{}
 		r.mu.Unlock()
 		return collected, nil
@@ -588,7 +604,17 @@ func (r *ConsoleLogoResolver) fetchRepoPNGs(ctx context.Context, src ConsoleLogo
 	if treeErr == nil {
 		return items, nil
 	}
-	return r.fetchRepoPNGsViaContents(ctx, src)
+	contentsItems, contentsErr := r.fetchRepoPNGsViaContents(ctx, src)
+	if contentsErr == nil && len(contentsItems) > 0 {
+		return contentsItems, nil
+	}
+	if len(items) > 0 {
+		return items, nil
+	}
+	if contentsErr != nil {
+		return nil, contentsErr
+	}
+	return contentsItems, nil
 }
 
 type githubTreeResponse struct {
@@ -609,9 +635,6 @@ func (r *ConsoleLogoResolver) fetchRepoPNGsViaTree(ctx context.Context, src Cons
 	var payload githubTreeResponse
 	if err := r.githubGetJSON(ctx, endpoint, &payload); err != nil {
 		return nil, err
-	}
-	if payload.Truncated {
-		return nil, fmt.Errorf("github git tree response truncated")
 	}
 
 	folder := strings.Trim(src.Folder, "/")
@@ -642,6 +665,9 @@ func (r *ConsoleLogoResolver) fetchRepoPNGsViaTree(ctx context.Context, src Cons
 		})
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].Path < results[j].Path })
+	if payload.Truncated {
+		return results, fmt.Errorf("github git tree response truncated")
+	}
 	return results, nil
 }
 

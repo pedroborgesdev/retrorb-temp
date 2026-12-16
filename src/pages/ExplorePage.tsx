@@ -5,7 +5,7 @@ import { Compass, Gamepad2, Layers3, LoaderCircle, Search, SlidersHorizontal, Sp
 import definitiveWallpaperUrl from '../assets/wallpapers/definitive.png';
 import { catalogApi } from '../api/catalog';
 import type { CatalogItem, SearchResult, Source } from '../types/contracts';
-import { useCatalog, useConsoles, type SourceQuery } from '../hooks/useCatalog';
+import { filterConsolesBySources, useCatalog, useConsoles, type SourceQuery } from '../hooks/useCatalog';
 import { useProviders } from '../hooks/useProviders';
 import { useLibrary } from '../store/useLibrary';
 import { filterAndSort, type Sort } from '../lib/format';
@@ -430,12 +430,17 @@ export function ExplorePage() {
   const query = (params.get('q') || '').trim();
   const catalog = useConsoles();
   const consoleName = params.get('console') || '';
-  const consoleEntry = catalog.data?.consoles.find((entry) => entry.name === consoleName);
   const { providers, sourceIds, operationalSourceIds, getLabel, getThemeTokens } = useProviders();
   const enabledPrefs = useLibrary((s) => s.preferences.enabledSources);
+  const knownSources = useLibrary((s) => s.preferences.knownSources);
   const enabled = operationalSourceIds.filter((source) => enabledPrefs.includes(source));
   const sourceParam = params.get('source');
   const selectedSources = parseSourceFilter(sourceParam, enabled, sourceIds);
+  const consoles = filterConsolesBySources(
+    catalog.data?.consoles,
+    knownSources !== undefined ? selectedSources : null,
+  );
+  const consoleEntry = consoles.find((entry) => entry.name === consoleName);
   const results = useCatalog(query, selectedSources, consoleName, consoleEntry?.providers.map((provider) => provider.name));
   const recents = useLibrary((s) => s.recents);
   const exploreGrouping = useLibrary((s) => s.preferences.exploreGrouping);
@@ -447,7 +452,6 @@ export function ExplorePage() {
   }
   const visibleCountFor = (count: number) => (count >= EXPLORE_MAX_ITEMS ? EXPLORE_MAX_ITEMS - 1 : count);
   const allCount = results.reduce((sum, result) => sum + (result.isReady ? visibleCountFor(result.items.length) : 0), 0);
-  const consoles = catalog.data?.consoles ?? [];
   const quickConsoles = popularConsoles.flatMap((name) => consoles.find((entry) => entry.name === name) ?? []);
   const quickPick = (quickConsoles.length ? quickConsoles : consoles).slice(0, 6);
   function setConsole(name: string) {

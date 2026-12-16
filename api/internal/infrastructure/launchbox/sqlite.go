@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -20,12 +21,13 @@ func OpenDB(path string) (*sql.DB, error) {
 	}
 	conn.SetMaxOpenConns(2)
 	conn.SetMaxIdleConns(1)
+	conn.SetConnMaxIdleTime(2 * time.Minute)
 
 	pragmas := []string{
 		"PRAGMA journal_mode=WAL;",
 		"PRAGMA synchronous=NORMAL;",
 		"PRAGMA busy_timeout=5000;",
-		"PRAGMA cache_size=-16384;",
+		"PRAGMA cache_size=-4096;",
 		"PRAGMA temp_store=FILE;",
 	}
 	for _, p := range pragmas {

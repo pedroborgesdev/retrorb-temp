@@ -1,6 +1,29 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { autoUpdater } from 'electron-updater';
+import {
+  compareSemver,
+  downloadWindowsUpdateSetup,
+  fetchWindowsManifest,
+  spawnWindowsUpdaterAndQuit,
+} from './win-updater.cjs';
+
+export interface WindowsUpdateManifest {
+  version: string;
+  tag: string;
+  releaseDate: string;
+  releaseNotes?: string;
+  setupName: string;
+  setupUrl: string;
+  setupSha512: string;
+  setupSize: number;
+}
+
+export type WindowsFetcher = (
+  url: string,
+  init?: { headers?: Record<string, string>; signal?: AbortSignal },
+) => Promise<Response>;
 
 export type UpdateChannel = 'stable' | 'beta';
 
@@ -44,13 +67,16 @@ export interface AppUpdaterManagerOptions {
   hasActiveDownloads: () => boolean;
   isGameRunning: () => Promise<boolean>;
   stopSidecar: () => Promise<void>;
+  fetcher?: WindowsFetcher;
+  quitApp?: () => void;
+  installDir?: string;
 }
 
 const DEFAULT_RELEASES_URL = 'https://github.com/pedroborgesdev/retrorb-temp/releases';
 
 function formatUpdaterError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
-  if (/Cannot find latest(?:-linux)?\.yml/i.test(raw) && /\b404\b/.test(raw)) {
+  if (/Cannot find (?:latest(?:-linux)?\.yml|win-update-manifest\.json)/i.test(raw) && /\b404\b/.test(raw)) {
     return 'A atualização mais recente ainda está sendo publicada para este sistema. Tente novamente em alguns minutos.';
   }
   const withoutStack = raw.split(/\s+at\s+\S+\s*\(/)[0] ?? raw;
@@ -87,9 +113,12 @@ export class AppUpdaterManager {
   private readonly options: AppUpdaterManagerOptions;
   private readonly configPath: string;
   private readonly listeners = new Set<(state: AppUpdateState) => void>();
+  private readonly useWinCustomUpdater = process.platform === 'win32';
   private state: AppUpdateState;
   private initialTimer: ReturnType<typeof setTimeout> | null = null;
   private installing = false;
+  private winManifest: WindowsUpdateManifest | null = null;
+  private winSetupPath: string | null = null;
 
   constructor(options: AppUpdaterManagerOptions) {
     this.options = options;
@@ -120,12 +149,13 @@ export class AppUpdaterManager {
       unsupportedReason,
     };
 
-    autoUpdater.autoDownload = false;
-    autoUpdater.autoInstallOnAppQuit = false;
-    autoUpdater.allowPrerelease = channel === 'beta';
-    autoUpdater.allowDowngrade = false;
-
-    this.registerListeners();
+    if (!this.useWinCustomUpdater) {
+      autoUpdater.autoDownload = false;
+      autoUpdater.autoInstallOnAppQuit = false;
+      autoUpdater.allowPrerelease = channel === 'beta';
+      autoUpdater.allowDowngrade = false;
+      this.registerListeners();
+    }
   }
 
   private loadChannel(): UpdateChannel {
@@ -261,6 +291,48 @@ export class AppUpdaterManager {
     if (this.state.status === 'checking' || this.state.status === 'downloading') {
       return this.getState();
     }
+    if (this.useWinCustomUpdater) {
+      const fetcher: WindowsFetcher = this.options.fetcher ?? ((url, init) => fetch(url, init));
+      this.updateState({ status: 'checking', error: null });
+      try {
+        const manifest = await fetchWindowsManifest({ channel: this.state.channel, fetcher });
+        if (compareSemver(manifest.version, this.options.currentVersion) > 0) {
+          this.winManifest = manifest;
+          this.winSetupPath = null;
+          this.updateState({
+            status: 'available',
+            availableVersion: manifest.version,
+            releaseNotes: manifest.releaseNotes ?? null,
+            releaseUrl: `${DEFAULT_RELEASES_URL}/tag/v${manifest.version.replace(/^v/i, '')}`,
+            progressPercent: 0,
+            transferredBytes: 0,
+            totalBytes: manifest.setupSize,
+            error: null,
+            lastCheckedAt: new Date().toISOString(),
+          });
+        } else {
+          this.winManifest = null;
+          this.updateState({
+            status: 'not-available',
+            availableVersion: null,
+            releaseNotes: null,
+            progressPercent: 0,
+            transferredBytes: 0,
+            totalBytes: 0,
+            error: null,
+            lastCheckedAt: new Date().toISOString(),
+          });
+        }
+      } catch (err) {
+        this.updateState({
+          status: 'error',
+          error: formatUpdaterError(err),
+          lastCheckedAt: new Date().toISOString(),
+        });
+      }
+      return this.getState();
+    }
+
     try {
       await autoUpdater.checkForUpdates();
     } catch (err) {
@@ -277,6 +349,44 @@ export class AppUpdaterManager {
     if (!this.options.isPackaged || !this.state.canInstall) {
       return this.getState();
     }
+    if (this.useWinCustomUpdater) {
+      if (!this.winManifest) {
+        return this.getState();
+      }
+      const fetcher: WindowsFetcher = this.options.fetcher ?? ((url, init) => fetch(url, init));
+      const tempDir = path.join(os.tmpdir(), 'retrorb-updates');
+      try {
+        this.updateState({ status: 'downloading', progressPercent: 0, error: null });
+        const { setupPath } = await downloadWindowsUpdateSetup(
+          this.winManifest,
+          tempDir,
+          fetcher,
+          (p: { percent: number; transferredBytes: number; totalBytes: number }) => {
+            this.updateState({
+              status: 'downloading',
+              progressPercent: p.percent,
+              transferredBytes: p.transferredBytes,
+              totalBytes: p.totalBytes,
+              error: null,
+            });
+          },
+        );
+        this.winSetupPath = setupPath;
+        this.updateState({
+          status: 'downloaded',
+          progressPercent: 100,
+          error: null,
+          lastCheckedAt: this.state.lastCheckedAt ?? new Date().toISOString(),
+        });
+      } catch (err) {
+        this.updateState({
+          status: 'error',
+          error: formatUpdaterError(err),
+        });
+      }
+      return this.getState();
+    }
+
     try {
       this.updateState({ status: 'downloading', progressPercent: 0, error: null });
       await autoUpdater.downloadUpdate();
@@ -290,7 +400,9 @@ export class AppUpdaterManager {
   }
 
   setChannel(channel: UpdateChannel): AppUpdateState {
-    autoUpdater.allowPrerelease = channel === 'beta';
+    if (!this.useWinCustomUpdater) {
+      autoUpdater.allowPrerelease = channel === 'beta';
+    }
     this.saveChannel(channel);
     this.updateState({ channel });
     return this.getState();
@@ -310,6 +422,20 @@ export class AppUpdaterManager {
     this.installing = true;
     try {
       await this.options.stopSidecar();
+      if (this.useWinCustomUpdater) {
+        if (!this.winManifest || !this.winSetupPath) {
+          this.installing = false;
+          return { ok: false, reason: 'not_ready' };
+        }
+        spawnWindowsUpdaterAndQuit({
+          setupPath: this.winSetupPath,
+          installDir: this.options.installDir ?? path.dirname(process.execPath),
+          version: this.winManifest.version,
+          waitPid: process.pid,
+          quitApp: this.options.quitApp ?? (() => process.exit(0)),
+        });
+        return { ok: true };
+      }
       autoUpdater.quitAndInstall(false, true);
       return { ok: true };
     } catch {

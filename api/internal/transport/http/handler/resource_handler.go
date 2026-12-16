@@ -529,8 +529,7 @@ func runFreshclam(ctx context.Context, engine *antivirus.CommandEngine, dbDir st
 	if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
 		return fmt.Errorf("could not create FreshClam configuration")
 	}
-	cmd := exec.CommandContext(ctx, engine.FreshclamPath(), "--config-file="+configPath, "--datadir="+dbDir, "--stdout")
-	cmd.Env = engine.Environment()
+	cmd := engine.Command(ctx, engine.FreshclamPath(), "--config-file="+configPath, "--datadir="+dbDir, "--stdout")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("freshclam: %s", strings.TrimSpace(string(output)))

@@ -68,7 +68,7 @@ func loadFromDotEnvPaths(paths []string) Config {
 		APIPort:               port,
 		FlareSolverrBinary:    resolveFlareSolverrBinary(getEnv("FLARESOLVERR_BINARY"), dataDir),
 		FlareSolverrAddress:   getEnv("FLARESOLVERR_ADDRESS"),
-		FlareSolverrAutostart: !strings.EqualFold(getEnv("FLARESOLVERR_AUTOSTART"), "false"),
+		FlareSolverrAutostart: strings.EqualFold(getEnv("FLARESOLVERR_AUTOSTART"), "true"),
 		CORSOrigins:           splitCSV(rawOrigins),
 		TrustedHosts:          splitCSV(rawHosts),
 		HFToken:               getEnv("HF_TOKEN"),

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Gamepad2, Search, X } from 'lucide-react';
 import definitiveWallpaperUrl from '../assets/wallpapers/definitive.png';
-import { useConsoles } from '../hooks/useCatalog';
+import { filterConsolesBySources, useConsoles } from '../hooks/useCatalog';
 import { useImageBundle } from '../hooks/useImageBundle';
+import { useProviders } from '../hooks/useProviders';
 import { ConsoleCard } from '../components/ConsoleCard';
 import { button, EmptyState, ErrorState, LoadingState } from '../components/ui';
 import { PageBackdrop } from '../components/PageBackdrop';
 import { PageHeading } from '../components/PageHeading';
 import { useLocale } from '../i18n';
 import { useCatalogT } from '../i18n/catalog';
+import { useLibrary } from '../store/useLibrary';
 
 const popular = ['PlayStation 2', 'PlayStation', 'PlayStation 3', 'PlayStation Portable', 'Game Boy Advance', 'Nintendo DS', 'Nintendo 3DS', 'Nintendo 64', 'Super Nintendo Entertainment System', 'Nintendo GameCube', 'Nintendo Wii', 'Game Boy', 'Game Boy Color', 'Sega Genesis / Mega Drive', 'Sega Dreamcast', 'Xbox', 'Xbox 360'];
 
@@ -25,16 +27,26 @@ export function ConsolesPage() {
   const t = useCatalogT();
   const locale = useLocale();
   const catalog = useConsoles();
+  useProviders();
+  const enabledSources = useLibrary((s) => s.preferences.enabledSources);
+  const knownSources = useLibrary((s) => s.preferences.knownSources);
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState<(typeof brandFilters)[number]['id']>('all');
   const activePattern = brandFilters.find((item) => item.id === brand)?.pattern ?? null;
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const hasImage = (entry: { image?: string | null }) => Boolean(entry.image?.trim());
-  const entries = [...(catalog.data?.consoles ?? [])].sort((a, b) => {
+  const availableConsoles = filterConsolesBySources(
+    catalog.data?.consoles,
+    knownSources !== undefined ? enabledSources : null,
+  );
+  const entries = [...availableConsoles].sort((a, b) => {
     const rank = (name: string) => { const index = popular.indexOf(name); return index < 0 ? popular.length : index; };
     return rank(a.name) - rank(b.name) || Number(hasImage(b)) - Number(hasImage(a)) || a.name.localeCompare(b.name, locale);
   }).filter((entry) => {
-    const matchesSearch = !normalizedSearch || entry.correlative_names.some((name) => name.toLocaleLowerCase().includes(normalizedSearch));
+    const matchesSearch =
+      !normalizedSearch ||
+      entry.name.toLocaleLowerCase().includes(normalizedSearch) ||
+      entry.correlative_names.some((name) => name.toLocaleLowerCase().includes(normalizedSearch));
     const matchesBrand = !activePattern || activePattern.test(entry.name) || entry.correlative_names.some((name) => activePattern.test(name));
     return matchesSearch && matchesBrand;
   });

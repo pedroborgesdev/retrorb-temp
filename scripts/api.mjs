@@ -11,7 +11,10 @@ if (!env.CONSOLE_CATALOG_PATH) {
   env.CONSOLE_CATALOG_PATH = resolve(root, 'data/consoles-definitive.json');
 }
 if (!env.GOMEMLIMIT) {
-  env.GOMEMLIMIT = '256MiB';
+  env.GOMEMLIMIT = '128MiB';
+}
+if (!env.GOGC) {
+  env.GOGC = '50';
 }
 
 const usePrebuilt = process.argv.includes('--prebuilt');

@@ -1,0 +1,206 @@
+@import "tailwindcss";
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+:root {
+  color-scheme: dark;
+  --retro-canvas: #1B1C1E;
+  --retro-surface: #26282B;
+  --retro-hover: #2E3034;
+  --retro-inset: #222427;
+  --retro-line: #3C3F43;
+  --retro-ink: #F5F5F5;
+  --retro-muted: #A4A8AD;
+  --retro-accent: #FF8B3E;
+  --retro-on-accent: #202020;
+  --retro-success: #06D6A0;
+  --retro-danger: #FF514D;
+  --retro-paper: #FFFFFF;
+  --retro-brand-ink: #202020;
+  --retro-teal: #19D8BD;
+  --retro-petrol: #117F94;
+  --retro-coral: #FF514D;
+  --retro-orange: #FF8B3E;
+  --retro-gold: #FFD166;
+  --retro-green: #06D6A0;
+  --retro-glass: rgba(22, 24, 28, 0.75);
+  --retro-glass-hover: rgba(34, 37, 42, 0.84);
+  --retro-glass-strong: rgba(18, 20, 24, 0.88);
+  --retro-glass-subtle: rgba(16, 18, 22, 0.62);
+  --retro-glass-border: rgba(255, 255, 255, 0.10);
+  --retro-glass-border-hover: rgba(255, 255, 255, 0.20);
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-canvas: var(--retro-canvas);
+  --color-surface: var(--retro-surface);
+  --color-hover: var(--retro-hover);
+  --color-inset: var(--retro-inset);
+  --color-line: var(--retro-line);
+  --color-ink: var(--retro-ink);
+  --color-muted: var(--retro-muted);
+  --color-accent: var(--retro-accent);
+  --color-on-accent: var(--retro-on-accent);
+  --color-success: var(--retro-success);
+  --color-danger: var(--retro-danger);
+  --color-paper: var(--retro-paper);
+  --color-brand-ink: var(--retro-brand-ink);
+  --color-brand-teal: var(--retro-teal);
+  --color-brand-petrol: var(--retro-petrol);
+  --color-brand-coral: var(--retro-coral);
+  --color-brand-orange: var(--retro-orange);
+  --color-brand-gold: var(--retro-gold);
+  --color-brand-green: var(--retro-green);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--retro-canvas);
+    color: var(--retro-ink);
+    font-family: var(--font-sans);
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background-color: var(--retro-glass);
+    border-left: 1px solid var(--retro-glass-border);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--retro-orange) 82%, transparent);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--retro-orange);
+  }
+
+  img,
+  svg {
+    -webkit-user-drag: none;
+    user-drag: none;
+  }
+}
+
+@keyframes retro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.retro-rise {
+  animation: retro-rise 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.retro-lume-rim {
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, var(--lume-color, var(--retro-accent)) 42%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--lume-color, var(--retro-accent)) 12%, transparent);
+}
+
+.retro-lume-wash {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lume-color, var(--retro-accent)) 10%, transparent) 0%,
+    color-mix(in srgb, var(--lume-color, var(--retro-accent)) 3%, transparent) 24%,
+    transparent 52%
+  );
+}
+
+.retro-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+}
+
+.retro-sheen {
+  position: relative;
+}
+
+.retro-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  background-image: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.12) 50%, transparent 75%);
+  transform: translateX(-140%);
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.retro-sheen:hover::after {
+  transform: translateX(140%);
+}
+
+@layer components {
+  .retro-glass {
+    background-color: var(--retro-glass);
+    border-color: var(--retro-glass-border);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+  }
+
+  .retro-glass-strong {
+    background-color: var(--retro-glass-strong);
+    border-color: var(--retro-glass-border);
+    backdrop-filter: blur(20px) saturate(125%);
+    -webkit-backdrop-filter: blur(20px) saturate(125%);
+  }
+
+  .retro-glass-subtle {
+    background-color: var(--retro-glass-subtle);
+    border-color: var(--retro-glass-border);
+    backdrop-filter: blur(12px) saturate(115%);
+    -webkit-backdrop-filter: blur(12px) saturate(115%);
+  }
+
+  .retro-glass-interactive {
+    background-color: var(--retro-glass);
+    border-color: var(--retro-glass-border);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+  }
+
+  .retro-glass-interactive:hover {
+    background-color: var(--retro-glass-hover);
+    border-color: var(--retro-glass-border-hover);
+  }
+
+  .retro-glass .retro-glass-subtle,
+  .retro-glass-strong .retro-glass-subtle,
+  .retro-glass .retro-glass-interactive,
+  .retro-glass-strong .retro-glass-interactive,
+  .retro-glass-strong .retro-glass {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

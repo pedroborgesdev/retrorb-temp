@@ -8,7 +8,7 @@ import {
 } from '../lib/pagination';
 import { useLibrary } from '../store/useLibrary';
 import { useProviders } from './useProviders';
-import type { CatalogItem, Source, SourceSearchResult } from '../types/contracts';
+import type { CatalogItem, ConsoleEntry, Source, SourceSearchResult } from '../types/contracts';
 
 export function useConsoles() {
   return useQuery({
@@ -17,6 +17,18 @@ export function useConsoles() {
     staleTime: 5 * 60_000,
     retry: false,
   });
+}
+
+export function filterConsolesBySources(
+  consoles: readonly ConsoleEntry[] | undefined,
+  allowedSources?: readonly Source[] | null,
+): ConsoleEntry[] {
+  if (!consoles?.length) return [];
+  if (allowedSources === undefined || allowedSources === null) {
+    return consoles.filter((entry) => entry.providers.length > 0);
+  }
+  const allowed = new Set(allowedSources);
+  return consoles.filter((entry) => entry.providers.some((provider) => allowed.has(provider.name)));
 }
 
 export interface CatalogQuerySpec {
@@ -263,7 +275,7 @@ export function useCatalog(
         catalogApi.searchSource(query, spec.source, spec.apiPage, signal, consoleName),
       enabled: searchEnabled,
       staleTime: 5 * 60_000,
-      gcTime: 30 * 60_000,
+      gcTime: 5 * 60_000,
       retry: false,
       refetchOnWindowFocus: false,
     })),

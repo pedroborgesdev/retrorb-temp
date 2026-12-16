@@ -26,7 +26,7 @@ const (
 	maxRedirects      = 5
 	dnsCacheTTL       = 2 * time.Minute
 	dnsCacheMaxSize   = 256
-	transportPoolSize = 64
+	transportPoolSize = 16
 )
 
 var knownDownloadExtensions = map[string]struct{}{
@@ -437,10 +437,10 @@ func newPooledPinnedTransport(pinnedIP, serverName string) http.RoundTripper {
 			MinVersion: tls.VersionTLS12,
 		},
 		ForceAttemptHTTP2:     true,
-		MaxIdleConns:          100,
-		MaxIdleConnsPerHost:   16,
-		MaxConnsPerHost:       16,
-		IdleConnTimeout:       90 * time.Second,
+		MaxIdleConns:          24,
+		MaxIdleConnsPerHost:   6,
+		MaxConnsPerHost:       8,
+		IdleConnTimeout:       30 * time.Second,
 		ResponseHeaderTimeout: 20 * time.Second,
 		DisableCompression:    true,
 	}

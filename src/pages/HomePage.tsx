@@ -7,7 +7,7 @@ import { useLibrary } from '../store/useLibrary';
 import { manifestToCatalogItem, useInstalledGames } from '../hooks/useInstalledGames';
 import { button } from '../components/ui';
 import { GameCollection } from '../components/GameCollection';
-import { useConsoles } from '../hooks/useCatalog';
+import { filterConsolesBySources, useConsoles } from '../hooks/useCatalog';
 import { useProviders } from '../hooks/useProviders';
 import { AppLogo } from '../components/AppLogo';
 import { ColorPanel } from '../components/ColorPanel';
@@ -96,6 +96,7 @@ export function HomePage() {
   const entries = useLibrary((s) => s.entries);
   const recents = useLibrary((s) => s.recents);
   const enabledSources = useLibrary((s) => s.preferences.enabledSources);
+  const knownSources = useLibrary((s) => s.preferences.knownSources);
   const animationsEnabled = useLibrary((s) => s.preferences.animationsEnabled);
   const { data: installedData, isPending: installedPending } = useInstalledGames();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -128,7 +129,10 @@ export function HomePage() {
     return combined.map((entry) => entry.item);
   }, [entries, installedData?.games]);
   const libraryCount = installedData?.games.length ?? recentItems.length;
-  const consoles = consoleCatalog.data?.consoles ?? [];
+  const consoles = filterConsolesBySources(
+    consoleCatalog.data?.consoles,
+    knownSources !== undefined ? enabledSources : null,
+  );
 
   return (
     <div ref={contentRef} className="space-y-4 sm:space-y-6">

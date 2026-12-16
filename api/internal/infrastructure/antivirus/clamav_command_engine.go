@@ -139,9 +139,14 @@ func (e *CommandEngine) Installed() bool {
 
 func (e *CommandEngine) Environment() []string { return e.environment() }
 
+func (e *CommandEngine) Command(ctx context.Context, binary string, args ...string) *exec.Cmd {
+	return e.command(ctx, binary, args...)
+}
+
 func (e *CommandEngine) command(ctx context.Context, binary string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Env = e.environment()
+	hideConsoleWindow(cmd)
 	return cmd
 }
 

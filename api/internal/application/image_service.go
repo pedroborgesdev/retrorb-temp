@@ -79,6 +79,19 @@ func (s *ImageService) FetchImageWithOptions(
 		return s.streamRawImage(ctx, normalized)
 	}
 
+	if s.cache != nil {
+		if _, cacheKey, _, normErr := normalizeImageTarget(rawURL, opts.Width); normErr == nil {
+			if path, ct, ok := s.cache.GetThumb(ctx, cacheKey); ok {
+				if f, openErr := os.Open(path); openErr == nil {
+					if info, statErr := f.Stat(); statErr == nil && info.Size() > 0 {
+						return f, ct, nil
+					}
+					_ = f.Close()
+				}
+			}
+		}
+	}
+
 	data, contentType, err := s.FetchImageBytes(ctx, rawURL, opts)
 	if err != nil {
 		return nil, "", err

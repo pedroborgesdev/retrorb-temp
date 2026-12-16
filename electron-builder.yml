@@ -28,18 +28,14 @@ linux:
         - x64
   icon: public/icons/retrorb-512.png
   category: Game
+appImage:
+  artifactName: retrorb_${version}_${arch}.${ext}
 win:
   extraResources:
     - from: api/bin/retrorb-api.exe
       to: api/retrorb-api.exe
   target:
-    - target: nsis
+    - target: dir
       arch:
         - x64
   icon: public/icons/retrorb.ico
-nsis:
-  oneClick: false
-  allowToChangeInstallationDirectory: true
-  perMachine: false
-  createDesktopShortcut: true
-  createStartMenuShortcut: true
